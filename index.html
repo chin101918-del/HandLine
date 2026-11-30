@@ -153,6 +153,10 @@
         animation: tbCaretBlink 1.05s step-end infinite;
         pointer-events: none;
       }
+      [data-tb-input],
+      [data-tb-input] * {
+        caret-color: transparent !important;
+      }
       [data-tb-input]::selection,
       [data-tb-input] *::selection {
         background: transparent !important;
@@ -4558,7 +4562,8 @@
               tb.text = inpEl.innerText.replace(/->/g, '→');
             } else {
               tb.color = hex;
-              if (inpEl) inpEl.style.caretColor = hex;
+              const caretEl = layer.querySelector(`[data-tb-caret="${tb.id}"]`);
+              if (caretEl) caretEl.style.background = hex;
             }
             redrawPageCanvas(pageNum);
           };
@@ -5897,28 +5902,51 @@
           const zoomOutBtn = document.getElementById('pdfZoomOutBtn');
           const zoomInBtn = document.getElementById('pdfZoomInBtn');
 
-          const applyPdfZoom = (nextZoom, instant = false) => {
-            pdfZoom = Math.max(0.5, Math.min(2.5, Number(nextZoom.toFixed(3))));
+          const applyPdfZoom = (nextZoom, instant = false, focusClientX = null, focusClientY = null) => {
+            const oldZoom = pdfZoom || 1.0;
+            const clamped = Math.max(0.5, Math.min(2.5, Number(nextZoom.toFixed(3))));
+            pdfZoom = clamped;
             if (zoomResetBtn) zoomResetBtn.textContent = `${Math.round(pdfZoom * 100)}%`;
             if (!zoomStack || !zoomSizer) return;
-            zoomStack.style.transition = instant ? 'none' : 'transform 0.16s cubic-bezier(0.22,1,0.36,1)';
+
+            // Compute exact content point under the mouse cursor (or viewport center for button clicks)
+            let anchorX = null, anchorY = null, ptrX = 0, ptrY = 0, vRect = null;
+            if (zoomScroll) {
+              vRect = zoomScroll.getBoundingClientRect();
+              ptrX = focusClientX !== null ? (focusClientX - vRect.left) : (zoomScroll.clientWidth / 2);
+              ptrY = focusClientY !== null ? (focusClientY - vRect.top) : (zoomScroll.clientHeight / 2);
+              const sRect = zoomSizer.getBoundingClientRect();
+              anchorX = (vRect.left + ptrX - sRect.left) / oldZoom;
+              anchorY = (vRect.top + ptrY - sRect.top) / oldZoom;
+            }
+
+            zoomStack.style.transition = instant ? 'none' : 'transform 0.14s cubic-bezier(0.22,1,0.36,1)';
             const baseW = zoomStack.offsetWidth || 794;
             const baseH = zoomStack.offsetHeight || 1123;
             zoomStack.style.transform = `scale(${pdfZoom})`;
             zoomSizer.style.maxWidth = 'none';
             zoomSizer.style.width = Math.round(baseW * pdfZoom) + 'px';
             zoomSizer.style.height = Math.round(baseH * pdfZoom) + 'px';
+
+            // Keep the exact point under the mouse locked in place!
+            if (zoomScroll && vRect && anchorX !== null && anchorY !== null) {
+              const newSRect = zoomSizer.getBoundingClientRect();
+              const targetScreenX = newSRect.left + anchorX * pdfZoom;
+              const targetScreenY = newSRect.top + anchorY * pdfZoom;
+              zoomScroll.scrollLeft += (targetScreenX - (vRect.left + ptrX));
+              zoomScroll.scrollTop += (targetScreenY - (vRect.top + ptrY));
+            }
           };
 
-          if (zoomOutBtn) zoomOutBtn.addEventListener('click', () => applyPdfZoom(pdfZoom - 0.15, false));
-          if (zoomInBtn) zoomInBtn.addEventListener('click', () => applyPdfZoom(pdfZoom + 0.15, false));
+          if (zoomOutBtn) zoomOutBtn.addEventListener('click', () => applyPdfZoom(pdfZoom - 0.15, true));
+          if (zoomInBtn) zoomInBtn.addEventListener('click', () => applyPdfZoom(pdfZoom + 0.15, true));
           if (zoomResetBtn) zoomResetBtn.addEventListener('click', () => applyPdfZoom(1.0, false));
           if (zoomScroll) {
             zoomScroll.addEventListener('wheel', (e) => {
               if (!e.ctrlKey && !e.metaKey) return;
               e.preventDefault();
               const factor = Math.exp(-e.deltaY * 0.0045);
-              applyPdfZoom(pdfZoom * factor, true);
+              applyPdfZoom(pdfZoom * factor, true, e.clientX, e.clientY);
             }, { passive: false });
           }
           requestAnimationFrame(() => applyPdfZoom(pdfZoom, true));
