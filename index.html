@@ -881,6 +881,7 @@
       let selectedExportFontIds = new Set();
       let selectedExportFormat = 'json';
       let activeEditingTextboxId = null;
+      let selectedTextboxId = null;
       let isPlacingTextbox = false;
       let studioUndoStack = [];
       let studioRedoStack = [];
@@ -2362,7 +2363,7 @@
           drawPillRect(ctx, p.x - pillPadX, p.y - fontSize * 0.85, p.width + pillPadX * 2, pillH, p.color || state.previewHighlightColor);
         }
 
-        // 3. Draw Floating Handwriting Textboxes: Ink FIRST, then Translucent Highlighter ON TOP!
+        // 3. Draw Floating Handwriting Textboxes: supports Auto-Width, Fixed-Width wrap, Alignment & Translucent Highlighter!
         const pageBoxes = (state.textboxes || []).filter(tb => (tb.page || 1) === targetPageNum);
         for (const tb of pageBoxes) {
           const bx = Math.round((tb.xRatio || 0.1) * width);
@@ -2375,8 +2376,42 @@
             tmpDiv.innerHTML = tb.html;
             tbInput = extractRichLinesFromEditor(tmpDiv);
           }
-          const tbLayout = computePreviewLayout(tbInput, proj, state.variation, tbSize, 1.45, letterSpacing, state.guides, Math.max(180, width - bx - 16), null, ctx, false, 'blank');
-          // Store exact layout coordinates on tb so custom handwriting caret aligns pixel-for-pixel!
+          const fixedInnerW = (tb.widthRatio && tb.widthRatio > 0.05) ? Math.max(72, Math.round(tb.widthRatio * width)) : null;
+          const layoutMaxW = fixedInnerW ? (fixedInnerW + 56) : Math.max(180, width - bx - 16);
+          const tbLayout = computePreviewLayout(tbInput, proj, state.variation, tbSize, 1.45, letterSpacing, state.guides, layoutMaxW, null, ctx, false, 'blank');
+
+          // Apply alignment (center / right) per visual baseline row when requested
+          const alignMode = tb.align || 'left';
+          if (alignMode !== 'left' && tbLayout.items.length > 0) {
+            const boxInnerW = fixedInnerW || Math.max(60, tbLayout.items.reduce((m, it) => {
+              const r = it.type === 'glyph' && !it.isCombining ? (it.x + it.glyphW - 28) : (it.type === 'space' ? (it.x + it.advance - 28) : 0);
+              return Math.max(m, r);
+            }, 0));
+            const rowMaxX = new Map();
+            const rowKey = (y) => Math.round(y / Math.max(8, tbSize * 0.5));
+            tbLayout.items.forEach(it => {
+              if (it.type === 'glyph' && !it.isCombining) {
+                const k = rowKey(it.baselineY);
+                rowMaxX.set(k, Math.max(rowMaxX.get(k) || 28, it.x + it.glyphW));
+              }
+            });
+            const shiftForY = (y) => {
+              const mx = rowMaxX.get(rowKey(y)) || 28;
+              const lineW = Math.max(0, mx - 28);
+              const slack = Math.max(0, boxInnerW - lineW);
+              return alignMode === 'center' ? slack / 2 : slack;
+            };
+            tbLayout.items.forEach(it => {
+              const sh = shiftForY(it.baselineY || it.y || 0);
+              if (it.isCombining) it.baseCenterX += sh;
+              else it.x += sh;
+            });
+            tbLayout.pills.forEach(p => { p.x += shiftForY(p.y); });
+            if (Array.isArray(tbLayout.caretPositions)) {
+              tbLayout.caretPositions.forEach(cp => { cp.x += shiftForY(cp.y); });
+            }
+          }
+
           tb._lastLayout = tbLayout;
           tb._renderSize = tbSize;
           const hasContent = Boolean((tb.text && tb.text.trim()) || (tb.html && tb.html.replace(/<[^>]*>/g, '').trim()));
@@ -4308,7 +4343,7 @@
               </div>
 
               <!-- RIGHT: Live Handwriting Output / A4 Paper / PDF Form Overlay -->
-              <div class="${isPaperMode ? 'w-full' : 'md:col-span-7 lg:col-span-8'} bg-white rounded-2xl border border-[#E5E5EA] flex flex-col overflow-hidden min-h-0 h-full">
+              <div class="relative ${isPaperMode ? 'w-full' : 'md:col-span-7 lg:col-span-8'} bg-white rounded-2xl border border-[#E5E5EA] flex flex-col overflow-hidden min-h-0 h-full">
                 <div class="shrink-0 px-4 py-2.5 border-b border-[#F2F2F7] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8E8E93]">
                   <div class="flex items-center gap-2">
                     <span id="varDiagText" class="font-medium text-[#1D1D1F]">${state.lang === 'th' ? 'ลายมือ' : 'Handwriting'}</span>
@@ -4377,6 +4412,8 @@
                     </div>
                   `)}
                 </div>
+                <!-- Single Docked Contextual Textbox Bar (stays crisp 100% UI scale, never covers text!) -->
+                ${!isGuest ? '<div id="tbFloatingDock" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-40"></div>' : ''}
               </div>
             </div>
           </div>
@@ -4422,6 +4459,366 @@
           return state.textboxes.length !== before;
         };
 
+        const getActiveOrSelectedTb = () => {
+          const targetId = activeEditingTextboxId || selectedTextboxId;
+          if (!targetId) return null;
+          return (state.textboxes || []).find(t => t.id === targetId) || null;
+        };
+
+        const applyColorToTextboxById = (tbId, hex) => {
+          const tb = (state.textboxes || []).find(t => t.id === tbId);
+          if (!tb) return;
+          state.previewTextColor = hex;
+          const mainInd = document.getElementById('toolbarTextColorIndicator');
+          if (mainInd) { mainInd.style.color = hex; mainInd.style.borderBottomColor = hex; }
+          const inpEl = main.querySelector(`[data-tb-input="${tbId}"]`);
+          const sel = window.getSelection();
+          let range = (sel && sel.rangeCount && inpEl && inpEl.contains(sel.anchorNode) && !sel.isCollapsed)
+            ? sel.getRangeAt(0)
+            : (savedTbRange && inpEl && inpEl.contains(savedTbRange.commonAncestorContainer) && !savedTbRange.collapsed ? savedTbRange : null);
+
+          if (range && inpEl && activeEditingTextboxId === tbId) {
+            const frag = range.extractContents();
+            frag.querySelectorAll('span[data-text-color]').forEach(sp => {
+              const p = sp.parentNode;
+              while (sp.firstChild) p.insertBefore(sp.firstChild, sp);
+              p.removeChild(sp);
+            });
+            const span = document.createElement('span');
+            span.setAttribute('data-text-color', hex);
+            span.style.color = 'transparent';
+            span.appendChild(frag);
+            range.insertNode(span);
+            const nr = document.createRange();
+            nr.selectNodeContents(span);
+            if (sel) { sel.removeAllRanges(); sel.addRange(nr); }
+            savedTbRange = nr.cloneRange();
+            tb.html = inpEl.innerHTML;
+            tb.text = inpEl.innerText.replace(/->/g, '→');
+          } else {
+            tb.color = hex;
+            const caretEl = main.querySelector(`[data-tb-caret="${tbId}"]`);
+            if (caretEl) caretEl.style.color = hex;
+          }
+          redrawPageCanvas(tb.page || 1);
+          renderFloatingTextboxDock();
+        };
+
+        const applyHighlightToTextboxById = (tbId, hex, forceColor = false) => {
+          const tb = (state.textboxes || []).find(t => t.id === tbId);
+          const inpEl = main.querySelector(`[data-tb-input="${tbId}"]`);
+          if (!tb || !inpEl) return;
+          const useColor = hex || state.previewHighlightColor || '#FEF08A';
+          state.previewHighlightColor = useColor;
+          const mainHlDot = document.getElementById('toolbarHlColorDot');
+          if (mainHlDot) mainHlDot.style.background = useColor;
+
+          const sel = window.getSelection();
+          let range = (sel && sel.rangeCount && inpEl.contains(sel.anchorNode) && !sel.isCollapsed)
+            ? sel.getRangeAt(0)
+            : (savedTbRange && inpEl.contains(savedTbRange.commonAncestorContainer) && !savedTbRange.collapsed ? savedTbRange : null);
+
+          if (!range) {
+            range = document.createRange();
+            range.selectNodeContents(inpEl);
+          }
+          const anc = range.commonAncestorContainer;
+          const existingMark = anc.nodeType === 1 ? anc.closest('mark.pill-hl') : anc.parentElement?.closest('mark.pill-hl');
+          const unwrapEl = (m) => { const p = m.parentNode; if (!p) return; while (m.firstChild) p.insertBefore(m.firstChild, m); p.removeChild(m); };
+
+          if (existingMark && inpEl.contains(existingMark)) {
+            const curCol = (existingMark.getAttribute('data-hl-color') || '').toLowerCase();
+            if (!forceColor || curCol === useColor.toLowerCase()) {
+              unwrapEl(existingMark);
+              savedTbRange = null;
+            } else {
+              existingMark.setAttribute('data-hl-color', useColor);
+            }
+          } else {
+            const frag = range.extractContents();
+            const innerMarks = Array.from(frag.querySelectorAll('mark.pill-hl'));
+            if (innerMarks.length > 0 && !forceColor) {
+              innerMarks.forEach(unwrapEl);
+              range.insertNode(frag);
+              savedTbRange = null;
+            } else {
+              innerMarks.forEach(unwrapEl);
+              const mark = document.createElement('mark');
+              mark.className = 'pill-hl';
+              mark.setAttribute('data-hl-color', useColor);
+              mark.style.backgroundColor = 'transparent';
+              mark.style.color = 'transparent';
+              mark.appendChild(frag);
+              range.insertNode(mark);
+              const nr = document.createRange();
+              nr.selectNodeContents(mark);
+              if (sel) { sel.removeAllRanges(); sel.addRange(nr); }
+              savedTbRange = nr.cloneRange();
+            }
+          }
+          tb.html = inpEl.innerHTML;
+          tb.text = inpEl.innerText.replace(/->/g, '→');
+          redrawPageCanvas(tb.page || 1);
+          renderFloatingTextboxDock();
+        };
+
+        const duplicateTextboxById = (tbId) => {
+          const orig = (state.textboxes || []).find(t => t.id === tbId);
+          if (!orig) return;
+          const copy = {
+            ...cleanTextboxForPersist(orig),
+            id: 'tb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+            xRatio: Math.min(0.84, (orig.xRatio || 0.1) + 0.025),
+            yRatio: Math.min(0.92, (orig.yRatio || 0.1) + 0.025)
+          };
+          state.textboxes = [...(state.textboxes || []), copy];
+          selectedTextboxId = copy.id;
+          activeEditingTextboxId = null;
+          autoSaveActiveDocument(true);
+          syncRender();
+        };
+
+        const deleteTextboxById = (tbId) => {
+          if (selectedTextboxId === tbId) selectedTextboxId = null;
+          if (activeEditingTextboxId === tbId) activeEditingTextboxId = null;
+          state.textboxes = (state.textboxes || []).filter(t => t.id !== tbId);
+          autoSaveActiveDocument(true);
+          syncRender();
+        };
+
+        const renderFloatingTextboxDock = () => {
+          const dock = document.getElementById('tbFloatingDock');
+          if (!dock) return;
+          const tb = getActiveOrSelectedTb();
+          if (!tb) {
+            dock.classList.add('hidden');
+            dock.innerHTML = '';
+            return;
+          }
+          const fSize = tb.fontSize || 22;
+          const align = tb.align || 'left';
+          dock.classList.remove('hidden');
+          dock.innerHTML = `
+            <div class="glass-pop rounded-full px-3 py-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.14)] border border-[#E5E5EA] flex items-center gap-1.5 text-xs">
+              <!-- Font Size -->
+              <div class="inline-flex items-center gap-0.5">
+                <button type="button" id="dockTbDec" class="w-6 h-6 flex items-center justify-center rounded-full hover:bg-[#F2F2F7] text-[#424245]" title="ลดขนาด">−</button>
+                <div class="relative">
+                  <button type="button" id="dockTbSizeToggle" class="font-mono text-[11px] font-medium text-[#1D1D1F] px-1.5 py-0.5 rounded-md hover:bg-[#F2F2F7] min-w-[32px] text-center">${fSize}</button>
+                  <div id="dockTbSizePop" class="hidden absolute left-1/2 -translate-x-1/2 bottom-9 z-50 w-24 max-h-52 overflow-y-auto scrollbar-thin p-1 rounded-2xl glass-pop">
+                    ${FONT_SIZE_PRESETS.map(sz => `<button type="button" data-dock-sz="${sz}" class="w-full flex items-center justify-between px-2 py-1 rounded-lg text-[11px] font-mono ${fSize === sz ? 'bg-[#1D1D1F] text-white font-semibold' : 'text-[#1D1D1F] hover:bg-[#F5F5F7]'}"><span>${sz}px</span>${fSize === sz ? '<span>✓</span>' : ''}</button>`).join('')}
+                  </div>
+                </div>
+                <button type="button" id="dockTbInc" class="w-6 h-6 flex items-center justify-center rounded-full hover:bg-[#F2F2F7] text-[#424245]" title="เพิ่มขนาด">+</button>
+              </div>
+              <div class="h-4 w-px bg-[#E5E5EA]"></div>
+              <!-- Text Color -->
+              <div class="relative">
+                <div class="inline-flex items-center rounded-full hover:bg-[#F2F2F7]">
+                  <button type="button" id="dockTbColApply" class="pl-1.5 pr-0.5 py-1 flex items-center" title="${state.lang === 'th' ? 'ใช้สีตัวอักษรล่าสุด' : 'Apply Text Color'}">
+                    <span class="w-4 h-4 rounded-full border border-black/15 inline-block" style="background:${state.previewTextColor || tb.color || '#1D1D1F'};"></span>
+                  </button>
+                  <button type="button" id="dockTbColToggle" class="pr-1.5 pl-0.5 py-1 text-[9px] text-[#8E8E93] hover:text-[#1D1D1F] leading-none">▾</button>
+                </div>
+                <div id="dockTbColPop" class="hidden absolute left-1/2 -translate-x-1/2 bottom-10 z-50 w-56 p-3.5 rounded-2xl glass-pop space-y-2.5">
+                  <div class="text-[11px] font-medium text-[#8E8E93]">${state.lang === 'th' ? 'สีตัวอักษร' : 'Text Color'}</div>
+                  <div class="grid grid-cols-5 gap-2">
+                    ${PALETTE_TEXT_COLORS.map(c => `<button type="button" data-dock-col="${c.hex}" title="${c.name}" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 ${(state.previewTextColor || '#1D1D1F') === c.hex ? 'ring-2 ring-offset-1 ring-[#1D1D1F]' : 'border-black/10'}" style="background:${c.hex};"></button>`).join('')}
+                  </div>
+                  <button type="button" id="dockTbColCustomToggle" class="w-full flex items-center justify-between pt-2 border-t border-[#F2F2F7] text-[11px] text-[#6E6E73] hover:text-[#1D1D1F]">
+                    <span>${state.lang === 'th' ? 'กำหนดสีเอง' : 'Custom'}</span>
+                    <span class="inline-block w-5 h-5 rounded-full border border-black/15 shrink-0 shadow-inner" style="background:conic-gradient(from 0deg,#ff3b30,#ff9500,#ffcc00,#34c759,#007aff,#af52de,#ff2d55,#ff3b30);"></span>
+                  </button>
+                  <div id="dockTbColCustomPanel" class="hidden"></div>
+                </div>
+              </div>
+              <!-- Highlighter -->
+              <div class="relative">
+                <div class="inline-flex items-center rounded-full hover:bg-[#F2F2F7]">
+                  <button type="button" id="dockTbHlApply" class="inline-flex items-center gap-1 pl-1.5 pr-0.5 py-1" title="${state.lang === 'th' ? 'ไฮไลต์' : 'Highlight'}">
+                    <span class="w-3.5 h-3.5 rounded-full border border-black/15 inline-block" style="background:${state.previewHighlightColor || '#FEF08A'};"></span>
+                    <svg class="w-3.5 h-3.5 text-[#424245]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
+                  </button>
+                  <button type="button" id="dockTbHlToggle" class="pr-1.5 pl-0.5 py-1 text-[9px] text-[#8E8E93] hover:text-[#1D1D1F] leading-none">▾</button>
+                </div>
+                <div id="dockTbHlPop" class="hidden absolute left-1/2 -translate-x-1/2 bottom-10 z-50 w-56 p-3.5 rounded-2xl glass-pop space-y-2.5">
+                  <div class="text-[11px] font-medium text-[#8E8E93]">${state.lang === 'th' ? 'สีไฮไลต์' : 'Highlight Color'}</div>
+                  <div class="grid grid-cols-5 gap-2">
+                    ${PALETTE_HL_COLORS.map(c => `<button type="button" data-dock-hl="${c.hex}" title="${c.name}" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 ${(state.previewHighlightColor || '#FEF08A') === c.hex ? 'ring-2 ring-offset-1 ring-[#1D1D1F]' : 'border-black/10'}" style="background:${c.hex};"></button>`).join('')}
+                  </div>
+                  <button type="button" id="dockTbHlCustomToggle" class="w-full flex items-center justify-between pt-2 border-t border-[#F2F2F7] text-[11px] text-[#6E6E73] hover:text-[#1D1D1F]">
+                    <span>${state.lang === 'th' ? 'กำหนดสีเอง' : 'Custom'}</span>
+                    <span class="inline-block w-5 h-5 rounded-full border border-black/15 shrink-0 shadow-inner" style="background:conic-gradient(from 0deg,#ff3b30,#ff9500,#ffcc00,#34c759,#007aff,#af52de,#ff2d55,#ff3b30);"></span>
+                  </button>
+                  <div id="dockTbHlCustomPanel" class="hidden"></div>
+                </div>
+              </div>
+              <div class="h-4 w-px bg-[#E5E5EA]"></div>
+              <!-- Alignment -->
+              <div class="inline-flex items-center gap-0.5">
+                <button type="button" data-dock-align="left" class="w-6 h-6 flex items-center justify-center rounded-full ${align === 'left' ? 'bg-[#1D1D1F] text-white' : 'text-[#424245] hover:bg-[#F2F2F7]'}" title="ชิดซ้าย">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="18" y2="18"/></svg>
+                </button>
+                <button type="button" data-dock-align="center" class="w-6 h-6 flex items-center justify-center rounded-full ${align === 'center' ? 'bg-[#1D1D1F] text-white' : 'text-[#424245] hover:bg-[#F2F2F7]'}" title="กึ่งกลาง">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+                </button>
+                <button type="button" data-dock-align="right" class="w-6 h-6 flex items-center justify-center rounded-full ${align === 'right' ? 'bg-[#1D1D1F] text-white' : 'text-[#424245] hover:bg-[#F2F2F7]'}" title="ชิดขวา">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="9" y1="12" x2="21" y2="12"/><line x1="6" y1="18" x2="21" y2="18"/></svg>
+                </button>
+              </div>
+              <div class="h-4 w-px bg-[#E5E5EA]"></div>
+              <!-- Duplicate & Delete -->
+              <button type="button" id="dockTbDup" class="w-6 h-6 flex items-center justify-center rounded-full text-[#424245] hover:bg-[#F2F2F7]" title="${state.lang === 'th' ? 'ทำสำเนา (⌘D)' : 'Duplicate'}">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              </button>
+              <button type="button" id="dockTbDel" class="w-6 h-6 flex items-center justify-center rounded-full text-[#8E8E93] hover:text-red-600 hover:bg-red-50" title="${state.lang === 'th' ? 'ลบกล่อง' : 'Delete'}">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+              </button>
+            </div>
+          `;
+
+          dock.onmousedown = (e) => { e.stopPropagation(); lastTbUiInteractionAt = Date.now(); };
+          dock.onclick = (e) => { e.stopPropagation(); };
+
+          const hideDockPops = (exceptId = null) => {
+            ['dockTbSizePop', 'dockTbColPop', 'dockTbHlPop'].forEach(pid => {
+              if (pid !== exceptId) { const p = document.getElementById(pid); if (p) p.classList.add('hidden'); }
+            });
+          };
+          const prevent = (e) => { e.preventDefault(); e.stopPropagation(); lastTbUiInteractionAt = Date.now(); };
+
+          document.getElementById('dockTbDec').addEventListener('mousedown', (e) => {
+            prevent(e);
+            tb.fontSize = Math.max(10, (tb.fontSize || 22) - 2);
+            state.lastTextboxFontSize = tb.fontSize;
+            autoSaveActiveDocument(true); syncRender();
+          });
+          document.getElementById('dockTbInc').addEventListener('mousedown', (e) => {
+            prevent(e);
+            tb.fontSize = Math.min(100, (tb.fontSize || 22) + 2);
+            state.lastTextboxFontSize = tb.fontSize;
+            autoSaveActiveDocument(true); syncRender();
+          });
+          document.getElementById('dockTbSizeToggle').addEventListener('mousedown', (e) => {
+            prevent(e);
+            hideDockPops('dockTbSizePop');
+            document.getElementById('dockTbSizePop').classList.toggle('hidden');
+          });
+          dock.querySelectorAll('[data-dock-sz]').forEach(btn => btn.addEventListener('mousedown', (e) => {
+            prevent(e);
+            tb.fontSize = Number(btn.getAttribute('data-dock-sz'));
+            state.lastTextboxFontSize = tb.fontSize;
+            autoSaveActiveDocument(true); syncRender();
+          }));
+          document.getElementById('dockTbColApply').addEventListener('mousedown', (e) => {
+            prevent(e);
+            applyColorToTextboxById(tb.id, state.previewTextColor || '#1D1D1F');
+            autoSaveActiveDocument(true);
+          });
+          document.getElementById('dockTbColToggle').addEventListener('mousedown', (e) => {
+            prevent(e);
+            hideDockPops('dockTbColPop');
+            document.getElementById('dockTbColPop').classList.toggle('hidden');
+          });
+          dock.querySelectorAll('[data-dock-col]').forEach(btn => btn.addEventListener('mousedown', (e) => {
+            prevent(e);
+            applyColorToTextboxById(tb.id, btn.getAttribute('data-dock-col'));
+            hideDockPops();
+            autoSaveActiveDocument(true);
+          }));
+          document.getElementById('dockTbColCustomToggle').addEventListener('mousedown', (e) => {
+            prevent(e);
+            const panel = document.getElementById('dockTbColCustomPanel');
+            const willOpen = panel.classList.contains('hidden');
+            panel.classList.toggle('hidden');
+            if (willOpen) {
+              mountSleekColorPicker(panel, tb.color || '#1D1D1F', (hex) => {
+                lastTbUiInteractionAt = Date.now();
+                applyColorToTextboxById(tb.id, hex);
+              }, () => { lastTbUiInteractionAt = Date.now(); autoSaveActiveDocument(true); });
+            }
+          });
+          document.getElementById('dockTbHlApply').addEventListener('mousedown', (e) => {
+            prevent(e);
+            applyHighlightToTextboxById(tb.id, state.previewHighlightColor || '#FEF08A', false);
+            autoSaveActiveDocument(true);
+          });
+          document.getElementById('dockTbHlToggle').addEventListener('mousedown', (e) => {
+            prevent(e);
+            hideDockPops('dockTbHlPop');
+            document.getElementById('dockTbHlPop').classList.toggle('hidden');
+          });
+          dock.querySelectorAll('[data-dock-hl]').forEach(btn => btn.addEventListener('mousedown', (e) => {
+            prevent(e);
+            applyHighlightToTextboxById(tb.id, btn.getAttribute('data-dock-hl'), true);
+            hideDockPops();
+            autoSaveActiveDocument(true);
+          }));
+          document.getElementById('dockTbHlCustomToggle').addEventListener('mousedown', (e) => {
+            prevent(e);
+            const panel = document.getElementById('dockTbHlCustomPanel');
+            const willOpen = panel.classList.contains('hidden');
+            panel.classList.toggle('hidden');
+            if (willOpen) {
+              mountSleekColorPicker(panel, state.previewHighlightColor || '#FEF08A', (hex) => {
+                lastTbUiInteractionAt = Date.now();
+                applyHighlightToTextboxById(tb.id, hex, true);
+              }, () => { lastTbUiInteractionAt = Date.now(); autoSaveActiveDocument(true); });
+            }
+          });
+          dock.querySelectorAll('[data-dock-align]').forEach(btn => btn.addEventListener('mousedown', (e) => {
+            prevent(e);
+            tb.align = btn.getAttribute('data-dock-align') || 'left';
+            autoSaveActiveDocument(true);
+            redrawPageCanvas(tb.page || 1);
+            renderFloatingTextboxDock();
+          }));
+          document.getElementById('dockTbDup').addEventListener('mousedown', (e) => {
+            prevent(e);
+            duplicateTextboxById(tb.id);
+          });
+          document.getElementById('dockTbDel').addEventListener('mousedown', (e) => {
+            prevent(e);
+            deleteTextboxById(tb.id);
+          });
+        };
+
+        // Keyboard shortcuts when a Textbox is in Selected mode (Arrows nudge, Delete, Cmd+D duplicate, Enter edit, Esc deselect)
+        if (window.__lineluxTbKeyHandler) window.removeEventListener('keydown', window.__lineluxTbKeyHandler);
+        window.__lineluxTbKeyHandler = (e) => {
+          if (state.tab !== 'preview') return;
+          if (activeEditingTextboxId || !selectedTextboxId) return;
+          const tag = (document.activeElement && document.activeElement.tagName || '').toUpperCase();
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || (document.activeElement && document.activeElement.isContentEditable)) return;
+          const tb = (state.textboxes || []).find(t => t.id === selectedTextboxId);
+          if (!tb) return;
+          if (e.key === 'Escape') {
+            selectedTextboxId = null; renderTextboxHandles(); renderFloatingTextboxDock();
+          } else if (e.key === 'Delete' || e.key === 'Backspace') {
+            e.preventDefault(); deleteTextboxById(tb.id);
+          } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd') {
+            e.preventDefault(); duplicateTextboxById(tb.id);
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            activeEditingTextboxId = tb.id;
+            renderTextboxHandlesForPage(tb.page || 1);
+            renderFloatingTextboxDock();
+            const inp = main.querySelector(`[data-tb-input="${tb.id}"]`);
+            if (inp) inp.focus();
+          } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+            e.preventDefault();
+            const step = e.shiftKey ? 0.012 : 0.002;
+            if (e.key === 'ArrowLeft') tb.xRatio = Math.max(0.01, (tb.xRatio || 0.1) - step);
+            if (e.key === 'ArrowRight') tb.xRatio = Math.min(0.92, (tb.xRatio || 0.1) + step);
+            if (e.key === 'ArrowUp') tb.yRatio = Math.max(0.01, (tb.yRatio || 0.1) - step);
+            if (e.key === 'ArrowDown') tb.yRatio = Math.min(0.95, (tb.yRatio || 0.1) + step);
+            autoSaveActiveDocument(false);
+            redrawPageCanvas(tb.page || 1);
+            renderTextboxHandlesForPage(tb.page || 1);
+          }
+        };
+        window.addEventListener('keydown', window.__lineluxTbKeyHandler);
+
         const renderTextboxHandlesForPage = (pageNum) => {
           const layer = (loadedPdfDoc || isPaginatedEdit) ? main.querySelector(`[data-tb-layer="${pageNum}"]`) : document.getElementById('textboxOverlayLayer');
           const cv = loadedPdfDoc
@@ -4434,10 +4831,11 @@
 
           const computeHwBoxDims = (tb) => {
             const sz = tb._renderSize || tb.fontSize || 22;
-            const maxW = Math.max(120, cw - Math.round((tb.xRatio || 0.1) * cw) - 12);
+            const maxW = Math.max(80, cw - Math.round((tb.xRatio || 0.1) * cw) - 10);
+            const fixedW = (tb.widthRatio && tb.widthRatio > 0.05) ? Math.min(maxW, Math.max(64, Math.round(tb.widthRatio * cw))) : null;
             const layout = tb._lastLayout;
             if (!layout || !Array.isArray(layout.items) || layout.items.length === 0) {
-              return { w: Math.min(maxW, Math.max(84, Math.round(sz * 3.5))), h: Math.round(sz * 1.45) };
+              return { w: fixedW || Math.min(maxW, Math.max(84, Math.round(sz * 3.5))), h: Math.round(sz * 1.45) };
             }
             let maxX = 28;
             let maxY = 28 + sz * 1.15;
@@ -4452,87 +4850,36 @@
                 if ((it.y || 0) > maxY) maxY = it.y;
               }
             }
+            const autoW = Math.min(maxW, Math.max(40, Math.ceil(maxX - 28 + 14)));
             return {
-              w: Math.min(maxW, Math.max(40, Math.ceil(maxX - 28 + 14))),
+              w: fixedW || autoW,
               h: Math.max(Math.round(sz * 1.45), Math.ceil(maxY - 28 + sz * 0.42))
             };
           };
 
-          layer.innerHTML = boxes.map(tb => {
+          layer.innerHTML = `<div data-snap-layer="${pageNum}" class="absolute inset-0 pointer-events-none overflow-hidden"></div>` + boxes.map(tb => {
             const isEditing = tb.id === activeEditingTextboxId;
+            const isSelected = !isEditing && tb.id === selectedTextboxId;
             const leftPx = Math.round((tb.xRatio || 0.1) * cw);
             const topPx = Math.round((tb.yRatio || 0.1) * ch);
             const fSize = tb.fontSize || 22;
             const dims = computeHwBoxDims(tb);
-            const flipPopUp = topPx > ch - 270;
-            const flipPopLeft = leftPx > cw - 240;
             const innerContent = tb.html != null ? tb.html : (tb.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+            const frameCls = isEditing
+              ? 'border border-dashed border-[#1D1D1F]/70 bg-white/10'
+              : (isSelected
+                ? 'border-[1.5px] border-[#1D1D1F] shadow-[0_2px_10px_rgba(0,0,0,0.06)]'
+                : 'border border-transparent hover:border-[#A1A1AA]/75');
             return `
-            <div data-tb-wrap="${tb.id}" style="left:${leftPx}px; top:${topPx}px; width:${dims.w}px;" class="pointer-events-auto absolute group">
-              <!-- Compact Floating Bar on Hover / Focus -->
-              <div data-tb-toolbar="${tb.id}" class="${isEditing ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity flex items-center gap-1 -mt-8 mb-1 w-max glass-pop rounded-full px-2 py-1 text-[11px]">
-                <span data-tb-drag="${tb.id}" class="cursor-move px-1 text-[#8E8E93] hover:text-[#1D1D1F] select-none" title="ลากย้าย">⋮⋮</span>
-                <button type="button" data-tb-dec="${tb.id}" class="w-5 h-5 flex items-center justify-center hover:bg-[#F2F2F7] rounded-full text-[#424245]" title="ลดขนาด">−</button>
-                <div class="relative">
-                  <button type="button" data-tb-size-toggle="${tb.id}" class="font-mono text-[10px] font-medium text-[#1D1D1F] px-1.5 py-0.5 rounded-md hover:bg-[#F2F2F7] min-w-[26px] text-center" title="${state.lang === 'th' ? 'เลือกขนาดตัวอักษร' : 'Choose Size'}">${fSize}</button>
-                  <div data-tb-size-pop="${tb.id}" class="hidden absolute ${flipPopLeft ? 'right-0' : 'left-0'} ${flipPopUp ? 'bottom-8' : 'top-7'} z-50 w-24 max-h-48 overflow-y-auto scrollbar-thin p-1 rounded-2xl glass-pop">
-                    ${FONT_SIZE_PRESETS.map(sz => `<button type="button" data-tb-size-opt="${tb.id}|${sz}" class="w-full flex items-center justify-between px-2 py-1 rounded-lg text-[11px] font-mono ${fSize === sz ? 'bg-[#1D1D1F] text-white font-semibold' : 'text-[#1D1D1F] hover:bg-[#F5F5F7]'}"><span>${sz}px</span>${fSize === sz ? '<span>✓</span>' : ''}</button>`).join('')}
-                  </div>
-                </div>
-                <button type="button" data-tb-inc="${tb.id}" class="w-5 h-5 flex items-center justify-center hover:bg-[#F2F2F7] rounded-full text-[#424245]" title="เพิ่มขนาด">+</button>
-                <div class="h-3.5 w-px bg-[#E5E5EA] mx-0.5"></div>
-                <!-- Split Text Color (1-click applies last-used color, chevron opens palette) -->
-                <div class="relative">
-                  <div class="inline-flex items-center rounded-full hover:bg-[#F2F2F7]">
-                    <button type="button" data-tb-col-apply="${tb.id}" class="pl-1.5 pr-0.5 py-0.5 flex items-center" title="${state.lang === 'th' ? 'ใช้สีตัวอักษรล่าสุด' : 'Apply Last Text Color'}">
-                      <span data-tb-dot="${tb.id}" class="w-3.5 h-3.5 rounded-full border border-black/15 inline-block" style="background:${state.previewTextColor || tb.color || '#1D1D1F'};"></span>
-                    </button>
-                    <button type="button" data-tb-col-toggle="${tb.id}" class="pr-1.5 pl-0.5 py-0.5 text-[9px] text-[#8E8E93] hover:text-[#1D1D1F] leading-none" title="${state.lang === 'th' ? 'เลือกสีตัวอักษร' : 'Choose Text Color'}">▾</button>
-                  </div>
-                  <div data-tb-col-pop="${tb.id}" class="hidden absolute ${flipPopLeft ? 'right-0' : 'left-0'} ${flipPopUp ? 'bottom-9' : 'top-8'} z-50 w-56 p-3.5 rounded-2xl glass-pop space-y-2.5">
-                    <div class="text-[11px] font-medium text-[#8E8E93]">${state.lang === 'th' ? 'สีตัวอักษร (เลือกบางคำได้)' : 'Text Color (Selection/All)'}</div>
-                    <div class="grid grid-cols-5 gap-2">
-                      ${PALETTE_TEXT_COLORS.map(c => `<button type="button" data-tb-col="${tb.id}|${c.hex}" title="${c.name}" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 ${(state.previewTextColor || '#1D1D1F') === c.hex ? 'ring-2 ring-offset-1 ring-[#1D1D1F]' : 'border-black/10'}" style="background:${c.hex};"></button>`).join('')}
-                    </div>
-                    <button type="button" data-tb-custom-toggle="${tb.id}" class="w-full flex items-center justify-between pt-2 border-t border-[#F2F2F7] text-[11px] text-[#6E6E73] hover:text-[#1D1D1F]">
-                      <span>${state.lang === 'th' ? 'กำหนดสีเอง' : 'Custom'}</span>
-                      <span class="inline-block w-5 h-5 rounded-full border border-black/15 shrink-0 shadow-inner" style="background:conic-gradient(from 0deg,#ff3b30,#ff9500,#ffcc00,#34c759,#007aff,#af52de,#ff2d55,#ff3b30);"></span>
-                    </button>
-                    <div data-tb-custom-panel="${tb.id}" class="hidden"></div>
-                  </div>
-                </div>
-                <!-- Split Highlight Control inside Textbox (1-click toggles last-used highlight color) -->
-                <div class="relative">
-                  <div class="inline-flex items-center rounded-full hover:bg-[#F2F2F7]">
-                    <button type="button" data-tb-hl-apply="${tb.id}" class="inline-flex items-center gap-0.5 pl-1.5 pr-0.5 py-0.5" title="${state.lang === 'th' ? 'ไฮไลท์ / กดซ้ำเพื่อล้าง (ใช้สีล่าสุด)' : 'Toggle Highlight (Last Color)'}">
-                      <span data-tb-hl-dot="${tb.id}" class="w-3 h-3 rounded-full border border-black/15 inline-block" style="background:${state.previewHighlightColor || '#FEF08A'};"></span>
-                      <svg class="w-3 h-3 text-[#424245]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
-                    </button>
-                    <button type="button" data-tb-hl-toggle="${tb.id}" class="pr-1.5 pl-0.5 py-0.5 text-[9px] text-[#8E8E93] hover:text-[#1D1D1F] leading-none" title="${state.lang === 'th' ? 'เลือกสีไฮไลท์' : 'Choose Highlight Color'}">▾</button>
-                  </div>
-                  <div data-tb-hl-pop="${tb.id}" class="hidden absolute ${flipPopLeft ? 'right-0' : 'left-0'} ${flipPopUp ? 'bottom-9' : 'top-8'} z-50 w-56 p-3.5 rounded-2xl glass-pop space-y-2.5">
-                    <div class="text-[11px] font-medium text-[#8E8E93]">${state.lang === 'th' ? 'สีไฮไลท์' : 'Highlight Color'}</div>
-                    <div class="grid grid-cols-5 gap-2">
-                      ${PALETTE_HL_COLORS.map(c => `<button type="button" data-tb-hl="${tb.id}|${c.hex}" title="${c.name}" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 ${(state.previewHighlightColor || '#FEF08A') === c.hex ? 'ring-2 ring-offset-1 ring-[#1D1D1F]' : 'border-black/10'}" style="background:${c.hex};"></button>`).join('')}
-                    </div>
-                    <button type="button" data-tb-hl-custom-toggle="${tb.id}" class="w-full flex items-center justify-between pt-2 border-t border-[#F2F2F7] text-[11px] text-[#6E6E73] hover:text-[#1D1D1F]">
-                      <span>${state.lang === 'th' ? 'กำหนดสีเอง' : 'Custom'}</span>
-                      <span class="inline-block w-5 h-5 rounded-full border border-black/15 shrink-0 shadow-inner" style="background:conic-gradient(from 0deg,#ff3b30,#ff9500,#ffcc00,#34c759,#007aff,#af52de,#ff2d55,#ff3b30);"></span>
-                    </button>
-                    <div data-tb-hl-custom-panel="${tb.id}" class="hidden"></div>
-                  </div>
-                </div>
-                <button type="button" data-tb-del="${tb.id}" class="w-5 h-5 flex items-center justify-center rounded-full text-[#8E8E93] hover:text-red-600 hover:bg-red-50" title="ลบกล่อง">✕</button>
-              </div>
-              <!-- Direct Word-style Editable Area with Pixel-Accurate Handwriting Caret -->
+            <div data-tb-wrap="${tb.id}" style="left:${leftPx}px; top:${topPx}px; width:${dims.w}px;" class="pointer-events-auto absolute group select-none">
               <div class="relative">
                 <div
-                  contenteditable="true"
+                  contenteditable="${isEditing ? 'true' : 'false'}"
                   spellcheck="false"
                   data-tb-input="${tb.id}"
                   data-placeholder="${state.lang === 'th' ? 'พิมพ์ข้อความที่นี่...' : 'Type here...'}"
                   style="font-size:${fSize}px; color:transparent; caret-color:transparent; line-height:1.45; width:${dims.w}px; height:${dims.h}px; overflow:hidden;"
-                  class="rounded-lg px-1 py-0.5 outline-none whitespace-pre-wrap break-words bg-transparent cursor-text ${isEditing ? 'border border-dashed border-[#1D1D1F]/50' : 'border border-transparent hover:border-dashed hover:border-[#A1A1AA]'}"
+                  class="rounded-md px-1 py-0.5 outline-none whitespace-pre-wrap break-words bg-transparent transition-colors ${isEditing ? 'cursor-text' : (isSelected ? 'cursor-move' : 'cursor-pointer')} ${frameCls}"
                 >${innerContent}</div>
                 <div data-tb-sel-layer="${tb.id}" class="absolute inset-0 pointer-events-none overflow-visible"></div>
                 <div data-tb-caret="${tb.id}" class="tb-hw-caret hidden absolute pointer-events-none" style="width:7px; color:${tb.color || '#1D1D1F'};">
@@ -4540,109 +4887,19 @@
                     <path d="M4.8 1.5 C 3.4 9.5, 4.6 18.5, 3.2 27.5 C 2.9 30.8, 3.5 33.4, 3.8 34.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
                   </svg>
                 </div>
+                ${isSelected ? `
+                  <!-- Side Width Resize Pill Handle (wraps text live; dblclick resets to auto-width) -->
+                  <div data-tb-resize-w="${tb.id}" title="${state.lang === 'th' ? 'ลากปรับความกว้าง (ดับเบิลคลิกรีเซ็ต)' : 'Drag width (dblclick auto)'}" class="absolute top-1/2 -right-1.5 -translate-y-1/2 w-2.5 h-6 rounded-full bg-white border-[1.5px] border-[#1D1D1F] shadow-sm cursor-ew-resize hover:scale-110 transition-transform"></div>
+                  <!-- Bottom-Right Corner Scale Handle (scales fontSize smoothly like Goodnotes/Figma) -->
+                  <div data-tb-scale-font="${tb.id}" title="${state.lang === 'th' ? 'ลากย่อ-ขยายขนาดลายมือ' : 'Drag to scale handwriting size'}" class="absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-white border-[1.5px] border-[#1D1D1F] shadow-sm cursor-nwse-resize hover:scale-110 transition-transform"></div>
+                ` : ''}
               </div>
             </div>`;
           }).join('');
 
-          // Prevent clicks inside any textbox wrapper or its popups from bubbling to the PDF page click-to-place!
           layer.querySelectorAll('[data-tb-wrap]').forEach(wrap => {
             wrap.addEventListener('click', (e) => { e.stopPropagation(); });
           });
-
-          const applyColorToTextbox = (tb, hex, inpEl) => {
-            // Remember as global last-used text color across the entire app!
-            state.previewTextColor = hex;
-            const mainInd = document.getElementById('toolbarTextColorIndicator');
-            if (mainInd) { mainInd.style.color = hex; mainInd.style.borderBottomColor = hex; }
-            main.querySelectorAll('[data-tb-dot]').forEach(d => { d.style.background = hex; });
-
-            const sel = window.getSelection();
-            let range = (sel && sel.rangeCount && inpEl && inpEl.contains(sel.anchorNode) && !sel.isCollapsed)
-              ? sel.getRangeAt(0)
-              : (savedTbRange && inpEl && inpEl.contains(savedTbRange.commonAncestorContainer) && !savedTbRange.collapsed ? savedTbRange : null);
-
-            if (range && inpEl) {
-              const frag = range.extractContents();
-              frag.querySelectorAll('span[data-text-color]').forEach(sp => {
-                const p = sp.parentNode;
-                while (sp.firstChild) p.insertBefore(sp.firstChild, sp);
-                p.removeChild(sp);
-              });
-              const span = document.createElement('span');
-              span.setAttribute('data-text-color', hex);
-              span.style.color = 'transparent';
-              span.appendChild(frag);
-              range.insertNode(span);
-              const nr = document.createRange();
-              nr.selectNodeContents(span);
-              if (sel) { sel.removeAllRanges(); sel.addRange(nr); }
-              savedTbRange = nr.cloneRange();
-              tb.html = inpEl.innerHTML;
-              tb.text = inpEl.innerText.replace(/->/g, '→');
-            } else {
-              tb.color = hex;
-              const caretEl = layer.querySelector(`[data-tb-caret="${tb.id}"]`);
-              if (caretEl) caretEl.style.color = hex;
-            }
-            redrawPageCanvas(pageNum);
-          };
-
-          const applyHighlightToTextbox = (tb, hex, inpEl, forceColor = false) => {
-            const useColor = hex || state.previewHighlightColor || '#FEF08A';
-            state.previewHighlightColor = useColor;
-            const mainHlDot = document.getElementById('toolbarHlColorDot');
-            if (mainHlDot) mainHlDot.style.background = useColor;
-            main.querySelectorAll('[data-tb-hl-dot]').forEach(d => { d.style.background = useColor; });
-
-            if (!inpEl) return;
-            const sel = window.getSelection();
-            let range = (sel && sel.rangeCount && inpEl.contains(sel.anchorNode) && !sel.isCollapsed)
-              ? sel.getRangeAt(0)
-              : (savedTbRange && inpEl.contains(savedTbRange.commonAncestorContainer) && !savedTbRange.collapsed ? savedTbRange : null);
-
-            // If no partial selection, apply/toggle highlight on the entire Textbox content!
-            if (!range) {
-              range = document.createRange();
-              range.selectNodeContents(inpEl);
-            }
-            const anc = range.commonAncestorContainer;
-            const existingMark = anc.nodeType === 1 ? anc.closest('mark.pill-hl') : anc.parentElement?.closest('mark.pill-hl');
-            const unwrapEl = (m) => { const p = m.parentNode; if (!p) return; while (m.firstChild) p.insertBefore(m.firstChild, m); p.removeChild(m); };
-
-            if (existingMark && inpEl.contains(existingMark)) {
-              const curCol = (existingMark.getAttribute('data-hl-color') || '').toLowerCase();
-              if (!forceColor || curCol === useColor.toLowerCase()) {
-                unwrapEl(existingMark);
-                savedTbRange = null;
-              } else {
-                existingMark.setAttribute('data-hl-color', useColor);
-              }
-            } else {
-              const frag = range.extractContents();
-              const innerMarks = Array.from(frag.querySelectorAll('mark.pill-hl'));
-              if (innerMarks.length > 0 && !forceColor) {
-                innerMarks.forEach(unwrapEl);
-                range.insertNode(frag);
-                savedTbRange = null;
-              } else {
-                innerMarks.forEach(unwrapEl);
-                const mark = document.createElement('mark');
-                mark.className = 'pill-hl';
-                mark.setAttribute('data-hl-color', useColor);
-                mark.style.backgroundColor = 'transparent';
-                mark.style.color = 'transparent';
-                mark.appendChild(frag);
-                range.insertNode(mark);
-                const nr = document.createRange();
-                nr.selectNodeContents(mark);
-                if (sel) { sel.removeAllRanges(); sel.addRange(nr); }
-                savedTbRange = nr.cloneRange();
-              }
-            }
-            tb.html = inpEl.innerHTML;
-            tb.text = inpEl.innerText.replace(/->/g, '→');
-            redrawPageCanvas(pageNum);
-          };
 
           const countLogicalOffsetToPoint = (rootEl, container, offset) => {
             try {
@@ -4679,9 +4936,7 @@
             const walk = (node) => {
               if (node.nodeType === 3) {
                 const chars = Array.from(node.nodeValue || '');
-                if (rem <= chars.length) {
-                  return { node, offset: chars.slice(0, rem).join('').length };
-                }
+                if (rem <= chars.length) return { node, offset: chars.slice(0, rem).join('').length };
                 rem -= chars.length;
                 lastPt = { node, offset: node.nodeValue.length };
                 lineStarted = true;
@@ -4689,17 +4944,9 @@
               }
               if (node.nodeType !== 1) return null;
               const tag = node.tagName.toUpperCase();
-              if (tag === 'BR') {
-                if (rem === 0) return lastPt;
-                rem -= 1;
-                lineStarted = false;
-                return null;
-              }
+              if (tag === 'BR') { if (rem === 0) return lastPt; rem -= 1; lineStarted = false; return null; }
               const isBlock = tag === 'DIV' || tag === 'P' || tag === 'LI';
-              if (isBlock && lineStarted) {
-                if (rem === 0) return lastPt;
-                rem -= 1;
-              }
+              if (isBlock && lineStarted) { if (rem === 0) return lastPt; rem -= 1; }
               for (const ch of Array.from(node.childNodes)) {
                 const found = walk(ch);
                 if (found) return found;
@@ -4747,32 +4994,20 @@
           const renderHwSelectionOverlay = (tb, selLayerEl, startIdx, endIdx) => {
             if (!selLayerEl) return;
             const positions = tb._lastLayout && tb._lastLayout.caretPositions;
-            if (!positions || positions.length === 0 || startIdx >= endIdx) {
-              selLayerEl.innerHTML = '';
-              return;
-            }
+            if (!positions || positions.length === 0 || startIdx >= endIdx) { selLayerEl.innerHTML = ''; return; }
             const sz = tb._renderSize || tb.fontSize || 22;
             const a = Math.max(0, Math.min(positions.length - 1, startIdx));
             const b = Math.max(0, Math.min(positions.length - 1, endIdx));
             const rects = [];
             let cur = null;
             for (let i = a; i < b; i++) {
-              const p1 = positions[i];
-              const p2 = positions[i + 1];
+              const p1 = positions[i], p2 = positions[i + 1];
               if (!p1 || !p2) continue;
-              if (Math.abs(p1.y - p2.y) > sz * 0.5) {
-                if (cur) { rects.push(cur); cur = null; }
-                continue;
-              }
-              const x1 = Math.min(p1.x, p2.x);
-              const x2 = Math.max(p1.x, p2.x);
+              if (Math.abs(p1.y - p2.y) > sz * 0.5) { if (cur) { rects.push(cur); cur = null; } continue; }
+              const x1 = Math.min(p1.x, p2.x), x2 = Math.max(p1.x, p2.x);
               if (x2 - x1 < 0.5) continue;
-              if (cur && Math.abs(cur.y - p1.y) < sz * 0.3) {
-                cur.x2 = Math.max(cur.x2, x2);
-              } else {
-                if (cur) rects.push(cur);
-                cur = { x1, x2, y: p1.y };
-              }
+              if (cur && Math.abs(cur.y - p1.y) < sz * 0.3) cur.x2 = Math.max(cur.x2, x2);
+              else { if (cur) rects.push(cur); cur = { x1, x2, y: p1.y }; }
             }
             if (cur) rects.push(cur);
             selLayerEl.innerHTML = rects.map(rc => {
@@ -4811,20 +5046,109 @@
             caretEl.classList.remove('hidden');
           };
 
+          const snapLayer = layer.querySelector(`[data-snap-layer="${pageNum}"]`);
+          const clearSnapGuides = () => { if (snapLayer) snapLayer.innerHTML = ''; };
+
           layer.querySelectorAll('[data-tb-input]').forEach(el => {
             const id = el.getAttribute('data-tb-input');
             const tb = (state.textboxes || []).find(t => t.id === id);
             const wrapEl = layer.querySelector(`[data-tb-wrap="${id}"]`);
-            const barEl = layer.querySelector(`[data-tb-toolbar="${id}"]`);
             const caretEl = layer.querySelector(`[data-tb-caret="${id}"]`);
             const selLayerEl = layer.querySelector(`[data-tb-sel-layer="${id}"]`);
             if (!tb) return;
+
+            const isEditing = id === activeEditingTextboxId;
+
+            if (!isEditing) {
+              // IDLE / SELECTED MODE: Click to select, drag anywhere to move (with Snap Guides!), double-click to edit!
+              el.addEventListener('pointerdown', (e) => {
+                if (e.button !== 0) return;
+                e.preventDefault(); e.stopPropagation();
+                lastTbUiInteractionAt = Date.now();
+                const wasAlreadySelected = (selectedTextboxId === id);
+                selectedTextboxId = id;
+                activeEditingTextboxId = null;
+                if (!wasAlreadySelected) {
+                  renderTextboxHandlesForPage(pageNum);
+                  renderFloatingTextboxDock();
+                }
+                const liveWrap = layer.querySelector(`[data-tb-wrap="${id}"]`);
+                const rect = cv.getBoundingClientRect();
+                const startX = e.clientX, startY = e.clientY;
+                const origX = tb.xRatio || 0.1, origY = tb.yRatio || 0.1;
+                let moved = false;
+                const otherBoxes = boxes.filter(b => b.id !== id);
+
+                const onMove = (ev) => {
+                  const dx = ev.clientX - startX, dy = ev.clientY - startY;
+                  if (!moved && Math.hypot(dx, dy) < 4) return;
+                  moved = true;
+                  lastTbUiInteractionAt = Date.now();
+                  let nextX = Math.max(0.01, Math.min(0.90, origX + dx / Math.max(1, rect.width)));
+                  let nextY = Math.max(0.01, Math.min(0.95, origY + dy / Math.max(1, rect.height)));
+                  // Snap alignment guides (6px threshold)
+                  const snapHtml = [];
+                  const threshX = 6 / Math.max(1, cw);
+                  const threshY = 6 / Math.max(1, ch);
+                  for (const ob of otherBoxes) {
+                    if (Math.abs(nextX - (ob.xRatio || 0)) < threshX) {
+                      nextX = ob.xRatio;
+                      snapHtml.push(`<div class="absolute top-0 bottom-0 border-l border-dashed border-[#1D1D1F]/35" style="left:${Math.round(nextX * cw)}px;"></div>`);
+                    }
+                    if (Math.abs(nextY - (ob.yRatio || 0)) < threshY) {
+                      nextY = ob.yRatio;
+                      snapHtml.push(`<div class="absolute left-0 right-0 border-t border-dashed border-[#1D1D1F]/35" style="top:${Math.round(nextY * ch)}px;"></div>`);
+                    }
+                  }
+                  if (snapLayer) snapLayer.innerHTML = snapHtml.join('');
+                  tb.xRatio = nextX;
+                  tb.yRatio = nextY;
+                  if (liveWrap) {
+                    liveWrap.style.left = Math.round(tb.xRatio * cw) + 'px';
+                    liveWrap.style.top = Math.round(tb.yRatio * ch) + 'px';
+                  }
+                  redrawPageCanvas(pageNum);
+                };
+                const onUp = () => {
+                  window.removeEventListener('pointermove', onMove);
+                  window.removeEventListener('pointerup', onUp);
+                  clearSnapGuides();
+                  if (moved) {
+                    autoSaveActiveDocument(true);
+                  } else if (wasAlreadySelected) {
+                    // Clicking an already-selected box without dragging enters Editing mode smoothly!
+                    activeEditingTextboxId = id;
+                    renderTextboxHandlesForPage(pageNum);
+                    renderFloatingTextboxDock();
+                    const editInp = layer.querySelector(`[data-tb-input="${id}"]`);
+                    if (editInp) {
+                      editInp.focus();
+                      const idx = findNearestCaretIndex(tb, editInp, e.clientX, e.clientY);
+                      setSelectionLogicalRange(editInp, idx, idx);
+                    }
+                  }
+                };
+                window.addEventListener('pointermove', onMove);
+                window.addEventListener('pointerup', onUp);
+              });
+              el.addEventListener('dblclick', (e) => {
+                e.preventDefault(); e.stopPropagation();
+                selectedTextboxId = id;
+                activeEditingTextboxId = id;
+                renderTextboxHandlesForPage(pageNum);
+                renderFloatingTextboxDock();
+                const editInp = layer.querySelector(`[data-tb-input="${id}"]`);
+                if (editInp) editInp.focus();
+              });
+              return;
+            }
+
+            // EDITING MODE: Pixel-accurate handwritten caret + drag selection + live resize!
             const captureTbSel = () => {
               const s = window.getSelection();
               if (s && s.rangeCount && el.contains(s.anchorNode) && !s.isCollapsed) savedTbRange = s.getRangeAt(0).cloneRange();
               updateHwCaret(tb, el, caretEl, selLayerEl);
             };
-            // Custom pixel-accurate handwritten drag-selection so blue selection matches handwritten glyphs 100%!
             el.addEventListener('mousedown', (e) => {
               if (e.button !== 0) return;
               if (!tb._lastLayout) redrawPageCanvas(pageNum);
@@ -4835,7 +5159,6 @@
               const anchorIdx = findNearestCaretIndex(tb, el, e.clientX, e.clientY);
               setSelectionLogicalRange(el, anchorIdx, anchorIdx);
               updateHwCaret(tb, el, caretEl, selLayerEl);
-
               const onMove = (ev) => {
                 const focusIdx = findNearestCaretIndex(tb, el, ev.clientX, ev.clientY);
                 setSelectionLogicalRange(el, anchorIdx, focusIdx);
@@ -4865,17 +5188,24 @@
             el.addEventListener('keydown', (e) => {
               if (e.key === 'Escape') {
                 e.preventDefault();
-                el.blur();
+                activeEditingTextboxId = null;
+                selectedTextboxId = isTextboxEmpty(tb) ? null : id;
+                if (isTextboxEmpty(tb)) {
+                  state.textboxes = (state.textboxes || []).filter(t => t.id !== id);
+                }
+                autoSaveActiveDocument(true);
+                renderTextboxHandlesForPage(pageNum);
+                redrawPageCanvas(pageNum);
+                renderFloatingTextboxDock();
               } else {
                 requestAnimationFrame(() => updateHwCaret(tb, el, caretEl, selLayerEl));
               }
             });
             el.addEventListener('focus', () => {
               activeEditingTextboxId = id;
-              el.classList.add('border-dashed', 'border-[#1D1D1F]/50');
-              el.classList.remove('border-transparent');
-              if (barEl) { barEl.classList.add('opacity-100'); barEl.classList.remove('opacity-0'); }
+              selectedTextboxId = id;
               if (!tb._lastLayout) redrawPageCanvas(pageNum);
+              renderFloatingTextboxDock();
               requestAnimationFrame(() => updateHwCaret(tb, el, caretEl, selLayerEl));
             });
             el.addEventListener('input', () => {
@@ -4900,198 +5230,89 @@
             });
             el.addEventListener('blur', (e) => {
               if (caretEl) caretEl.classList.add('hidden');
-              const nextFocusPreview = e.relatedTarget;
-              if (selLayerEl && !(nextFocusPreview && wrapEl && wrapEl.contains(nextFocusPreview))) selLayerEl.innerHTML = '';
+              if (Date.now() - lastTbUiInteractionAt < 250) return;
+              const dockEl = document.getElementById('tbFloatingDock');
+              if (e.relatedTarget && dockEl && dockEl.contains(e.relatedTarget)) return;
               tb.html = el.innerHTML;
               tb.text = el.innerText.replace(/->/g, '→');
-              // If focus moved into this textbox's own popup/color picker (e.g. Hex input), keep alive!
-              const nextFocus = e.relatedTarget;
-              const colPop = layer.querySelector(`[data-tb-col-pop="${id}"]`);
-              const hlPopEl = layer.querySelector(`[data-tb-hl-pop="${id}"]`);
-              const sizePop = layer.querySelector(`[data-tb-size-pop="${id}"]`);
-              const hasOpenPop = (colPop && !colPop.classList.contains('hidden')) || (hlPopEl && !hlPopEl.classList.contains('hidden')) || (sizePop && !sizePop.classList.contains('hidden'));
-              if ((nextFocus && wrapEl && wrapEl.contains(nextFocus)) || hasOpenPop) return;
-
               activeEditingTextboxId = null;
-              // Auto-delete empty textbox when user clicks away without typing anything!
               if (isTextboxEmpty(tb)) {
+                if (selectedTextboxId === id) selectedTextboxId = null;
                 state.textboxes = (state.textboxes || []).filter(t => t.id !== id);
-                autoSaveActiveDocument(true);
-                renderTextboxHandlesForPage(pageNum);
-                redrawPageCanvas(pageNum);
-                return;
               }
-              el.classList.remove('border-dashed', 'border-[#1D1D1F]/50');
-              el.classList.add('border-transparent');
-              if (barEl) { barEl.classList.remove('opacity-100'); barEl.classList.add('opacity-0'); }
               autoSaveActiveDocument(true);
+              renderTextboxHandlesForPage(pageNum);
               redrawPageCanvas(pageNum);
+              renderFloatingTextboxDock();
             });
           });
 
-          layer.querySelectorAll('[data-tb-dec]').forEach(btn => btn.addEventListener('mousedown', (e) => {
-            e.preventDefault(); e.stopPropagation();
-            lastTbUiInteractionAt = Date.now();
-            const tb = (state.textboxes || []).find(t => t.id === btn.getAttribute('data-tb-dec'));
-            if (tb) { tb.fontSize = Math.max(10, (tb.fontSize || state.lastTextboxFontSize || 22) - 2); state.lastTextboxFontSize = tb.fontSize; autoSaveActiveDocument(true); syncRender(); }
-          }));
-          layer.querySelectorAll('[data-tb-inc]').forEach(btn => btn.addEventListener('mousedown', (e) => {
-            e.preventDefault(); e.stopPropagation();
-            lastTbUiInteractionAt = Date.now();
-            const tb = (state.textboxes || []).find(t => t.id === btn.getAttribute('data-tb-inc'));
-            if (tb) { tb.fontSize = Math.min(100, (tb.fontSize || state.lastTextboxFontSize || 22) + 2); state.lastTextboxFontSize = tb.fontSize; autoSaveActiveDocument(true); syncRender(); }
-          }));
-          layer.querySelectorAll('[data-tb-size-toggle]').forEach(btn => btn.addEventListener('mousedown', (e) => {
-            e.preventDefault(); e.stopPropagation();
-            lastTbUiInteractionAt = Date.now();
-            const id = btn.getAttribute('data-tb-size-toggle');
-            layer.querySelectorAll('[data-tb-col-pop]').forEach(p => p.classList.add('hidden'));
-            layer.querySelectorAll('[data-tb-size-pop]').forEach(p => {
-              if (p.getAttribute('data-tb-size-pop') === id) p.classList.toggle('hidden');
-              else p.classList.add('hidden');
-            });
-          }));
-          layer.querySelectorAll('[data-tb-size-opt]').forEach(btn => btn.addEventListener('mousedown', (e) => {
-            e.preventDefault(); e.stopPropagation();
-            lastTbUiInteractionAt = Date.now();
-            const [id, szStr] = btn.getAttribute('data-tb-size-opt').split('|');
+          // Side Width Resize Handle (Fixed-Width wrap)
+          layer.querySelectorAll('[data-tb-resize-w]').forEach(handle => {
+            const id = handle.getAttribute('data-tb-resize-w');
             const tb = (state.textboxes || []).find(t => t.id === id);
-            if (tb) { tb.fontSize = Number(szStr); state.lastTextboxFontSize = tb.fontSize; autoSaveActiveDocument(true); syncRender(); }
-          }));
-          layer.querySelectorAll('[data-tb-col-apply]').forEach(btn => btn.addEventListener('mousedown', (e) => {
-            e.preventDefault(); e.stopPropagation();
-            lastTbUiInteractionAt = Date.now();
-            const id = btn.getAttribute('data-tb-col-apply');
-            const tb = (state.textboxes || []).find(t => t.id === id);
-            const inpEl = layer.querySelector(`[data-tb-input="${id}"]`);
-            if (tb) { applyColorToTextbox(tb, state.previewTextColor || '#1D1D1F', inpEl); autoSaveActiveDocument(true); }
-          }));
-          layer.querySelectorAll('[data-tb-col-toggle]').forEach(btn => btn.addEventListener('mousedown', (e) => {
-            e.preventDefault(); e.stopPropagation();
-            lastTbUiInteractionAt = Date.now();
-            const id = btn.getAttribute('data-tb-col-toggle');
-            layer.querySelectorAll('[data-tb-size-pop], [data-tb-hl-pop]').forEach(p => p.classList.add('hidden'));
-            layer.querySelectorAll('[data-tb-col-pop]').forEach(p => {
-              if (p.getAttribute('data-tb-col-pop') === id) p.classList.toggle('hidden');
-              else p.classList.add('hidden');
-            });
-          }));
-          layer.querySelectorAll('[data-tb-hl-apply]').forEach(btn => btn.addEventListener('mousedown', (e) => {
-            e.preventDefault(); e.stopPropagation();
-            lastTbUiInteractionAt = Date.now();
-            const id = btn.getAttribute('data-tb-hl-apply');
-            const tb = (state.textboxes || []).find(t => t.id === id);
-            const inpEl = layer.querySelector(`[data-tb-input="${id}"]`);
-            if (tb) { applyHighlightToTextbox(tb, state.previewHighlightColor || '#FEF08A', inpEl, false); autoSaveActiveDocument(true); }
-          }));
-          layer.querySelectorAll('[data-tb-hl-toggle]').forEach(btn => btn.addEventListener('mousedown', (e) => {
-            e.preventDefault(); e.stopPropagation();
-            lastTbUiInteractionAt = Date.now();
-            const id = btn.getAttribute('data-tb-hl-toggle');
-            layer.querySelectorAll('[data-tb-size-pop], [data-tb-col-pop]').forEach(p => p.classList.add('hidden'));
-            layer.querySelectorAll('[data-tb-hl-pop]').forEach(p => {
-              if (p.getAttribute('data-tb-hl-pop') === id) p.classList.toggle('hidden');
-              else p.classList.add('hidden');
-            });
-          }));
-          layer.querySelectorAll('[data-tb-hl]').forEach(btn => btn.addEventListener('mousedown', (e) => {
-            e.preventDefault(); e.stopPropagation();
-            lastTbUiInteractionAt = Date.now();
-            const [id, hex] = btn.getAttribute('data-tb-hl').split('|');
-            const tb = (state.textboxes || []).find(t => t.id === id);
-            const inpEl = layer.querySelector(`[data-tb-input="${id}"]`);
-            if (tb) {
-              applyHighlightToTextbox(tb, hex, inpEl, true);
-              const pop = layer.querySelector(`[data-tb-hl-pop="${id}"]`);
-              if (pop) pop.classList.add('hidden');
+            if (!tb) return;
+            handle.addEventListener('dblclick', (e) => {
+              e.preventDefault(); e.stopPropagation();
+              tb.widthRatio = null;
               autoSaveActiveDocument(true);
-            }
-          }));
-          layer.querySelectorAll('[data-tb-hl-custom-toggle]').forEach(btn => btn.addEventListener('mousedown', (e) => {
-            e.preventDefault(); e.stopPropagation();
-            lastTbUiInteractionAt = Date.now();
-            const id = btn.getAttribute('data-tb-hl-custom-toggle');
-            const panel = layer.querySelector(`[data-tb-hl-custom-panel="${id}"]`);
-            const tb = (state.textboxes || []).find(t => t.id === id);
-            const inpEl = layer.querySelector(`[data-tb-input="${id}"]`);
-            if (!panel || !tb) return;
-            const willOpen = panel.classList.contains('hidden');
-            panel.classList.toggle('hidden');
-            if (willOpen) {
-              mountSleekColorPicker(panel, state.previewHighlightColor || '#FEF08A', (hex) => {
-                lastTbUiInteractionAt = Date.now();
-                applyHighlightToTextbox(tb, hex, inpEl, true);
-              }, () => {
-                lastTbUiInteractionAt = Date.now();
-                autoSaveActiveDocument(true);
-              });
-            }
-          }));
-          layer.querySelectorAll('[data-tb-col]').forEach(btn => btn.addEventListener('mousedown', (e) => {
-            e.preventDefault(); e.stopPropagation();
-            lastTbUiInteractionAt = Date.now();
-            const [id, hex] = btn.getAttribute('data-tb-col').split('|');
-            const tb = (state.textboxes || []).find(t => t.id === id);
-            const inpEl = layer.querySelector(`[data-tb-input="${id}"]`);
-            if (tb) {
-              applyColorToTextbox(tb, hex, inpEl);
-              const pop = layer.querySelector(`[data-tb-col-pop="${id}"]`);
-              if (pop) pop.classList.add('hidden');
-              autoSaveActiveDocument(true);
-            }
-          }));
-          layer.querySelectorAll('[data-tb-custom-toggle]').forEach(btn => btn.addEventListener('mousedown', (e) => {
-            e.preventDefault(); e.stopPropagation();
-            lastTbUiInteractionAt = Date.now();
-            const id = btn.getAttribute('data-tb-custom-toggle');
-            const panel = layer.querySelector(`[data-tb-custom-panel="${id}"]`);
-            const tb = (state.textboxes || []).find(t => t.id === id);
-            const inpEl = layer.querySelector(`[data-tb-input="${id}"]`);
-            if (!panel || !tb) return;
-            const willOpen = panel.classList.contains('hidden');
-            panel.classList.toggle('hidden');
-            if (willOpen) {
-              mountSleekColorPicker(panel, tb.color || '#1D1D1F', (hex) => {
-                lastTbUiInteractionAt = Date.now();
-                applyColorToTextbox(tb, hex, inpEl);
-              }, () => {
-                lastTbUiInteractionAt = Date.now();
-                autoSaveActiveDocument(true);
-              });
-            }
-          }));
-          layer.querySelectorAll('[data-tb-del]').forEach(btn => btn.addEventListener('mousedown', (e) => {
-            e.preventDefault(); e.stopPropagation();
-            lastTbUiInteractionAt = Date.now();
-            const id = btn.getAttribute('data-tb-del');
-            if (activeEditingTextboxId === id) activeEditingTextboxId = null;
-            state.textboxes = (state.textboxes || []).filter(t => t.id !== id);
-            autoSaveActiveDocument(true); syncRender();
-          }));
-
-          layer.querySelectorAll('[data-tb-drag]').forEach(handle => {
+              redrawPageCanvas(pageNum);
+              renderTextboxHandlesForPage(pageNum);
+            });
             handle.addEventListener('pointerdown', (e) => {
               e.preventDefault(); e.stopPropagation();
               lastTbUiInteractionAt = Date.now();
-              const id = handle.getAttribute('data-tb-drag');
-              const tb = (state.textboxes || []).find(t => t.id === id);
-              if (!tb || !cv) return;
-              const rect = cv.getBoundingClientRect();
               const wrap = layer.querySelector(`[data-tb-wrap="${id}"]`);
-              const startX = e.clientX, startY = e.clientY;
-              const origX = tb.xRatio || 0.1, origY = tb.yRatio || 0.1;
+              const inp = layer.querySelector(`[data-tb-input="${id}"]`);
+              const startX = e.clientX;
+              const scale = loadedPdfDoc ? (pdfZoom || 1) : 1;
+              const startW = wrap ? wrap.offsetWidth : 160;
+              const maxW = Math.max(80, cw - Math.round((tb.xRatio || 0.1) * cw) - 10);
               const onMove = (ev) => {
-                lastTbUiInteractionAt = Date.now();
-                tb.xRatio = Math.max(0.02, Math.min(0.86, origX + (ev.clientX - startX) / Math.max(1, rect.width)));
-                tb.yRatio = Math.max(0.02, Math.min(0.94, origY + (ev.clientY - startY) / Math.max(1, rect.height)));
-                if (wrap) {
-                  wrap.style.left = Math.round(tb.xRatio * rect.width) + 'px';
-                  wrap.style.top = Math.round(tb.yRatio * rect.height) + 'px';
-                }
+                const nextW = Math.max(64, Math.min(maxW, Math.round(startW + (ev.clientX - startX) / scale)));
+                tb.widthRatio = nextW / Math.max(1, cw);
                 redrawPageCanvas(pageNum);
+                const d = computeHwBoxDims(tb);
+                if (wrap) wrap.style.width = d.w + 'px';
+                if (inp) { inp.style.width = d.w + 'px'; inp.style.height = d.h + 'px'; }
               };
               const onUp = () => {
-                lastTbUiInteractionAt = Date.now();
+                window.removeEventListener('pointermove', onMove);
+                window.removeEventListener('pointerup', onUp);
+                autoSaveActiveDocument(true);
+              };
+              window.addEventListener('pointermove', onMove);
+              window.addEventListener('pointerup', onUp);
+            });
+          });
+
+          // Bottom-Right Corner Scale Handle (smooth fontSize scaling)
+          layer.querySelectorAll('[data-tb-scale-font]').forEach(handle => {
+            const id = handle.getAttribute('data-tb-scale-font');
+            const tb = (state.textboxes || []).find(t => t.id === id);
+            if (!tb) return;
+            handle.addEventListener('pointerdown', (e) => {
+              e.preventDefault(); e.stopPropagation();
+              lastTbUiInteractionAt = Date.now();
+              const wrap = layer.querySelector(`[data-tb-wrap="${id}"]`);
+              const inp = layer.querySelector(`[data-tb-input="${id}"]`);
+              const startX = e.clientX, startY = e.clientY;
+              const scale = loadedPdfDoc ? (pdfZoom || 1) : 1;
+              const startFontSize = tb.fontSize || 22;
+              const onMove = (ev) => {
+                const delta = ((ev.clientX - startX) * 0.35 + (ev.clientY - startY) * 0.65) / scale;
+                const nextSz = Math.max(10, Math.min(100, Math.round(startFontSize + delta * 0.25)));
+                if (nextSz !== tb.fontSize) {
+                  tb.fontSize = nextSz;
+                  state.lastTextboxFontSize = nextSz;
+                  redrawPageCanvas(pageNum);
+                  const d = computeHwBoxDims(tb);
+                  if (wrap) wrap.style.width = d.w + 'px';
+                  if (inp) { inp.style.fontSize = nextSz + 'px'; inp.style.width = d.w + 'px'; inp.style.height = d.h + 'px'; }
+                  renderFloatingTextboxDock();
+                }
+              };
+              const onUp = () => {
                 window.removeEventListener('pointermove', onMove);
                 window.removeEventListener('pointerup', onUp);
                 autoSaveActiveDocument(true);
@@ -5110,49 +5331,108 @@
           } else {
             renderTextboxHandlesForPage(1);
           }
+          renderFloatingTextboxDock();
+        };
+
+        const attachTwoInOneTextboxCreator = (stageEl, cvSelector, pNum, requirePlacingMode) => {
+          stageEl.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0) return;
+            if (Date.now() - lastTbUiInteractionAt < 220) return;
+            if (e.target && e.target.closest && e.target.closest('[data-tb-wrap]')) return;
+            const dockEl = document.getElementById('tbFloatingDock');
+            if (e.target && dockEl && dockEl.contains(e.target)) return;
+
+            // If any textbox is currently selected or editing, first click on blank paper deselects cleanly!
+            if (selectedTextboxId || activeEditingTextboxId) {
+              selectedTextboxId = null;
+              activeEditingTextboxId = null;
+              cleanupEmptyTextboxes();
+              syncRender();
+              return;
+            }
+            if (requirePlacingMode && !isPlacingTextbox) return;
+
+            const cv = stageEl.querySelector(cvSelector);
+            const layer = stageEl.querySelector(`[data-tb-layer="${pNum}"]`);
+            if (!cv || !layer) return;
+            e.preventDefault(); e.stopPropagation();
+
+            const rect = cv.getBoundingClientRect();
+            const startClientX = e.clientX, startClientY = e.clientY;
+            const startRatioX = Math.max(0.02, Math.min(0.88, (startClientX - rect.left) / Math.max(1, rect.width)));
+            const startRatioY = Math.max(0.02, Math.min(0.94, (startClientY - rect.top - 10) / Math.max(1, rect.height)));
+            const cw = parseFloat(cv.style.width) || cv.clientWidth || 720;
+            const ch = parseFloat(cv.style.height) || cv.clientHeight || 420;
+            let previewBox = null;
+            let draggedW = 0;
+
+            const onMove = (ev) => {
+              const curRatioX = Math.max(0.02, Math.min(0.96, (ev.clientX - rect.left) / Math.max(1, rect.width)));
+              const curRatioY = Math.max(0.02, Math.min(0.96, (ev.clientY - rect.top) / Math.max(1, rect.height)));
+              const wPx = Math.abs(curRatioX - startRatioX) * cw;
+              const hPx = Math.max(28, Math.abs(curRatioY - startRatioY) * ch);
+              if (wPx > 14) {
+                draggedW = wPx;
+                if (!previewBox) {
+                  previewBox = document.createElement('div');
+                  previewBox.className = 'absolute rounded-md border-[1.5px] border-dashed border-[#1D1D1F]/60 bg-[#1D1D1F]/[0.03] pointer-events-none';
+                  layer.appendChild(previewBox);
+                }
+                const lx = Math.min(startRatioX, curRatioX) * cw;
+                const ty = Math.min(startRatioY, curRatioY) * ch;
+                previewBox.style.left = Math.round(lx) + 'px';
+                previewBox.style.top = Math.round(ty) + 'px';
+                previewBox.style.width = Math.round(wPx) + 'px';
+                previewBox.style.height = Math.round(hPx) + 'px';
+              }
+            };
+
+            const onUp = (ev) => {
+              window.removeEventListener('pointermove', onMove);
+              window.removeEventListener('pointerup', onUp);
+              if (previewBox && previewBox.parentNode) previewBox.parentNode.removeChild(previewBox);
+
+              const curRatioX = Math.max(0.02, Math.min(0.96, (ev.clientX - rect.left) / Math.max(1, rect.width)));
+              const finalX = draggedW > 14 ? Math.min(startRatioX, curRatioX) : startRatioX;
+              const fixedWidthRatio = draggedW > 14 ? Math.max(0.10, Math.min(0.92, draggedW / Math.max(1, cw))) : null;
+
+              cleanupEmptyTextboxes();
+              const tb = {
+                id: 'tb_' + Date.now(),
+                page: pNum,
+                xRatio: finalX,
+                yRatio: startRatioY,
+                widthRatio: fixedWidthRatio,
+                align: 'left',
+                text: '',
+                html: '',
+                fontSize: state.lastTextboxFontSize || 22,
+                color: state.previewTextColor
+              };
+              if (requirePlacingMode) {
+                isPlacingTextbox = false;
+                updatePlacementUi();
+              }
+              state.textboxes = [...(state.textboxes || []), tb];
+              selectedTextboxId = tb.id;
+              activeEditingTextboxId = tb.id;
+              autoSaveActiveDocument(true);
+              renderTextboxHandlesForPage(pNum);
+              renderFloatingTextboxDock();
+              const newInput = layer.querySelector(`[data-tb-input="${tb.id}"]`);
+              if (newInput) newInput.focus();
+            };
+
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+          }, false);
         };
 
         const bindA4StageClicks = (stackEl) => {
           if (!stackEl) return;
           stackEl.querySelectorAll('[data-a4-page-stage]').forEach(stageEl => {
             const pNum = Number(stageEl.getAttribute('data-a4-page-stage'));
-            stageEl.addEventListener('click', (e) => {
-              if (Date.now() - lastTbUiInteractionAt < 260) return;
-              if (e.target && e.target.closest && e.target.closest('[data-tb-wrap]')) return;
-              const openPops = Array.from(main.querySelectorAll('[data-tb-col-pop]:not(.hidden), [data-tb-hl-pop]:not(.hidden), [data-tb-size-pop]:not(.hidden)'));
-              if (openPops.length > 0) {
-                openPops.forEach(p => p.classList.add('hidden'));
-                if (cleanupEmptyTextboxes()) syncRender();
-                return;
-              }
-              if (!isPlacingTextbox) return;
-              const cv = stageEl.querySelector(`[data-a4-canvas="${pNum}"]`);
-              const layer = stageEl.querySelector(`[data-tb-layer="${pNum}"]`);
-              if (!cv || !layer) return;
-              e.preventDefault(); e.stopPropagation();
-              cleanupEmptyTextboxes();
-              const rect = cv.getBoundingClientRect();
-              const xRatio = Math.max(0.02, Math.min(0.84, (e.clientX - rect.left) / Math.max(1, rect.width)));
-              const yRatio = Math.max(0.02, Math.min(0.92, (e.clientY - rect.top - 14) / Math.max(1, rect.height)));
-              const tb = {
-                id: 'tb_' + Date.now(),
-                page: pNum,
-                xRatio,
-                yRatio,
-                text: '',
-                html: '',
-                fontSize: state.lastTextboxFontSize || 22,
-                color: state.previewTextColor
-              };
-              isPlacingTextbox = false;
-              updatePlacementUi();
-              state.textboxes = [...(state.textboxes || []), tb];
-              activeEditingTextboxId = tb.id;
-              autoSaveActiveDocument(true);
-              renderTextboxHandlesForPage(pNum);
-              const newInput = layer.querySelector(`[data-tb-input="${tb.id}"]`);
-              if (newInput) newInput.focus();
-            }, false);
+            attachTwoInOneTextboxCreator(stageEl, `[data-a4-canvas="${pNum}"]`, pNum, true);
           });
         };
 
@@ -5985,45 +6265,11 @@
           requestAnimationFrame(() => applyPdfZoom(pdfZoom, true));
         }
 
-        // Continuous Multi-Page PDF Click-to-Place Textbox on ANY page (with popup & empty-box guards!)
+        // Continuous Multi-Page PDF 2-in-1 Textbox Creator (Click = Auto-width, Drag = Fixed-width, Click blank = Deselect!)
         if (loadedPdfDoc) {
           main.querySelectorAll('[data-pdf-page-stage]').forEach(stageEl => {
             const pNum = Number(stageEl.getAttribute('data-pdf-page-stage'));
-            stageEl.addEventListener('click', (e) => {
-              if (Date.now() - lastTbUiInteractionAt < 260) return;
-              if (e.target && e.target.closest && e.target.closest('[data-tb-wrap]')) return;
-              // If any textbox color/size popup is open, first click closes it cleanly instead of creating a new box!
-              const openPops = Array.from(main.querySelectorAll('[data-tb-col-pop]:not(.hidden), [data-tb-hl-pop]:not(.hidden), [data-tb-size-pop]:not(.hidden)'));
-              if (openPops.length > 0) {
-                openPops.forEach(p => p.classList.add('hidden'));
-                if (cleanupEmptyTextboxes()) syncRender();
-                return;
-              }
-              const cv = stageEl.querySelector(`[data-pdf-canvas="${pNum}"]`);
-              const layer = stageEl.querySelector(`[data-tb-layer="${pNum}"]`);
-              if (!cv || !layer) return;
-              e.preventDefault(); e.stopPropagation();
-              cleanupEmptyTextboxes();
-              const rect = cv.getBoundingClientRect();
-              const xRatio = Math.max(0.02, Math.min(0.84, (e.clientX - rect.left) / Math.max(1, rect.width)));
-              const yRatio = Math.max(0.02, Math.min(0.92, (e.clientY - rect.top - 14) / Math.max(1, rect.height)));
-              const tb = {
-                id: 'tb_' + Date.now(),
-                page: pNum,
-                xRatio,
-                yRatio,
-                text: '',
-                html: '',
-                fontSize: state.lastTextboxFontSize || 22,
-                color: state.previewTextColor
-              };
-              state.textboxes = [...(state.textboxes || []), tb];
-              activeEditingTextboxId = tb.id;
-              autoSaveActiveDocument(true);
-              renderTextboxHandles();
-              const newInput = layer.querySelector(`[data-tb-input="${tb.id}"]`);
-              if (newInput) newInput.focus();
-            }, false);
+            attachTwoInOneTextboxCreator(stageEl, `[data-pdf-canvas="${pNum}"]`, pNum, false);
           });
         }
 
