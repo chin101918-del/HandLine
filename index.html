@@ -1361,7 +1361,7 @@
       function openHandLineDB() {
         return new Promise((resolve, reject) => {
           if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
-          const timer = setTimeout(() => reject(new Error('IDB timeout')), 1200);
+          const timer = setTimeout(() => reject(new Error('IDB timeout')), 5000);
           const req = indexedDB.open(IDB_NAME, IDB_VER);
           req.onupgradeneeded = () => {
             const db = req.result;
@@ -1373,6 +1373,48 @@
         });
       }
 
+      function cleanTextboxForPersist(tb) {
+        if (!tb) return tb;
+        const { _lastLayout, _renderSize, ...rest } = tb;
+        return rest;
+      }
+
+      function savePdfBlobToIDB(docId, bytes) {
+        if (!docId || !bytes) return Promise.resolve(false);
+        return openHandLineDB().then(db => new Promise((resolve) => {
+          try {
+            const u8 = bytes instanceof Uint8Array ? bytes.slice() : new Uint8Array(bytes);
+            const blob = new Blob([u8], { type: 'application/pdf' });
+            const tx = db.transaction(['meta'], 'readwrite');
+            tx.objectStore('meta').put({ key: 'pdf_blob_' + docId, blob, updatedAt: Date.now() });
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch (_) { resolve(false); }
+        })).catch(() => false);
+      }
+
+      function loadPdfBlobFromIDB(docId) {
+        if (!docId) return Promise.resolve(null);
+        return openHandLineDB().then(db => new Promise((resolve) => {
+          try {
+            const tx = db.transaction(['meta'], 'readonly');
+            const req = tx.objectStore('meta').get('pdf_blob_' + docId);
+            req.onsuccess = async () => {
+              const rec = req.result;
+              if (rec && rec.blob && typeof rec.blob.arrayBuffer === 'function') {
+                const buf = await rec.blob.arrayBuffer();
+                resolve(new Uint8Array(buf));
+              } else if (rec && rec.bytes) {
+                resolve(rec.bytes instanceof Uint8Array ? rec.bytes : new Uint8Array(rec.bytes));
+              } else {
+                resolve(null);
+              }
+            };
+            req.onerror = () => resolve(null);
+          } catch (_) { resolve(null); }
+        })).catch(() => null);
+      }
+
       function saveToIndexedDB(projects, currentState) {
         openHandLineDB().then(db => {
           const tx = db.transaction(['font_sets', 'meta'], 'readwrite');
@@ -1380,6 +1422,16 @@
           store.clear();
           projects.forEach(p => store.put(p));
           if (currentState) {
+            const cleanDocs = (currentState.documents || []).map(d => ({
+              ...d,
+              pdfBytes: null, // Stored immutably in dedicated 'pdf_blob_<id>' record!
+              textboxes: Array.isArray(d.textboxes) ? d.textboxes.map(cleanTextboxForPersist) : []
+            }));
+            const cleanTrashDocs = ((currentState.trash && currentState.trash.documents) || []).map(d => ({
+              ...d,
+              pdfBytes: null,
+              textboxes: Array.isArray(d.textboxes) ? d.textboxes.map(cleanTextboxForPersist) : []
+            }));
             tx.objectStore('meta').put({
               key: 'app_settings',
               activeProjectId: currentState.activeProjectId,
@@ -1396,9 +1448,12 @@
               previewHighlightColor: currentState.previewHighlightColor,
               lastTextboxFontSize: currentState.lastTextboxFontSize,
               paperStyle: currentState.paperStyle || 'blank',
-              textboxes: currentState.textboxes || [],
-              documents: currentState.documents || [],
-              trash: currentState.trash || { projects: [], documents: [] },
+              textboxes: (currentState.textboxes || []).map(cleanTextboxForPersist),
+              documents: cleanDocs,
+              trash: {
+                projects: (currentState.trash && currentState.trash.projects) || [],
+                documents: cleanTrashDocs
+              },
               deletedIds: currentState.deletedIds || { projects: [], documents: [] },
               openDocIds: currentState.openDocIds || [],
               activeDocumentId: currentState.activeDocumentId || null,
@@ -3916,6 +3971,7 @@
             createdAt: now,
             updatedAt: now
           };
+          await savePdfBlobToIDB(pdfDocRec.id, loadedPdfBytes);
           state.documents = [pdfDocRec, ...(state.documents || [])];
           state.openDocIds = [...(state.openDocIds || []), pdfDocRec.id];
           state.activeDocumentId = pdfDocRec.id;
@@ -4012,14 +4068,21 @@
         state.paperStyle = doc.paperStyle || 'blank';
         studioUndoStack = []; studioRedoStack = []; lastHistorySnapKey = '';
 
-        if (doc.type === 'pdf' && doc.pdfBytes && window.pdfjsLib) {
+        if ((doc.type === 'pdf' || doc.pdfName) && window.pdfjsLib) {
           try {
+            let rawBytes = doc.pdfBytes;
+            if (!rawBytes) {
+              rawBytes = await loadPdfBlobFromIDB(doc.id);
+              if (rawBytes) doc.pdfBytes = rawBytes;
+            }
+            if (!rawBytes) throw new Error('PDF blob missing');
             window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-            const u8 = doc.pdfBytes instanceof Uint8Array ? doc.pdfBytes : new Uint8Array(doc.pdfBytes);
+            const u8 = rawBytes instanceof Uint8Array ? rawBytes : new Uint8Array(rawBytes);
             loadedPdfBytes = u8;
             loadedPdfDoc = await window.pdfjsLib.getDocument({ data: u8.slice() }).promise;
             loadedPdfName = doc.pdfName || doc.title || 'document.pdf';
             loadedPdfPageNum = 1;
+            pdfZoom = 1.0;
             loadedPdfPageCount = loadedPdfDoc.numPages;
             await renderAllLoadedPdfPages();
           } catch (_) {
@@ -4047,7 +4110,7 @@
           doc.pdfBytes = loadedPdfBytes;
         }
         doc.previewSize = state.previewSize;
-        doc.textboxes = JSON.parse(JSON.stringify(state.textboxes || []));
+        doc.textboxes = JSON.parse(JSON.stringify((state.textboxes || []).map(cleanTextboxForPersist)));
         doc.a4PreviewMode = Boolean(state.a4PreviewMode);
         doc.paperStyle = state.paperStyle || 'blank';
         doc.updatedAt = new Date().toISOString();
@@ -4517,16 +4580,43 @@
           const ch = parseFloat(cv.style.height) || cv.clientHeight || 420;
           const boxes = (state.textboxes || []).filter(tb => (tb.page || 1) === pageNum);
 
+          const computeHwBoxDims = (tb) => {
+            const sz = tb._renderSize || tb.fontSize || 22;
+            const maxW = Math.max(120, cw - Math.round((tb.xRatio || 0.1) * cw) - 12);
+            const layout = tb._lastLayout;
+            if (!layout || !Array.isArray(layout.items) || layout.items.length === 0) {
+              return { w: Math.min(maxW, Math.max(84, Math.round(sz * 3.5))), h: Math.round(sz * 1.45) };
+            }
+            let maxX = 28;
+            let maxY = 28 + sz * 1.15;
+            for (const it of layout.items) {
+              if (it.type === 'glyph' && !it.isCombining) {
+                const right = (it.x || 28) + (it.glyphW || 0);
+                if (right > maxX) maxX = right;
+                if ((it.baselineY || 0) > maxY) maxY = it.baselineY;
+              } else if (it.type === 'space') {
+                const right = (it.x || 28) + (it.advance || 0);
+                if (right > maxX) maxX = right;
+                if ((it.y || 0) > maxY) maxY = it.y;
+              }
+            }
+            return {
+              w: Math.min(maxW, Math.max(40, Math.ceil(maxX - 28 + 14))),
+              h: Math.max(Math.round(sz * 1.45), Math.ceil(maxY - 28 + sz * 0.42))
+            };
+          };
+
           layer.innerHTML = boxes.map(tb => {
             const isEditing = tb.id === activeEditingTextboxId;
             const leftPx = Math.round((tb.xRatio || 0.1) * cw);
             const topPx = Math.round((tb.yRatio || 0.1) * ch);
             const fSize = tb.fontSize || 22;
+            const dims = computeHwBoxDims(tb);
             const flipPopUp = topPx > ch - 270;
             const flipPopLeft = leftPx > cw - 240;
             const innerContent = tb.html != null ? tb.html : (tb.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
             return `
-            <div data-tb-wrap="${tb.id}" style="left:${leftPx}px; top:${topPx}px; min-width:120px; max-width:${Math.max(160, cw - leftPx - 12)}px;" class="pointer-events-auto absolute group">
+            <div data-tb-wrap="${tb.id}" style="left:${leftPx}px; top:${topPx}px; width:${dims.w}px;" class="pointer-events-auto absolute group">
               <!-- Compact Floating Bar on Hover / Focus -->
               <div data-tb-toolbar="${tb.id}" class="${isEditing ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity flex items-center gap-1 -mt-8 mb-1 w-max glass-pop rounded-full px-2 py-1 text-[11px]">
                 <span data-tb-drag="${tb.id}" class="cursor-move px-1 text-[#8E8E93] hover:text-[#1D1D1F] select-none" title="ลากย้าย">⋮⋮</span>
@@ -4589,8 +4679,8 @@
                   spellcheck="false"
                   data-tb-input="${tb.id}"
                   data-placeholder="${state.lang === 'th' ? 'พิมพ์ข้อความที่นี่...' : 'Type here...'}"
-                  style="font-size:${fSize}px; color:transparent; caret-color:transparent; line-height:1.45; min-height:${Math.round(fSize * 1.45)}px;"
-                  class="rounded-lg px-1 py-0.5 outline-none whitespace-pre-wrap break-words bg-transparent ${isEditing ? 'border border-dashed border-[#1D1D1F]/50' : 'border border-transparent hover:border-dashed hover:border-[#A1A1AA] cursor-text'}"
+                  style="font-size:${fSize}px; color:transparent; caret-color:transparent; line-height:1.45; width:${dims.w}px; height:${dims.h}px; overflow:hidden;"
+                  class="rounded-lg px-1 py-0.5 outline-none whitespace-pre-wrap break-words bg-transparent cursor-text ${isEditing ? 'border border-dashed border-[#1D1D1F]/50' : 'border border-transparent hover:border-dashed hover:border-[#A1A1AA]'}"
                 >${innerContent}</div>
                 <div data-tb-sel-layer="${tb.id}" class="absolute inset-0 pointer-events-none overflow-visible"></div>
                 <div data-tb-caret="${tb.id}" class="tb-hw-caret hidden absolute w-[2px] rounded-full" style="background:${tb.color || '#1D1D1F'};"></div>
@@ -4945,6 +5035,10 @@
               tb.text = el.innerText.replace(/->/g, '→');
               autoSaveActiveDocument(false);
               redrawPageCanvas(pageNum);
+              const nextDims = computeHwBoxDims(tb);
+              if (wrapEl) wrapEl.style.width = nextDims.w + 'px';
+              el.style.width = nextDims.w + 'px';
+              el.style.height = nextDims.h + 'px';
               updateHwCaret(tb, el, caretEl, selLayerEl);
             });
             el.addEventListener('blur', (e) => {
@@ -6664,32 +6758,44 @@
           state.activeDocumentId = state.openDocIds[0] || (state.documents[0] ? state.documents[0].id : null);
         }
 
+        let bootCompleted = false;
         const restoreActiveDocumentState = async () => {
           const act = (state.documents || []).find(d => d.id === state.activeDocumentId);
           if (!act) return;
-          state.previewHtml = act.type === 'pdf' ? '' : (act.previewHtml || '');
+          const isPdfDoc = Boolean(act.type === 'pdf' || act.pdfName);
+          state.previewHtml = isPdfDoc ? '' : (act.previewHtml || '');
           state.previewSize = act.previewSize || state.previewSize || 28;
           state.textboxes = JSON.parse(JSON.stringify(act.textboxes || []));
-          state.a4PreviewMode = Boolean(act.a4PreviewMode || act.type === 'pdf');
+          state.a4PreviewMode = Boolean(act.a4PreviewMode || isPdfDoc);
           state.paperStyle = act.paperStyle || 'blank';
-          if (act.type === 'pdf' && act.pdfBytes && window.pdfjsLib) {
+          if (isPdfDoc && window.pdfjsLib) {
             try {
-              window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-              const u8 = act.pdfBytes instanceof Uint8Array
-                ? act.pdfBytes
-                : (act.pdfBytes instanceof ArrayBuffer ? new Uint8Array(act.pdfBytes) : new Uint8Array(Object.values(act.pdfBytes)));
-              loadedPdfBytes = u8;
-              loadedPdfDoc = await window.pdfjsLib.getDocument({ data: u8.slice() }).promise;
-              loadedPdfName = act.pdfName || act.title || 'document.pdf';
-              loadedPdfPageNum = 1;
-              pdfZoom = 1.0;
-              loadedPdfPageCount = loadedPdfDoc.numPages;
-              await renderAllLoadedPdfPages();
+              let rawBytes = act.pdfBytes;
+              if (!rawBytes) {
+                rawBytes = await loadPdfBlobFromIDB(act.id);
+                if (rawBytes) act.pdfBytes = rawBytes;
+              }
+              if (rawBytes) {
+                window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+                const u8 = rawBytes instanceof Uint8Array
+                  ? rawBytes
+                  : (rawBytes instanceof ArrayBuffer ? new Uint8Array(rawBytes) : new Uint8Array(Object.values(rawBytes)));
+                loadedPdfBytes = u8;
+                loadedPdfDoc = await window.pdfjsLib.getDocument({ data: u8.slice() }).promise;
+                loadedPdfName = act.pdfName || act.title || 'document.pdf';
+                loadedPdfPageNum = 1;
+                pdfZoom = 1.0;
+                loadedPdfPageCount = loadedPdfDoc.numPages;
+                await renderAllLoadedPdfPages();
+              }
             } catch (_) {
               loadedPdfDoc = null; loadedPdfBgCanvas = null; loadedPdfPageCanvases = {}; loadedPdfBytes = null;
             }
           }
         };
+
+        // Restore active PDF/doc IMMEDIATELY from IndexedDB before Supabase auth fires!
+        await restoreActiveDocumentState();
 
         // 2. Restore Supabase Google Auth session if configured
         const client = initSupabaseClient();
@@ -6698,11 +6804,13 @@
             const { data } = await client.auth.getSession();
             currentUser = data?.session?.user || null;
             client.auth.onAuthStateChange(async (_ev, session) => {
+              if (!bootCompleted) return;
               const wasLoggedIn = Boolean(currentUser);
               currentUser = session?.user || null;
               if (currentUser && !wasLoggedIn) {
                 await syncUserFontsFromCloud(false);
                 await syncAllProjectsToCloud();
+                await restoreActiveDocumentState();
               }
               renderAll();
             });
@@ -6726,6 +6834,7 @@
           }
         }
         await restoreActiveDocumentState();
+        bootCompleted = true;
         renderAll();
       }
       bootstrapApp();
