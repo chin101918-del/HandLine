@@ -1020,6 +1020,7 @@
         openDocIds: [],
         activeDocumentId: null,
         trash: { projects: [], documents: [] },
+        deletedIds: { projects: [], documents: [] },
         category: 'thai_consonants',
         filterMode: 'all',
         previewMode: 'editor_simulated',
@@ -1131,13 +1132,29 @@
           if (error) return;
           lastCloudPullAt = Date.now();
 
+          const skipProjIds = new Set([
+            ...((state.trash && state.trash.projects) || []).map(x => x.id),
+            ...((state.deletedIds && state.deletedIds.projects) || [])
+          ]);
+          const skipDocIds = new Set([
+            ...((state.trash && state.trash.documents) || []).map(x => x.id),
+            ...((state.deletedIds && state.deletedIds.documents) || [])
+          ]);
+
           if (projs && projs.length > 0) {
+            const activeCloudProjs = projs.filter(p => {
+              if (skipProjIds.has(p.id)) {
+                deleteProjectFromCloud(p.id);
+                return false;
+              }
+              return true;
+            });
             // Fetch glyphs per project in parallel so multi-font accounts NEVER hit the 1,000-row PostgREST cap!
             const glyphResults = await Promise.all(
-              projs.map(p => supabaseClient.from('glyphs').select('*').eq('project_id', p.id))
+              activeCloudProjs.map(p => supabaseClient.from('glyphs').select('*').eq('project_id', p.id))
             );
-            const byId = new Map(state.projects.filter(p => !p.isDemo).map(p => [p.id, p]));
-            projs.forEach((row, idx) => {
+            const byId = new Map(state.projects.filter(p => !p.isDemo && !skipProjIds.has(p.id)).map(p => [p.id, p]));
+            activeCloudProjs.forEach((row, idx) => {
               const gRows = (glyphResults[idx] && glyphResults[idx].data) || [];
               const pGlyphs = {};
               gRows.forEach(g => {
@@ -1188,8 +1205,12 @@
             .eq('user_id', currentUser.id)
             .order('updated_at', { ascending: false });
           if (docRows && docRows.length > 0) {
-            const docMap = new Map((state.documents || []).map(d => [d.id, d]));
+            const docMap = new Map((state.documents || []).filter(d => !skipDocIds.has(d.id)).map(d => [d.id, d]));
             docRows.forEach(dr => {
+              if (skipDocIds.has(dr.id)) {
+                supabaseClient.from('studio_documents').delete().eq('id', dr.id).eq('user_id', currentUser.id).then(() => {}).catch(() => {});
+                return;
+              }
               const existing = docMap.get(dr.id);
               const cTime = new Date(dr.updated_at || 0).getTime();
               const lTime = existing ? new Date(existing.updatedAt || 0).getTime() : 0;
@@ -1199,9 +1220,10 @@
                   title: dr.title || 'Untitled',
                   type: dr.pdf_name ? 'pdf' : 'paper',
                   previewHtml: dr.content_html || '',
-                  previewSize: existing?.previewSize || 22,
+                  previewSize: existing?.previewSize || 28,
                   textboxes: Array.isArray(dr.textboxes) ? dr.textboxes : [],
                   a4PreviewMode: Boolean(dr.is_a4_mode),
+                  paperStyle: existing?.paperStyle || 'blank',
                   pdfName: dr.pdf_name || '',
                   pdfPageCount: existing?.pdfPageCount || 0,
                   pdfBytes: existing?.pdfBytes || null,
@@ -1215,7 +1237,7 @@
           }
 
           persistNow();
-          renderAll();
+          if (!silent) renderAll();
           if (!silent) showToast(state.lang === 'th' ? 'ซิงก์ฟอนต์ทุกชุดจากบัญชี Google อัตโนมัติแล้ว' : 'Auto-synced all fonts from Google account');
         } catch (_) {
         } finally {
@@ -1355,6 +1377,7 @@
         openHandLineDB().then(db => {
           const tx = db.transaction(['font_sets', 'meta'], 'readwrite');
           const store = tx.objectStore('font_sets');
+          store.clear();
           projects.forEach(p => store.put(p));
           if (currentState) {
             tx.objectStore('meta').put({
@@ -1375,6 +1398,8 @@
               paperStyle: currentState.paperStyle || 'blank',
               textboxes: currentState.textboxes || [],
               documents: currentState.documents || [],
+              trash: currentState.trash || { projects: [], documents: [] },
+              deletedIds: currentState.deletedIds || { projects: [], documents: [] },
               openDocIds: currentState.openDocIds || [],
               activeDocumentId: currentState.activeDocumentId || null,
               mixProjectIds: currentState.mixProjectIds,
@@ -1448,6 +1473,10 @@
                 trash: {
                   projects: Array.isArray(parsed.trash && parsed.trash.projects) ? parsed.trash.projects : [],
                   documents: Array.isArray(parsed.trash && parsed.trash.documents) ? parsed.trash.documents : []
+                },
+                deletedIds: {
+                  projects: Array.isArray(parsed.deletedIds && parsed.deletedIds.projects) ? parsed.deletedIds.projects : [],
+                  documents: Array.isArray(parsed.deletedIds && parsed.deletedIds.documents) ? parsed.deletedIds.documents : []
                 },
                 guides: { ...defaultState.guides, ...(parsed.guides || {}) },
                 variation: { ...defaultState.variation, ...(parsed.variation || {}) }
@@ -1573,17 +1602,21 @@
         const cleanDocs = (state.documents || []).filter(d => !isDocumentEmpty(d) || openSet.has(d.id));
         state.documents = cleanDocs;
         saveToIndexedDB(state.projects, state);
+        const safeDocs = cleanDocs.filter(d => !isDocumentEmpty(d)).map(d => ({ ...d, pdfBytes: null }));
+        const safeTrash = {
+          projects: (state.trash && state.trash.projects) || [],
+          documents: ((state.trash && state.trash.documents) || []).map(d => ({ ...d, pdfBytes: null }))
+        };
         try {
-          const safeState = {
-            ...state,
-            documents: cleanDocs.filter(d => !isDocumentEmpty(d)).map(d => ({ ...d, pdfBytes: null })),
-            trash: {
-              projects: (state.trash && state.trash.projects) || [],
-              documents: ((state.trash && state.trash.documents) || []).map(d => ({ ...d, pdfBytes: null }))
-            }
-          };
-          localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(safeState));
-        } catch (_) {}
+          localStorage.setItem(STORAGE_KEY_V2, JSON.stringify({ ...state, documents: safeDocs, trash: safeTrash }));
+        } catch (_) {
+          // Fallback if thumbnails exceed 5MB localStorage cap (IndexedDB keeps full HD thumbs & PDF bytes)
+          try {
+            const leanDocs = safeDocs.map(d => ({ ...d, thumbDataUrl: '' }));
+            const leanTrash = { projects: safeTrash.projects, documents: safeTrash.documents.map(d => ({ ...d, thumbDataUrl: '' })) };
+            localStorage.setItem(STORAGE_KEY_V2, JSON.stringify({ ...state, documents: leanDocs, trash: leanTrash }));
+          } catch (__) {}
+        }
         if (currentUser && supabaseClient) scheduleAutoCloudSync(false);
       }
 
@@ -3340,6 +3373,15 @@
                 message: state.lang === 'th' ? 'รายการทั้งหมดในถังขยะจะถูกลบถาวรและไม่สามารถกู้คืนได้' : 'All items in Trash will be permanently deleted and cannot be recovered.',
                 confirmLabel: state.lang === 'th' ? 'ลบถาวรทั้งหมด' : 'Empty Trash',
                 onConfirm: () => {
+                  if (!state.deletedIds) state.deletedIds = { projects: [], documents: [] };
+                  ((state.trash && state.trash.projects) || []).forEach(p => {
+                    if (!state.deletedIds.projects.includes(p.id)) state.deletedIds.projects.push(p.id);
+                    deleteProjectFromCloud(p.id);
+                  });
+                  ((state.trash && state.trash.documents) || []).forEach(d => {
+                    if (!state.deletedIds.documents.includes(d.id)) state.deletedIds.documents.push(d.id);
+                    if (supabaseClient && currentUser) supabaseClient.from('studio_documents').delete().eq('id', d.id).eq('user_id', currentUser.id).then(() => {}).catch(() => {});
+                  });
                   state.trash = { projects: [], documents: [] };
                   saveState(true); renderAll();
                   showToast(state.lang === 'th' ? 'ล้างถังขยะเรียบร้อยแล้ว' : 'Trash emptied');
@@ -3355,6 +3397,7 @@
               const restored = { ...item };
               delete restored.deletedAt;
               state.trash.projects = state.trash.projects.filter(x => x.id !== id);
+              if (state.deletedIds && Array.isArray(state.deletedIds.projects)) state.deletedIds.projects = state.deletedIds.projects.filter(x => x !== id);
               state.projects.unshift(restored);
               saveState(true); renderAll();
               showToast(state.lang === 'th' ? `กู้คืนฟอนต์ "${restored.name}" แล้ว` : `Restored font "${restored.name}"`);
@@ -3364,6 +3407,7 @@
               const restored = { ...item };
               delete restored.deletedAt;
               state.trash.documents = state.trash.documents.filter(x => x.id !== id);
+              if (state.deletedIds && Array.isArray(state.deletedIds.documents)) state.deletedIds.documents = state.deletedIds.documents.filter(x => x !== id);
               state.documents.unshift(restored);
               saveState(true); renderAll();
               showToast(state.lang === 'th' ? `กู้คืนเอกสาร "${restored.title || 'Untitled'}" แล้ว` : `Restored document "${restored.title || 'Untitled'}"`);
@@ -3376,8 +3420,16 @@
               message: state.lang === 'th' ? 'รายการนี้จะถูกลบอย่างถาวรและไม่สามารถกู้คืนได้' : 'This item will be permanently deleted and cannot be recovered.',
               confirmLabel: state.lang === 'th' ? 'ลบถาวร' : 'Delete Forever',
               onConfirm: () => {
-                if (kind === 'project') state.trash.projects = (state.trash.projects || []).filter(x => x.id !== id);
-                else state.trash.documents = (state.trash.documents || []).filter(x => x.id !== id);
+                if (!state.deletedIds) state.deletedIds = { projects: [], documents: [] };
+                if (kind === 'project') {
+                  state.trash.projects = (state.trash.projects || []).filter(x => x.id !== id);
+                  if (!state.deletedIds.projects.includes(id)) state.deletedIds.projects.push(id);
+                  deleteProjectFromCloud(id);
+                } else {
+                  state.trash.documents = (state.trash.documents || []).filter(x => x.id !== id);
+                  if (!state.deletedIds.documents.includes(id)) state.deletedIds.documents.push(id);
+                  if (supabaseClient && currentUser) supabaseClient.from('studio_documents').delete().eq('id', id).eq('user_id', currentUser.id).then(() => {}).catch(() => {});
+                }
                 saveState(true); renderAll();
                 showToast(state.lang === 'th' ? 'ลบถาวรเรียบร้อยแล้ว' : 'Permanently deleted');
               }
@@ -3859,7 +3911,7 @@
             a4PreviewMode: true,
             pdfName: file.name,
             pdfPageCount: loadedPdfPageCount,
-            pdfBytes: loadedPdfBytes.byteLength <= 10 * 1024 * 1024 ? loadedPdfBytes : null,
+            pdfBytes: loadedPdfBytes.byteLength <= 25 * 1024 * 1024 ? loadedPdfBytes : null,
             thumbDataUrl: thumb,
             createdAt: now,
             updatedAt: now
@@ -3985,11 +4037,14 @@
       let cloudDocSyncTimer = null;
       function autoSaveActiveDocument(immediate = false) {
         const doc = ensureActiveStudioDocument();
-        const isPdf = Boolean(loadedPdfDoc && doc.type === 'pdf');
+        const isPdf = Boolean(doc.type === 'pdf');
         const ed = document.getElementById('richPreviewEditor');
         if (!isPdf && ed) {
           doc.previewHtml = ed.innerHTML;
           state.previewHtml = ed.innerHTML;
+        }
+        if (isPdf && loadedPdfBytes && !doc.pdfBytes && loadedPdfBytes.byteLength <= 25 * 1024 * 1024) {
+          doc.pdfBytes = loadedPdfBytes;
         }
         doc.previewSize = state.previewSize;
         doc.textboxes = JSON.parse(JSON.stringify(state.textboxes || []));
@@ -6552,35 +6607,89 @@
       document.getElementById('sidebarBackdrop').addEventListener('click', closeMobileSidebar);
 
       async function bootstrapApp() {
-        // 1. Restore from IndexedDB first (never discards local data)
+        // 1. Restore from IndexedDB first (authoritative local store — never resurrects trashed/deleted items!)
         const idb = await loadFromIndexedDB();
-        if (idb.projects && idb.projects.length > 0) {
-          const byId = new Map(state.projects.map(p => [p.id, p]));
-          idb.projects.forEach(p => {
-            const mig = migrateProject(p);
-            const cur = byId.get(mig.id);
-            if (!cur || new Date(mig.updatedAt || 0) >= new Date(cur.updatedAt || 0)) byId.set(mig.id, mig);
-          });
-          state.projects = Array.from(byId.values());
-          if (!state.projects.some(p => p.id === state.activeProjectId)) state.activeProjectId = state.projects[0].id;
-        }
         if (idb.meta) {
           if (idb.meta.variation) state.variation = { ...state.variation, ...idb.meta.variation };
           if (idb.meta.inputMode) state.inputMode = idb.meta.inputMode;
           if (idb.meta.guides) state.guides = { ...state.guides, ...idb.meta.guides };
           if (idb.meta.previewTextColor) state.previewTextColor = idb.meta.previewTextColor;
           if (idb.meta.previewHighlightColor) state.previewHighlightColor = idb.meta.previewHighlightColor;
-          if (idb.meta.previewHtml) state.previewHtml = idb.meta.previewHtml;
+          if (idb.meta.previewHtml !== undefined) state.previewHtml = idb.meta.previewHtml;
           if (typeof idb.meta.previewSize === 'number') state.previewSize = idb.meta.previewSize;
           if (typeof idb.meta.lastTextboxFontSize === 'number') state.lastTextboxFontSize = idb.meta.lastTextboxFontSize;
           if (idb.meta.paperStyle) state.paperStyle = idb.meta.paperStyle;
           if (Array.isArray(idb.meta.textboxes)) state.textboxes = idb.meta.textboxes;
           if (Array.isArray(idb.meta.documents)) state.documents = idb.meta.documents;
+          if (idb.meta.trash && typeof idb.meta.trash === 'object') {
+            state.trash = {
+              projects: Array.isArray(idb.meta.trash.projects) ? idb.meta.trash.projects : [],
+              documents: Array.isArray(idb.meta.trash.documents) ? idb.meta.trash.documents : []
+            };
+          }
+          if (idb.meta.deletedIds && typeof idb.meta.deletedIds === 'object') {
+            state.deletedIds = {
+              projects: Array.isArray(idb.meta.deletedIds.projects) ? idb.meta.deletedIds.projects : [],
+              documents: Array.isArray(idb.meta.deletedIds.documents) ? idb.meta.deletedIds.documents : []
+            };
+          }
           if (Array.isArray(idb.meta.openDocIds)) state.openDocIds = idb.meta.openDocIds;
           if (idb.meta.activeDocumentId) state.activeDocumentId = idb.meta.activeDocumentId;
           if (Array.isArray(idb.meta.mixProjectIds)) state.mixProjectIds = idb.meta.mixProjectIds;
-          if (idb.meta.activeProjectId && state.projects.some(p => p.id === idb.meta.activeProjectId)) state.activeProjectId = idb.meta.activeProjectId;
         }
+        purgeExpiredTrash();
+        const bootSkipProjIds = new Set([
+          ...((state.trash && state.trash.projects) || []).map(x => x.id),
+          ...((state.deletedIds && state.deletedIds.projects) || [])
+        ]);
+        const bootSkipDocIds = new Set([
+          ...((state.trash && state.trash.documents) || []).map(x => x.id),
+          ...((state.deletedIds && state.deletedIds.documents) || [])
+        ]);
+        if (idb.projects && idb.projects.length > 0) {
+          const cleanIdbProjs = idb.projects.map(migrateProject).filter(p => !bootSkipProjIds.has(p.id));
+          if (cleanIdbProjs.length > 0) state.projects = cleanIdbProjs;
+        } else {
+          state.projects = state.projects.filter(p => !bootSkipProjIds.has(p.id));
+        }
+        if (state.projects.length === 0) state.projects = [createProject('ลายมือของฉัน 01', 'LineLuxHand')];
+        if (idb.meta && idb.meta.activeProjectId && state.projects.some(p => p.id === idb.meta.activeProjectId)) {
+          state.activeProjectId = idb.meta.activeProjectId;
+        } else if (!state.projects.some(p => p.id === state.activeProjectId)) {
+          state.activeProjectId = state.projects[0].id;
+        }
+        state.documents = (state.documents || []).filter(d => !bootSkipDocIds.has(d.id));
+        state.openDocIds = (state.openDocIds || []).filter(id => state.documents.some(d => d.id === id));
+        if (state.activeDocumentId && !state.documents.some(d => d.id === state.activeDocumentId)) {
+          state.activeDocumentId = state.openDocIds[0] || (state.documents[0] ? state.documents[0].id : null);
+        }
+
+        const restoreActiveDocumentState = async () => {
+          const act = (state.documents || []).find(d => d.id === state.activeDocumentId);
+          if (!act) return;
+          state.previewHtml = act.type === 'pdf' ? '' : (act.previewHtml || '');
+          state.previewSize = act.previewSize || state.previewSize || 28;
+          state.textboxes = JSON.parse(JSON.stringify(act.textboxes || []));
+          state.a4PreviewMode = Boolean(act.a4PreviewMode || act.type === 'pdf');
+          state.paperStyle = act.paperStyle || 'blank';
+          if (act.type === 'pdf' && act.pdfBytes && window.pdfjsLib) {
+            try {
+              window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+              const u8 = act.pdfBytes instanceof Uint8Array
+                ? act.pdfBytes
+                : (act.pdfBytes instanceof ArrayBuffer ? new Uint8Array(act.pdfBytes) : new Uint8Array(Object.values(act.pdfBytes)));
+              loadedPdfBytes = u8;
+              loadedPdfDoc = await window.pdfjsLib.getDocument({ data: u8.slice() }).promise;
+              loadedPdfName = act.pdfName || act.title || 'document.pdf';
+              loadedPdfPageNum = 1;
+              pdfZoom = 1.0;
+              loadedPdfPageCount = loadedPdfDoc.numPages;
+              await renderAllLoadedPdfPages();
+            } catch (_) {
+              loadedPdfDoc = null; loadedPdfBgCanvas = null; loadedPdfPageCanvases = {}; loadedPdfBytes = null;
+            }
+          }
+        };
 
         // 2. Restore Supabase Google Auth session if configured
         const client = initSupabaseClient();
@@ -6616,6 +6725,7 @@
             } catch (_) {}
           }
         }
+        await restoreActiveDocumentState();
         renderAll();
       }
       bootstrapApp();
