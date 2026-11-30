@@ -296,240 +296,24 @@
 
   <div id="sidebarBackdrop" class="fixed inset-0 z-30 bg-black/25 lg:hidden hidden"></div>
   <main id="mainContent" class="flex-1 w-full min-w-0 p-3 sm:p-5 lg:p-6 xl:p-8 overflow-y-auto scrollbar-thin">
-          <div class="max-w-7xl mx-auto min-h-[calc(100dvh-4rem)] flex flex-col gap-5 pb-6">
-            <!-- Offline Warning Banner -->
-            <div id="offlineWarnBanner" class="hidden shrink-0 flex items-center justify-between gap-2 px-4 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium">
-              <span>⚠️ ตอนนี้เน็ตหลุด ยังไม่ได้บันทึกข้อมูลขึ้นคลาวด์ (ข้อมูลชั่วคราวอยู่ในเครื่อง)</span>
-            </div>
-
-            
-              <!-- Minimalist Apple-Style Landing Page Header & Hero -->
-              <div class="shrink-0 space-y-6 pt-1">
-                <div class="flex items-center justify-between gap-3">
-                  <div class="flex items-center gap-2.5">
-                    <div class="w-14 h-14 rounded-2xl bg-white border border-[#E5E5EA] shadow-sm flex items-center justify-center p-1.5 overflow-hidden shrink-0"><img src="data:image/png;base64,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" alt="LineLux" class="w-full h-full object-contain"></div>
-                    <div>
-                      <div class="text-base font-semibold tracking-tight leading-tight text-[#1D1D1F]">LineLux</div>
-                      
-                    </div>
-                  </div>
-                  <button id="demoUnlockLoginBtn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#1D1D1F] hover:bg-black text-white text-xs sm:text-sm font-medium shadow-sm transition-all">
-                    <span>Login เพื่อสร้างลายมือของคุณ</span>
-                  </button>
-                </div>
-
-                <div class="text-center max-w-2xl mx-auto space-y-2.5 py-2">
-                  <h1 class="text-3xl sm:text-4xl font-semibold tracking-tight text-[#1D1D1F] leading-tight">
-                    มีเอกลักษณ์ ด้วยลายลักษณ์
-                  </h1>
-                  <p class="text-xs sm:text-sm text-[#6E6E73] leading-relaxed">
-                    เปลี่ยนทุกแป้นที่กด เป็นรอยจดของปลายปากกา
-                  </p>
-                </div>
-
-                <!-- Minimal Playground Controls Row (Font Size, Random, Variation only) -->
-                <div class="flex items-center justify-end gap-2">
-                  <div class="relative" id="studioSizeWrap">
-                    <div class="inline-flex items-center rounded-xl bg-white border border-[#E5E5EA] px-1 py-0.5 text-xs shadow-[0_1px_2px_rgba(0,0,0,0.03)]" title="ขนาดตัวอักษร (10–100px)">
-                      <button id="studioSizeDecBtn" type="button" class="w-6 h-6 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245]">−</button>
-                      <div class="relative inline-flex items-center px-1 rounded-lg hover:bg-[#F5F5F7] cursor-pointer">
-                        <input id="studioSizeInput" type="number" min="10" max="100" value="22" class="w-8 text-center font-mono text-xs font-medium text-[#1D1D1F] bg-transparent outline-none cursor-pointer [appearance:textfield] [&amp;::-webkit-outer-spin-button]:appearance-none [&amp;::-webkit-inner-spin-button]:appearance-none">
-                        <span id="studioSizeDropTrigger" class="text-[10px] text-[#8E8E93] select-none pr-0.5">px ▾</span>
-                      </div>
-                      <button id="studioSizeIncBtn" type="button" class="w-6 h-6 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245]">+</button>
-                    </div>
-                    <div id="studioSizeDropdown" class="hidden absolute right-0 top-10 z-50 w-28 max-h-60 overflow-y-auto scrollbar-thin p-1.5 rounded-2xl glass-pop">
-                      
-                        <button type="button" data-studio-size-opt="10" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors text-[#1D1D1F] hover:bg-[#F5F5F7]">
-                          <span>10px</span>
-                          
-                        </button>
-                      
-                        <button type="button" data-studio-size-opt="12" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors text-[#1D1D1F] hover:bg-[#F5F5F7]">
-                          <span>12px</span>
-                          
-                        </button>
-                      
-                        <button type="button" data-studio-size-opt="14" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors text-[#1D1D1F] hover:bg-[#F5F5F7]">
-                          <span>14px</span>
-                          
-                        </button>
-                      
-                        <button type="button" data-studio-size-opt="16" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors text-[#1D1D1F] hover:bg-[#F5F5F7]">
-                          <span>16px</span>
-                          
-                        </button>
-                      
-                        <button type="button" data-studio-size-opt="18" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors text-[#1D1D1F] hover:bg-[#F5F5F7]">
-                          <span>18px</span>
-                          
-                        </button>
-                      
-                        <button type="button" data-studio-size-opt="20" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors text-[#1D1D1F] hover:bg-[#F5F5F7]">
-                          <span>20px</span>
-                          
-                        </button>
-                      
-                        <button type="button" data-studio-size-opt="22" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors bg-[#1D1D1F] text-white font-semibold">
-                          <span>22px</span>
-                          <span class="text-[10px]">✓</span>
-                        </button>
-                      
-                        <button type="button" data-studio-size-opt="24" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors text-[#1D1D1F] hover:bg-[#F5F5F7]">
-                          <span>24px</span>
-                          
-                        </button>
-                      
-                        <button type="button" data-studio-size-opt="28" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors text-[#1D1D1F] hover:bg-[#F5F5F7]">
-                          <span>28px</span>
-                          
-                        </button>
-                      
-                        <button type="button" data-studio-size-opt="32" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors text-[#1D1D1F] hover:bg-[#F5F5F7]">
-                          <span>32px</span>
-                          
-                        </button>
-                      
-                        <button type="button" data-studio-size-opt="36" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors text-[#1D1D1F] hover:bg-[#F5F5F7]">
-                          <span>36px</span>
-                          
-                        </button>
-                      
-                        <button type="button" data-studio-size-opt="42" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors text-[#1D1D1F] hover:bg-[#F5F5F7]">
-                          <span>42px</span>
-                          
-                        </button>
-                      
-                        <button type="button" data-studio-size-opt="48" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors text-[#1D1D1F] hover:bg-[#F5F5F7]">
-                          <span>48px</span>
-                          
-                        </button>
-                      
-                        <button type="button" data-studio-size-opt="56" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors text-[#1D1D1F] hover:bg-[#F5F5F7]">
-                          <span>56px</span>
-                          
-                        </button>
-                      
-                        <button type="button" data-studio-size-opt="64" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors text-[#1D1D1F] hover:bg-[#F5F5F7]">
-                          <span>64px</span>
-                          
-                        </button>
-                      
-                        <button type="button" data-studio-size-opt="72" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors text-[#1D1D1F] hover:bg-[#F5F5F7]">
-                          <span>72px</span>
-                          
-                        </button>
-                      
-                        <button type="button" data-studio-size-opt="84" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors text-[#1D1D1F] hover:bg-[#F5F5F7]">
-                          <span>84px</span>
-                          
-                        </button>
-                      
-                        <button type="button" data-studio-size-opt="100" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors text-[#1D1D1F] hover:bg-[#F5F5F7]">
-                          <span>100px</span>
-                          
-                        </button>
-                      
-                    </div>
-                  </div>
-                  <button id="studioRandomSeedBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E5E5EA] hover:border-[#1D1D1F] text-[#1D1D1F] text-xs font-medium transition-colors" title="สุ่มลายมือใหม่ (เปลี่ยน Seed)">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="shuffle" class="lucide lucide-shuffle w-3.5 h-3.5"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"></path><path d="m18 2 4 4-4 4"></path><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"></path><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"></path><path d="m18 14 4 4-4 4"></path></svg>
-                    <span>Random</span>
-                  </button>
-                  <button id="openVarModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E5E5EA] hover:border-[#1D1D1F] text-[#1D1D1F] text-xs font-medium transition-colors">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="sliders-horizontal" class="lucide lucide-sliders-horizontal w-3.5 h-3.5"><line x1="21" x2="14" y1="4" y2="4"></line><line x1="10" x2="3" y1="4" y2="4"></line><line x1="21" x2="12" y1="12" y2="12"></line><line x1="8" x2="3" y1="12" y2="12"></line><line x1="21" x2="16" y1="20" y2="20"></line><line x1="12" x2="3" y1="20" y2="20"></line><line x1="14" x2="14" y1="2" y2="6"></line><line x1="8" x2="8" y1="10" y2="14"></line><line x1="16" x2="16" y1="18" y2="22"></line></svg>
-                    <span>Variation</span>
-                  </button>
-                </div>
-              </div>
-            
-
-            <!-- Split View (or Full A4 / PDF Paper View) — Independent Inner Scroll! -->
-            <div class="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
-              <!-- LEFT: Compact Rich Editor with Compact Color Popovers -->
-              <div class="md:col-span-5 lg:col-span-4 bg-white rounded-2xl border border-[#E5E5EA] flex flex-col min-h-0 overflow-hidden">
-                <div style="height:48px;min-height:48px;max-height:48px;" class="relative shrink-0 px-4 border-b border-[#F2F2F7] flex items-center justify-between gap-2 text-xs box-border">
-                  <div class="flex items-center gap-0.5">
-                    <button id="studioUndoBtn" type="button" class="p-1.5 rounded-lg hover:bg-[#F2F2F7] text-[#424245] disabled:opacity-30" title="ย้อนกลับ (Ctrl+Z)"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="undo-2" class="lucide lucide-undo-2 w-4 h-4"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"></path></svg></button>
-                    <div class="h-4 w-px bg-[#E5E5EA] mx-1"></div>
-                    <button id="fmtBulletBtn" type="button" class="p-1.5 rounded-lg hover:bg-[#F2F2F7]" title="Bullet List"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="list" class="lucide lucide-list w-4 h-4"><path d="M3 12h.01"></path><path d="M3 18h.01"></path><path d="M3 6h.01"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><path d="M8 6h13"></path></svg></button>
-                    <button id="fmtNumberBtn" type="button" class="p-1.5 rounded-lg hover:bg-[#F2F2F7]" title="Numbered List"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="list-ordered" class="lucide lucide-list-ordered w-4 h-4"><path d="M10 12h11"></path><path d="M10 18h11"></path><path d="M10 6h11"></path><path d="M4 10h2"></path><path d="M4 6h1v4"></path><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"></path></svg></button>
-                  </div>
-
-                  <!-- Split Color & Highlight Controls (1-click uses last color, chevron opens palette) -->
-                  <div class="flex items-center gap-1">
-                    <div class="relative">
-                      <div class="inline-flex items-center rounded-lg hover:bg-[#F2F2F7]">
-                        <button id="quickTextColorBtn" type="button" class="pl-2 pr-1 py-1 font-semibold" title="เปลี่ยนสีข้อความที่เลือก (ใช้สีล่าสุด)">
-                          <span id="toolbarTextColorIndicator" style="color: rgb(217, 115, 13); border-bottom: 2.5px solid rgb(217, 115, 13);" class="leading-none text-sm px-0.5">A</span>
-                        </button>
-                        <button id="textColorPopBtn" type="button" class="pr-1.5 pl-0.5 py-1 text-[#8E8E93] hover:text-[#1D1D1F]" title="เลือกสีตัวอักษร">
-                          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="chevron-down" class="lucide lucide-chevron-down w-3 h-3"><path d="m6 9 6 6 6-6"></path></svg>
-                        </button>
-                      </div>
-                      <div id="textColorPopover" class="hidden absolute right-0 top-9 z-40 w-56 p-3.5 rounded-2xl glass-pop space-y-2.5">
-                        <div class="text-[11px] font-medium text-[#8E8E93]">สีตัวอักษร (เฉพาะส่วนที่เลือก)</div>
-                        <div class="grid grid-cols-5 gap-2">
-                          <button type="button" data-text-color="#1D1D1F" title="Default" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 ring-2 ring-offset-1 ring-[#1D1D1F]" style="background:#1D1D1F;"></button><button type="button" data-text-color="#787774" title="Gray" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 border-black/10" style="background:#787774;"></button><button type="button" data-text-color="#9F6B53" title="Brown" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 border-black/10" style="background:#9F6B53;"></button><button type="button" data-text-color="#D9730D" title="Orange" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 border-black/10" style="background:#D9730D;"></button><button type="button" data-text-color="#CB912F" title="Yellow" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 border-black/10" style="background:#CB912F;"></button><button type="button" data-text-color="#448361" title="Green" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 border-black/10" style="background:#448361;"></button><button type="button" data-text-color="#337EA9" title="Blue" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 border-black/10" style="background:#337EA9;"></button><button type="button" data-text-color="#9065B0" title="Purple" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 border-black/10" style="background:#9065B0;"></button><button type="button" data-text-color="#C14C8A" title="Pink" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 border-black/10" style="background:#C14C8A;"></button><button type="button" data-text-color="#D44C47" title="Red" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 border-black/10" style="background:#D44C47;"></button>
-                        </div>
-                        <button id="toggleCustomTextColor" type="button" class="w-full flex items-center justify-between pt-2 border-t border-[#F2F2F7] text-[11px] text-[#6E6E73] hover:text-[#1D1D1F]">
-                          <span>กำหนดสีเอง</span>
-                          <span class="inline-block w-5 h-5 rounded-full border border-black/15 shrink-0 shadow-inner" style="background:conic-gradient(from 0deg,#ff3b30,#ff9500,#ffcc00,#34c759,#007aff,#af52de,#ff2d55,#ff3b30);"></span>
-                        </button>
-                        <div id="customTextColorPanel" class="hidden"></div>
-                      </div>
-                    </div>
-
-                    <div class="relative">
-                      <div class="inline-flex items-center rounded-lg hover:bg-[#F2F2F7]">
-                        <button id="quickHighlightBtn" type="button" class="inline-flex items-center gap-1 pl-2 pr-1 py-1" title="ไฮไลท์ / กดซ้ำเพื่อล้างไฮไลท์ (ใช้สีล่าสุด)">
-                          <span id="toolbarHlColorDot" class="w-3.5 h-3.5 rounded-full border border-black/15 inline-block" style="background:#FEF08A;"></span>
-                          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="highlighter" class="lucide lucide-highlighter w-3.5 h-3.5 text-[#424245]"><path d="m9 11-6 6v3h9l3-3"></path><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"></path></svg>
-                        </button>
-                        <button id="hlColorPopBtn" type="button" class="pr-1.5 pl-0.5 py-1 text-[#8E8E93] hover:text-[#1D1D1F]" title="เลือกสีไฮไลท์">
-                          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="chevron-down" class="lucide lucide-chevron-down w-3 h-3"><path d="m6 9 6 6 6-6"></path></svg>
-                        </button>
-                      </div>
-                      <div id="hlColorPopover" class="hidden absolute right-0 top-9 z-40 w-56 p-3.5 rounded-2xl glass-pop space-y-2.5">
-                        <div class="text-[11px] font-medium text-[#8E8E93]">สีไฮไลท์</div>
-                        <div class="grid grid-cols-5 gap-2">
-                          <button type="button" data-hl-color="#FEF08A" title="Yellow" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 ring-2 ring-offset-1 ring-[#1D1D1F]" style="background:#FEF08A;"></button><button type="button" data-hl-color="#E8E8E6" title="Gray" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 border-black/10" style="background:#E8E8E6;"></button><button type="button" data-hl-color="#EFE3DC" title="Brown" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 border-black/10" style="background:#EFE3DC;"></button><button type="button" data-hl-color="#FED7AA" title="Orange" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 border-black/10" style="background:#FED7AA;"></button><button type="button" data-hl-color="#BBF7D0" title="Green" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 border-black/10" style="background:#BBF7D0;"></button><button type="button" data-hl-color="#BAE6FD" title="Blue" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 border-black/10" style="background:#BAE6FD;"></button><button type="button" data-hl-color="#E9D5FF" title="Purple" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 border-black/10" style="background:#E9D5FF;"></button><button type="button" data-hl-color="#FBCFE8" title="Pink" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 border-black/10" style="background:#FBCFE8;"></button><button type="button" data-hl-color="#FECACA" title="Red" class="w-6 h-6 rounded-full border transition-transform hover:scale-110 border-black/10" style="background:#FECACA;"></button>
-                        </div>
-                        <button id="toggleCustomHlColor" type="button" class="w-full flex items-center justify-between pt-2 border-t border-[#F2F2F7] text-[11px] text-[#6E6E73] hover:text-[#1D1D1F]">
-                          <span>กำหนดสีเอง</span>
-                          <span class="inline-block w-5 h-5 rounded-full border border-black/15 shrink-0 shadow-inner" style="background:conic-gradient(from 0deg,#ff3b30,#ff9500,#ffcc00,#34c759,#007aff,#af52de,#ff2d55,#ff3b30);"></span>
-                        </button>
-                        <div id="customHlColorPanel" class="hidden"></div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div id="richPreviewEditor" contenteditable="true" spellcheck="false" data-placeholder="พิมพ์ข้อความที่นี่..." class="rich-editor flex-1 p-5 text-[15px] leading-relaxed focus:outline-none overflow-y-auto text-[#1D1D1F]"><div>สวัสดีทุกคน หากคุณได้เห็นลายมือนี้อาจจะไม่ใช่ลายมือของผม เพราะว่านี่คือลายมือของผมที่บันทึกไว้ในแอพ <mark class="pill-hl" data-hl-color="#FEF08A" style="background-color:#FEF08A;">LineLux</mark> แล้ว<span data-text-color="#D9730D" style="color: rgb(217, 115, 13);">มันก็สุ่มตัวอักษรมาจาก</span>เจ็ดชุดลายมือที่ผมบันทึกไว้ โดยผมได้ตั้งตรรกะให้มันดึงตัวเดียวกันมาอยู่ใกล้กัน ทำให้มันดูเนียนจนเหมือนตัวหนังสือมีชีวิตจริงๆ แล้วมันก็สามารถ<mark class="pill-hl" data-hl-color="#BBF7D0" style="background-color:#BBF7D0;">ไฮไลต์หรือเปลี่ยนสีตัวหนังสือ</mark></div><ul><li>รวมถึงสร้าง bullet list</li><li>แบบนี้</li></ul><ol><li>หรือว่าสร้าง number list</li><li>แบบนี้</li></ol><div>ก็ได้เหมือนกัน ลองใช้ดู ลองพิมพ์จากแป้นของคุณด้วยลายมือของผม → พิมพ์เลย...</div></div>
-              </div>
-
-              <!-- RIGHT: Live Handwriting Output / A4 Paper / PDF Form Overlay -->
-              <div class="md:col-span-7 lg:col-span-8 bg-white rounded-2xl border border-[#E5E5EA] flex flex-col overflow-hidden min-h-0 h-full">
-                <div style="height:48px;min-height:48px;max-height:48px;" class="shrink-0 px-4 border-b border-[#F2F2F7] flex items-center justify-between gap-2 text-xs text-[#6E6E73] box-border">
-                  <div class="flex items-center gap-2">
-                    <span id="varDiagText">Seed 53864744 · Alternates 168/425</span>
-                    
-                  </div>
-                  
-                </div>
-                <div class="flex-1 min-h-0 overflow-y-auto scrollbar-thin ">
-                  
-                    <div id="paperStage" class="relative w-full">
-                      <canvas id="thaiPreviewCanvas" class="block" width="1137" height="884" style="width: 517px; height: 402px;"></canvas>
-                      <!-- Interactive Draggable Textbox Handles Overlay -->
-                      <div id="textboxOverlayLayer" data-tb-layer="1" class="absolute inset-0 pointer-events-none"></div>
-                    </div>
-                  
-                </div>
-              </div>
-            </div>
+          <div class="min-h-[70dvh] flex flex-col items-center justify-center gap-3 text-[#8E8E93]">
+            <div class="w-6 h-6 rounded-full border-2 border-[#E5E5EA] border-t-[#1D1D1F] animate-spin"></div>
           </div>
         </main>
+
+  <!-- Minimalist PDF Loading Progress Bar Overlay -->
+  <div id="pdfLoadingOverlay" class="fixed inset-0 z-[60] bg-black/20 backdrop-blur-[2px] flex items-center justify-center p-4 hidden">
+    <div class="w-full max-w-xs rounded-2xl bg-white/95 backdrop-blur-xl border border-[#E5E5EA] shadow-xl p-5 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <span id="pdfLoadTitle" class="text-xs font-semibold text-[#1D1D1F] truncate">กำลังนำเข้า PDF...</span>
+        <span id="pdfLoadPct" class="text-[11px] font-mono text-[#6E6E73] shrink-0">0%</span>
+      </div>
+      <div class="w-full h-1.5 rounded-full bg-[#ECECF0] overflow-hidden">
+        <div id="pdfLoadBar" class="h-full bg-[#1D1D1F] rounded-full transition-all duration-150" style="width:8%;"></div>
+      </div>
+      <div id="pdfLoadSub" class="text-[11px] text-[#8E8E93] truncate">กำลังเตรียมเอกสาร...</div>
+    </div>
+  </div>
 
   <!-- Modal -->
   <div id="modalOverlay" class="fixed inset-0 z-50 bg-black/35 backdrop-blur-[2px] flex items-center justify-center p-4 hidden">
@@ -3846,12 +3630,33 @@
         return off;
       }
 
-      async function renderAllLoadedPdfPages() {
+      function showPdfLoader(title, sub = '', pct = 10) {
+        const ov = document.getElementById('pdfLoadingOverlay');
+        const t = document.getElementById('pdfLoadTitle');
+        const s = document.getElementById('pdfLoadSub');
+        const b = document.getElementById('pdfLoadBar');
+        const p = document.getElementById('pdfLoadPct');
+        if (t && title) t.textContent = title;
+        if (s) s.textContent = sub;
+        const clamped = Math.max(4, Math.min(100, Math.round(pct)));
+        if (b) b.style.width = clamped + '%';
+        if (p) p.textContent = clamped + '%';
+        if (ov) ov.classList.remove('hidden');
+      }
+
+      function hidePdfLoader() {
+        const ov = document.getElementById('pdfLoadingOverlay');
+        if (ov) ov.classList.add('hidden');
+      }
+
+      async function renderAllLoadedPdfPages(onProgress = null) {
         loadedPdfPageCanvases = {};
         if (!loadedPdfDoc) return;
         for (let p = 1; p <= loadedPdfPageCount; p++) {
+          if (typeof onProgress === 'function') onProgress(p, loadedPdfPageCount);
           await renderPdfPageToCanvas(p);
         }
+        if (typeof onProgress === 'function') onProgress(loadedPdfPageCount, loadedPdfPageCount, true);
       }
 
       function makeThumbFromCanvas(srcCanvas) {
@@ -3943,17 +3748,34 @@
           showToast('PDF.js ยังโหลดไม่เสร็จ กรุณาลองใหม่');
           return;
         }
+        showPdfLoader(
+          state.lang === 'th' ? `กำลังนำเข้า ${file.name}` : `Importing ${file.name}`,
+          state.lang === 'th' ? 'กำลังอ่านไฟล์ PDF...' : 'Reading PDF file...',
+          12
+        );
         try {
           autoSaveActiveDocument(true);
           window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
           const buf = await file.arrayBuffer();
           loadedPdfBytes = new Uint8Array(buf);
+          showPdfLoader(
+            state.lang === 'th' ? `กำลังนำเข้า ${file.name}` : `Importing ${file.name}`,
+            state.lang === 'th' ? 'กำลังถอดรหัสหน้าเอกสาร...' : 'Parsing PDF pages...',
+            25
+          );
           loadedPdfDoc = await window.pdfjsLib.getDocument({ data: loadedPdfBytes.slice() }).promise;
           loadedPdfName = file.name;
           loadedPdfPageNum = 1;
           pdfZoom = 1.0;
           loadedPdfPageCount = loadedPdfDoc.numPages;
-          await renderAllLoadedPdfPages();
+          await renderAllLoadedPdfPages((cur, total, done) => {
+            const pct = done ? 96 : Math.round(25 + ((cur - 1) / Math.max(1, total)) * 70);
+            showPdfLoader(
+              state.lang === 'th' ? `กำลังนำเข้า ${file.name}` : `Importing ${file.name}`,
+              state.lang === 'th' ? `กำลังโหลดหน้า ${cur} / ${total}` : `Loading page ${cur} / ${total}`,
+              pct
+            );
+          });
           const thumb = loadedPdfPageCanvases[1] ? makeThumbFromCanvas(loadedPdfPageCanvases[1]) : '';
           const now = new Date().toISOString();
           const pdfDocRec = {
@@ -3983,6 +3805,8 @@
           showToast(state.lang === 'th' ? `นำเข้า ${file.name} (${loadedPdfPageCount} หน้า) แล้ว` : `Imported ${file.name} (${loadedPdfPageCount} pages)`);
         } catch (_) {
           showToast(state.lang === 'th' ? 'ไม่สามารถเปิดไฟล์ PDF นี้ได้' : 'Could not open PDF');
+        } finally {
+          hidePdfLoader();
         }
       }
 
@@ -4084,10 +3908,19 @@
             loadedPdfPageNum = 1;
             pdfZoom = 1.0;
             loadedPdfPageCount = loadedPdfDoc.numPages;
-            await renderAllLoadedPdfPages();
+            await renderAllLoadedPdfPages((cur, total, done) => {
+              const pct = done ? 100 : Math.round(15 + ((cur - 1) / Math.max(1, total)) * 80);
+              showPdfLoader(
+                state.lang === 'th' ? `กำลังเปิด ${loadedPdfName}` : `Opening ${loadedPdfName}`,
+                state.lang === 'th' ? `กำลังโหลดหน้า ${cur} / ${total}` : `Loading page ${cur} / ${total}`,
+                pct
+              );
+            });
           } catch (_) {
             loadedPdfDoc = null; loadedPdfBgCanvas = null; loadedPdfPageCanvases = {}; loadedPdfBytes = null;
             showToast(state.lang === 'th' ? 'เปิดข้อความที่บันทึกไว้แล้ว (กรุณานำเข้า PDF เดิมอีกครั้ง)' : 'Restored textboxes (please re-import PDF)');
+          } finally {
+            hidePdfLoader();
           }
         } else {
           loadedPdfDoc = null; loadedPdfBgCanvas = null; loadedPdfPageCanvases = {}; loadedPdfBytes = null; loadedPdfName = ''; loadedPdfPageCount = 0;
@@ -6794,10 +6627,7 @@
           }
         };
 
-        // Restore active PDF/doc IMMEDIATELY from IndexedDB before Supabase auth fires!
-        await restoreActiveDocumentState();
-
-        // 2. Restore Supabase Google Auth session if configured
+        // 2. Restore Supabase Google Auth session fast (so currentUser is known before first render!)
         const client = initSupabaseClient();
         if (client) {
           try {
@@ -6810,15 +6640,26 @@
               if (currentUser && !wasLoggedIn) {
                 await syncUserFontsFromCloud(false);
                 await syncAllProjectsToCloud();
-                await restoreActiveDocumentState();
+                if (!loadedPdfDoc) await restoreActiveDocumentState();
               }
               renderAll();
             });
-            if (currentUser) {
-              await syncUserFontsFromCloud(true);
-              await syncAllProjectsToCloud();
-            }
           } catch (_) {}
+        }
+
+        // 3. Restore active PDF ONCE with live progress bar (never twice, never stalls on old static HTML!)
+        try {
+          const activeCheck = (state.documents || []).find(d => d.id === state.activeDocumentId);
+          if (activeCheck && (activeCheck.type === 'pdf' || activeCheck.pdfName)) {
+            showPdfLoader(
+              state.lang === 'th' ? `กำลังเปิด ${activeCheck.pdfName || activeCheck.title}` : `Opening ${activeCheck.pdfName || activeCheck.title}`,
+              state.lang === 'th' ? 'กำลังกู้คืนหน้าเอกสาร...' : 'Restoring PDF pages...',
+              20
+            );
+          }
+          await restoreActiveDocumentState();
+        } finally {
+          hidePdfLoader();
         }
 
         for (const p of state.projects) {
@@ -6833,9 +6674,21 @@
             } catch (_) {}
           }
         }
-        await restoreActiveDocumentState();
+
         bootCompleted = true;
         renderAll();
+
+        // 4. Run cloud sync quietly in the background AFTER the app & PDF are already rendered!
+        if (currentUser && client) {
+          (async () => {
+            try {
+              await syncUserFontsFromCloud(true);
+              await syncAllProjectsToCloud();
+              if (!loadedPdfDoc) await restoreActiveDocumentState();
+              renderAll();
+            } catch (_) {}
+          })();
+        }
       }
       bootstrapApp();
     })();
