@@ -153,6 +153,14 @@
         animation: tbCaretBlink 1.05s step-end infinite;
         pointer-events: none;
       }
+      #pdfZoomStack [data-tb-toolbar] {
+        transform: scale(calc(1 / var(--pdf-zoom, 1)));
+        transform-origin: bottom left;
+      }
+      #pdfZoomStack .pdf-page-badge {
+        transform: scale(calc(1 / var(--pdf-zoom, 1)));
+        transform-origin: bottom right;
+      }
       [data-tb-input],
       [data-tb-input] * {
         caret-color: transparent !important;
@@ -863,6 +871,7 @@
       let pdfZoom = 1.0;
       let loadedPdfBgCanvas = null;
       let loadedPdfPageCanvases = {};
+      let loadedPdfPageScales = {};
       let loadedPdfBytes = null;
       let isOfflineNow = typeof navigator !== 'undefined' ? !navigator.onLine : false;
       let hasUnsavedCloudChanges = false;
@@ -2205,7 +2214,8 @@
         const ctx = canvas.getContext('2d');
         if (!ctx) return null;
         const proj = getActiveProject();
-        const dpr = window.devicePixelRatio || 1;
+        const zoomDprBoost = (loadedPdfDoc && pdfZoom > 1) ? Math.min(2.5, pdfZoom) : 1;
+        const dpr = Math.min(4, (window.devicePixelRatio || 1) * zoomDprBoost);
         const isA4 = Boolean(state.a4PreviewMode || canvas._forceA4);
         const parentW = canvas.parentElement ? canvas.parentElement.clientWidth : 0;
         const width = canvas._forceWidth || Math.max(240, Math.floor(isA4 ? Math.min(parentW || 794, 794) : (parentW ? parentW - 2 : (canvas.clientWidth || 720))));
@@ -3617,19 +3627,21 @@
         overlay.classList.remove('hidden');
       }
 
-      async function renderPdfPageToCanvas(pageNum) {
+      async function renderPdfPageToCanvas(pageNum, targetScale = 1.8) {
         if (!loadedPdfDoc) return null;
-        if (loadedPdfPageCanvases[pageNum]) {
+        const desired = Math.min(4.2, Math.max(1.8, Number(targetScale) || 1.8));
+        if (loadedPdfPageCanvases[pageNum] && (loadedPdfPageScales[pageNum] || 0) >= desired - 0.08) {
           if (pageNum === 1) loadedPdfBgCanvas = loadedPdfPageCanvases[1];
           return loadedPdfPageCanvases[pageNum];
         }
         const page = await loadedPdfDoc.getPage(pageNum);
-        const viewport = page.getViewport({ scale: 1.8 });
+        const viewport = page.getViewport({ scale: desired });
         const off = document.createElement('canvas');
         off.width = Math.round(viewport.width);
         off.height = Math.round(viewport.height);
         await page.render({ canvasContext: off.getContext('2d'), viewport }).promise;
         loadedPdfPageCanvases[pageNum] = off;
+        loadedPdfPageScales[pageNum] = desired;
         if (pageNum === 1) loadedPdfBgCanvas = off;
         return off;
       }
@@ -3653,12 +3665,15 @@
         if (ov) ov.classList.add('hidden');
       }
 
-      async function renderAllLoadedPdfPages(onProgress = null) {
-        loadedPdfPageCanvases = {};
+      async function renderAllLoadedPdfPages(onProgress = null, targetScale = 1.8) {
+        if (targetScale <= 1.85) {
+          loadedPdfPageCanvases = {};
+          loadedPdfPageScales = {};
+        }
         if (!loadedPdfDoc) return;
         for (let p = 1; p <= loadedPdfPageCount; p++) {
           if (typeof onProgress === 'function') onProgress(p, loadedPdfPageCount);
-          await renderPdfPageToCanvas(p);
+          await renderPdfPageToCanvas(p, targetScale);
         }
         if (typeof onProgress === 'function') onProgress(loadedPdfPageCount, loadedPdfPageCount, true);
       }
@@ -4346,7 +4361,7 @@
                             <div data-pdf-page-stage="${pNum}" class="relative w-full max-w-[794px] bg-white shadow-md border border-[#DCDCE2] rounded-sm overflow-visible cursor-crosshair shrink-0">
                               <canvas data-pdf-canvas="${pNum}" class="block w-full"></canvas>
                               <div data-tb-layer="${pNum}" class="absolute inset-0 pointer-events-none"></div>
-                              <div class="absolute bottom-2 right-3 px-2 py-0.5 rounded-md bg-black/50 text-white text-[10px] pointer-events-none">${pNum} / ${loadedPdfPageCount}</div>
+                              <div class="pdf-page-badge absolute bottom-2 right-3 px-2 py-0.5 rounded-md bg-black/50 text-white text-[10px] pointer-events-none">${pNum} / ${loadedPdfPageCount}</div>
                             </div>
                           `;
                         }).join('')}
@@ -4520,7 +4535,11 @@
                   class="rounded-lg px-1 py-0.5 outline-none whitespace-pre-wrap break-words bg-transparent cursor-text ${isEditing ? 'border border-dashed border-[#1D1D1F]/50' : 'border border-transparent hover:border-dashed hover:border-[#A1A1AA]'}"
                 >${innerContent}</div>
                 <div data-tb-sel-layer="${tb.id}" class="absolute inset-0 pointer-events-none overflow-visible"></div>
-                <div data-tb-caret="${tb.id}" class="tb-hw-caret hidden absolute w-[2px] rounded-full" style="background:${tb.color || '#1D1D1F'};"></div>
+                <div data-tb-caret="${tb.id}" class="tb-hw-caret hidden absolute pointer-events-none" style="width:7px; color:${tb.color || '#1D1D1F'};">
+                  <svg class="w-full h-full overflow-visible" viewBox="0 0 8 36" preserveAspectRatio="none" fill="none" aria-hidden="true">
+                    <path d="M4.8 1.5 C 3.4 9.5, 4.6 18.5, 3.2 27.5 C 2.9 30.8, 3.5 33.4, 3.8 34.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+                  </svg>
+                </div>
               </div>
             </div>`;
           }).join('');
@@ -4563,7 +4582,7 @@
             } else {
               tb.color = hex;
               const caretEl = layer.querySelector(`[data-tb-caret="${tb.id}"]`);
-              if (caretEl) caretEl.style.background = hex;
+              if (caretEl) caretEl.style.color = hex;
             }
             redrawPageCanvas(pageNum);
           };
@@ -4785,10 +4804,10 @@
             const sz = tb._renderSize || tb.fontSize || 22;
             const localX = Math.max(2, pos.x - 28);
             const localY = Math.max(2, pos.y - 28 - sz * 0.85);
-            caretEl.style.left = Math.round(localX) + 'px';
+            caretEl.style.left = Math.round(localX - 3) + 'px';
             caretEl.style.top = Math.round(localY) + 'px';
-            caretEl.style.height = Math.round(sz * 1.05) + 'px';
-            caretEl.style.background = tb.color || '#1D1D1F';
+            caretEl.style.height = Math.round(sz * 1.08) + 'px';
+            caretEl.style.color = tb.color || '#1D1D1F';
             caretEl.classList.remove('hidden');
           };
 
@@ -5920,6 +5939,7 @@
               anchorY = (vRect.top + ptrY - sRect.top) / oldZoom;
             }
 
+            zoomStack.style.setProperty('--pdf-zoom', String(pdfZoom));
             zoomStack.style.transition = instant ? 'none' : 'transform 0.14s cubic-bezier(0.22,1,0.36,1)';
             const baseW = zoomStack.offsetWidth || 794;
             const baseH = zoomStack.offsetHeight || 1123;
@@ -5935,6 +5955,19 @@
               const targetScreenY = newSRect.top + anchorY * pdfZoom;
               zoomScroll.scrollLeft += (targetScreenX - (vRect.left + ptrX));
               zoomScroll.scrollTop += (targetScreenY - (vRect.top + ptrY));
+            }
+
+            // Re-render PDF pages & handwriting canvas at crisp high-DPI right after zoom settles!
+            clearTimeout(window.__lineluxPdfCrispTimer);
+            if (pdfZoom > 1.05) {
+              window.__lineluxPdfCrispTimer = setTimeout(async () => {
+                if (!loadedPdfDoc) return;
+                const crispScale = Math.min(4.0, 1.8 * Math.max(1, pdfZoom));
+                for (let p = 1; p <= loadedPdfPageCount; p++) {
+                  await renderPdfPageToCanvas(p, crispScale);
+                  redrawPageCanvas(p);
+                }
+              }, 180);
             }
           };
 
