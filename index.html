@@ -1173,7 +1173,7 @@
 
       function cleanTextboxForPersist(tb) {
         if (!tb) return tb;
-        const { _lastLayout, _renderSize, ...rest } = tb;
+        const { _lastLayout, _renderSize, _undoStack, _redoStack, ...rest } = tb;
         return rest;
       }
 
@@ -2211,6 +2211,80 @@
         ctx.restore();
       }
 
+      function ensureTbStyleModel(tb) {
+        if (!tb) return;
+        if (!Array.isArray(tb.charStyles)) {
+          if (tb.html) {
+            const tmp = document.createElement('div');
+            tmp.innerHTML = tb.html;
+            const rich = extractRichLinesFromEditor(tmp);
+            const chars = [];
+            const styles = [];
+            rich.forEach((ln, li) => {
+              (ln.segments || []).forEach(seg => {
+                const segChars = Array.from(seg.text || '');
+                for (const ch of segChars) {
+                  chars.push(ch);
+                  styles.push({
+                    color: seg.textColor || null,
+                    hl: seg.highlighted ? (seg.hlColor || state.previewHighlightColor || '#FEF08A') : null
+                  });
+                }
+              });
+              if (li < rich.length - 1) {
+                chars.push('\n');
+                styles.push({ color: null, hl: null });
+              }
+            });
+            tb.text = chars.join('');
+            tb.charStyles = styles;
+          } else {
+            const chars = Array.from(tb.text || '');
+            tb.charStyles = chars.map(() => ({ color: null, hl: null }));
+          }
+        }
+        const len = Array.from(tb.text || '').length;
+        while (tb.charStyles.length < len) tb.charStyles.push({ color: null, hl: null });
+        if (tb.charStyles.length > len) tb.charStyles = tb.charStyles.slice(0, len);
+      }
+
+      function tbToRichLines(tb) {
+        ensureTbStyleModel(tb);
+        const chars = Array.from(tb.text || '');
+        const styles = tb.charStyles || [];
+        const lines = [];
+        let curSegs = [];
+        const pushChar = (ch, st) => {
+          const col = (st && st.color) || null;
+          const hl = (st && st.hl) || null;
+          const last = curSegs[curSegs.length - 1];
+          if (last && last.textColor === col && last.hlColor === hl && last.highlighted === Boolean(hl)) {
+            last.text += ch;
+          } else {
+            curSegs.push({ text: ch, highlighted: Boolean(hl), hlColor: hl, textColor: col });
+          }
+        };
+        for (let i = 0; i < chars.length; i++) {
+          if (chars[i] === '\n') {
+            lines.push({ listType: null, listPrefix: '', segments: curSegs.length ? curSegs : [{ text: '', highlighted: false, hlColor: null, textColor: null }] });
+            curSegs = [];
+          } else {
+            pushChar(chars[i], styles[i]);
+          }
+        }
+        lines.push({ listType: null, listPrefix: '', segments: curSegs.length ? curSegs : [{ text: '', highlighted: false, hlColor: null, textColor: null }] });
+        return lines;
+      }
+
+      function cpIdxToUtf16(str, cpIdx) {
+        const arr = Array.from(str || '');
+        return arr.slice(0, Math.max(0, Math.min(arr.length, cpIdx))).join('').length;
+      }
+
+      function utf16ToCpIdx(str, utf16Off) {
+        return Array.from((str || '').slice(0, Math.max(0, utf16Off))).length;
+      }
+
       function renderVariationPreviewCanvas(canvas, text, fontSize, lineHeight, letterSpacing, precomputedLayout = null, renderPageNum = null) {
         const ctx = canvas.getContext('2d');
         if (!ctx) return null;
@@ -2370,12 +2444,7 @@
           const by = Math.round((tb.yRatio || 0.1) * height);
           const tbSize = tb.fontSize || Math.round(fontSize * 0.78);
           const tbColor = tb.color || state.previewTextColor;
-          let tbInput = tb.text || '';
-          if (tb.html) {
-            const tmpDiv = document.createElement('div');
-            tmpDiv.innerHTML = tb.html;
-            tbInput = extractRichLinesFromEditor(tmpDiv);
-          }
+          const tbInput = tbToRichLines(tb);
           const fixedInnerW = (tb.widthRatio && tb.widthRatio > 0.05) ? Math.max(72, Math.round(tb.widthRatio * width)) : null;
           const layoutMaxW = fixedInnerW ? (fixedInnerW + 56) : Math.max(180, width - bx - 16);
           const tbLayout = computePreviewLayout(tbInput, proj, state.variation, tbSize, 1.45, letterSpacing, state.guides, layoutMaxW, null, ctx, false, 'blank');
@@ -4412,8 +4481,8 @@
                     </div>
                   `)}
                 </div>
-                <!-- Single Docked Contextual Textbox Bar (stays crisp 100% UI scale, never covers text!) -->
-                ${!isGuest ? '<div id="tbFloatingDock" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-40"></div>' : ''}
+                <!-- Single Docked Contextual Textbox Bar + Hidden IME Input (Single Source of Truth) -->
+                ${!isGuest ? '<div id="tbFloatingDock" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-40"></div><textarea id="tbHiddenImeInput" aria-label="Textbox input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" class="fixed -left-[9999px] top-0 w-px h-px opacity-0 pointer-events-none"></textarea>' : ''}
               </div>
             </div>
           </div>
@@ -4465,108 +4534,299 @@
           return (state.textboxes || []).find(t => t.id === targetId) || null;
         };
 
+        const imeInputEl = document.getElementById('tbHiddenImeInput');
+        let isImeComposing = false;
+
+        const pushTbUndo = (tb) => {
+          if (!tb) return;
+          ensureTbStyleModel(tb);
+          if (!Array.isArray(tb._undoStack)) tb._undoStack = [];
+          if (!Array.isArray(tb._redoStack)) tb._redoStack = [];
+          const snap = { text: tb.text || '', charStyles: (tb.charStyles || []).map(s => ({ color: s.color || null, hl: s.hl || null })) };
+          const top = tb._undoStack[tb._undoStack.length - 1];
+          if (top && top.text === snap.text && JSON.stringify(top.charStyles) === JSON.stringify(snap.charStyles)) return;
+          tb._undoStack.push(snap);
+          if (tb._undoStack.length > 60) tb._undoStack.shift();
+          tb._redoStack = [];
+        };
+
+        const syncTbTextFromIme = (tb, nextRawText) => {
+          ensureTbStyleModel(tb);
+          pushTbUndo(tb);
+          const nextText = String(nextRawText || '').replace(/\r/g, '');
+          const prevChars = Array.from(tb.text || '');
+          const nextChars = Array.from(nextText);
+          const prevStyles = tb.charStyles || [];
+          let p = 0;
+          while (p < prevChars.length && p < nextChars.length && prevChars[p] === nextChars[p]) p++;
+          let s = 0;
+          while (s < (prevChars.length - p) && s < (nextChars.length - p) && prevChars[prevChars.length - 1 - s] === nextChars[nextChars.length - 1 - s]) s++;
+          const inheritCol = (p > 0 && prevStyles[p - 1]) ? prevStyles[p - 1].color : null;
+          const inheritHl = (p > 0 && prevStyles[p - 1] && prevChars[p - 1] !== '\n') ? prevStyles[p - 1].hl : null;
+          const insCount = Math.max(0, nextChars.length - p - s);
+          const inserted = [];
+          for (let k = 0; k < insCount; k++) {
+            const ch = nextChars[p + k];
+            inserted.push({ color: ch === '\n' ? null : inheritCol, hl: ch === '\n' ? null : inheritHl });
+          }
+          tb.text = nextText;
+          tb.html = '';
+          tb.charStyles = [...prevStyles.slice(0, p), ...inserted, ...prevStyles.slice(prevChars.length - s)];
+        };
+
+        const getImeCpRange = (tb) => {
+          if (!imeInputEl || !tb) return { start: 0, end: 0 };
+          const val = imeInputEl.value || '';
+          const a = utf16ToCpIdx(val, imeInputEl.selectionStart || 0);
+          const b = utf16ToCpIdx(val, imeInputEl.selectionEnd || 0);
+          return { start: Math.min(a, b), end: Math.max(a, b) };
+        };
+
+        const setImeCpRange = (tb, startCp, endCp) => {
+          if (!imeInputEl || !tb) return;
+          const txt = tb.text || '';
+          if (imeInputEl.value !== txt) imeInputEl.value = txt;
+          const a = cpIdxToUtf16(txt, Math.min(startCp, endCp));
+          const b = cpIdxToUtf16(txt, Math.max(startCp, endCp));
+          try { imeInputEl.setSelectionRange(a, b); } catch (_) {}
+        };
+
+        const focusImeForTextbox = (tb, startCp = null, endCp = null) => {
+          if (!imeInputEl || !tb) return;
+          ensureTbStyleModel(tb);
+          pushTbUndo(tb);
+          imeInputEl.value = tb.text || '';
+          const totalCp = Array.from(tb.text || '').length;
+          const s = startCp === null ? totalCp : Math.max(0, Math.min(totalCp, startCp));
+          const e = endCp === null ? s : Math.max(0, Math.min(totalCp, endCp));
+          imeInputEl.focus({ preventScroll: true });
+          setImeCpRange(tb, s, e);
+          refreshActiveTextboxCaretVisual();
+        };
+
+        const refreshActiveTextboxCaretVisual = () => {
+          main.querySelectorAll('[data-tb-caret]').forEach(c => c.classList.add('hidden'));
+          main.querySelectorAll('[data-tb-sel-layer]').forEach(sl => { sl.innerHTML = ''; });
+          if (!activeEditingTextboxId) return;
+          const tb = (state.textboxes || []).find(t => t.id === activeEditingTextboxId);
+          if (!tb || !tb._lastLayout || !Array.isArray(tb._lastLayout.caretPositions) || tb._lastLayout.caretPositions.length === 0) return;
+          const caretEl = main.querySelector(`[data-tb-caret="${tb.id}"]`);
+          const selLayerEl = main.querySelector(`[data-tb-sel-layer="${tb.id}"]`);
+          const positions = tb._lastLayout.caretPositions;
+          const sz = tb._renderSize || tb.fontSize || 22;
+          const { start, end } = getImeCpRange(tb);
+
+          if (end > start && selLayerEl) {
+            const a = Math.max(0, Math.min(positions.length - 1, start));
+            const b = Math.max(0, Math.min(positions.length - 1, end));
+            const rects = [];
+            let cur = null;
+            for (let i = a; i < b; i++) {
+              const p1 = positions[i], p2 = positions[i + 1];
+              if (!p1 || !p2) continue;
+              if (Math.abs(p1.y - p2.y) > sz * 0.5) { if (cur) { rects.push(cur); cur = null; } continue; }
+              const x1 = Math.min(p1.x, p2.x), x2 = Math.max(p1.x, p2.x);
+              if (x2 - x1 < 0.5) continue;
+              if (cur && Math.abs(cur.y - p1.y) < sz * 0.3) cur.x2 = Math.max(cur.x2, x2);
+              else { if (cur) rects.push(cur); cur = { x1, x2, y: p1.y }; }
+            }
+            if (cur) rects.push(cur);
+            selLayerEl.innerHTML = rects.map(rc => {
+              const left = Math.round(rc.x1 - 28);
+              const top = Math.round(rc.y - 28 - sz * 0.86);
+              const w = Math.max(6, Math.round(rc.x2 - rc.x1));
+              const h = Math.round(sz * 1.12);
+              return `<div class="absolute rounded-md" style="left:${left}px; top:${top}px; width:${w}px; height:${h}px; background:rgba(0,122,255,0.22);"></div>`;
+            }).join('');
+            return;
+          }
+
+          if (caretEl) {
+            const safeIdx = Math.max(0, Math.min(positions.length - 1, end));
+            const pos = positions[safeIdx];
+            caretEl.style.left = Math.round(Math.max(2, pos.x - 28) - 3) + 'px';
+            caretEl.style.top = Math.round(Math.max(2, pos.y - 28 - sz * 0.85)) + 'px';
+            caretEl.style.height = Math.round(sz * 1.08) + 'px';
+            caretEl.style.color = tb.color || '#1D1D1F';
+            caretEl.classList.remove('hidden');
+          }
+        };
+
+        if (imeInputEl) {
+          imeInputEl.addEventListener('compositionstart', () => { isImeComposing = true; });
+          imeInputEl.addEventListener('compositionend', () => {
+            isImeComposing = false;
+            const tb = (state.textboxes || []).find(t => t.id === activeEditingTextboxId);
+            if (!tb) return;
+            syncTbTextFromIme(tb, imeInputEl.value);
+            autoSaveActiveDocument(false);
+            redrawPageCanvas(tb.page || 1);
+            renderTextboxHandlesForPage(tb.page || 1);
+            refreshActiveTextboxCaretVisual();
+          });
+          imeInputEl.addEventListener('input', () => {
+            const tb = (state.textboxes || []).find(t => t.id === activeEditingTextboxId);
+            if (!tb) return;
+            let val = imeInputEl.value || '';
+            if (!isImeComposing && val.includes('->')) {
+              const selPos = imeInputEl.selectionStart || 0;
+              const before = val.slice(0, selPos);
+              const replacedBefore = before.replace(/->/g, '→');
+              val = val.replace(/->/g, '→');
+              imeInputEl.value = val;
+              try { imeInputEl.setSelectionRange(replacedBefore.length, replacedBefore.length); } catch (_) {}
+            }
+            syncTbTextFromIme(tb, val);
+            autoSaveActiveDocument(false);
+            redrawPageCanvas(tb.page || 1);
+            renderTextboxHandlesForPage(tb.page || 1);
+            refreshActiveTextboxCaretVisual();
+          });
+          imeInputEl.addEventListener('keydown', (e) => {
+            const tb = (state.textboxes || []).find(t => t.id === activeEditingTextboxId);
+            if (!tb) return;
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              activeEditingTextboxId = null;
+              if (isTextboxEmpty(tb)) {
+                if (selectedTextboxId === tb.id) selectedTextboxId = null;
+                state.textboxes = (state.textboxes || []).filter(t => t.id !== tb.id);
+              } else {
+                selectedTextboxId = tb.id;
+              }
+              imeInputEl.blur();
+              autoSaveActiveDocument(true);
+              renderTextboxHandlesForPage(tb.page || 1);
+              redrawPageCanvas(tb.page || 1);
+              renderFloatingTextboxDock();
+              return;
+            }
+            // Per-Textbox Undo / Redo (Cmd+Z / Ctrl+Z, Cmd+Shift+Z / Ctrl+Y)
+            if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y')) {
+              e.preventDefault();
+              ensureTbStyleModel(tb);
+              if (!Array.isArray(tb._undoStack)) tb._undoStack = [];
+              if (!Array.isArray(tb._redoStack)) tb._redoStack = [];
+              const isRedo = e.key.toLowerCase() === 'y' || e.shiftKey;
+              if (isRedo) {
+                if (tb._redoStack.length > 0) {
+                  tb._undoStack.push({ text: tb.text || '', charStyles: (tb.charStyles || []).map(s => ({ ...s })) });
+                  const next = tb._redoStack.pop();
+                  tb.text = next.text; tb.html = ''; tb.charStyles = next.charStyles;
+                  imeInputEl.value = tb.text;
+                  autoSaveActiveDocument(false);
+                  redrawPageCanvas(tb.page || 1);
+                  renderTextboxHandlesForPage(tb.page || 1);
+                  refreshActiveTextboxCaretVisual();
+                }
+              } else {
+                if (tb._undoStack.length > 0) {
+                  tb._redoStack.push({ text: tb.text || '', charStyles: (tb.charStyles || []).map(s => ({ ...s })) });
+                  const prev = tb._undoStack.pop();
+                  tb.text = prev.text; tb.html = ''; tb.charStyles = prev.charStyles;
+                  imeInputEl.value = tb.text;
+                  autoSaveActiveDocument(false);
+                  redrawPageCanvas(tb.page || 1);
+                  renderTextboxHandlesForPage(tb.page || 1);
+                  refreshActiveTextboxCaretVisual();
+                }
+              }
+              return;
+            }
+            requestAnimationFrame(refreshActiveTextboxCaretVisual);
+          });
+          imeInputEl.addEventListener('keyup', () => refreshActiveTextboxCaretVisual());
+          imeInputEl.addEventListener('select', () => refreshActiveTextboxCaretVisual());
+          imeInputEl.addEventListener('blur', (e) => {
+            if (Date.now() - lastTbUiInteractionAt < 260) return;
+            const dockEl = document.getElementById('tbFloatingDock');
+            if (e.relatedTarget && dockEl && dockEl.contains(e.relatedTarget)) return;
+            const tb = (state.textboxes || []).find(t => t.id === activeEditingTextboxId);
+            activeEditingTextboxId = null;
+            if (tb && isTextboxEmpty(tb)) {
+              if (selectedTextboxId === tb.id) selectedTextboxId = null;
+              state.textboxes = (state.textboxes || []).filter(t => t.id !== tb.id);
+            }
+            if (tb) {
+              autoSaveActiveDocument(true);
+              renderTextboxHandlesForPage(tb.page || 1);
+              redrawPageCanvas(tb.page || 1);
+              renderFloatingTextboxDock();
+            }
+          });
+        }
+
         const applyColorToTextboxById = (tbId, hex) => {
           const tb = (state.textboxes || []).find(t => t.id === tbId);
           if (!tb) return;
+          ensureTbStyleModel(tb);
+          pushTbUndo(tb);
           state.previewTextColor = hex;
           const mainInd = document.getElementById('toolbarTextColorIndicator');
           if (mainInd) { mainInd.style.color = hex; mainInd.style.borderBottomColor = hex; }
-          const inpEl = main.querySelector(`[data-tb-input="${tbId}"]`);
-          const sel = window.getSelection();
-          let range = (sel && sel.rangeCount && inpEl && inpEl.contains(sel.anchorNode) && !sel.isCollapsed)
-            ? sel.getRangeAt(0)
-            : (savedTbRange && inpEl && inpEl.contains(savedTbRange.commonAncestorContainer) && !savedTbRange.collapsed ? savedTbRange : null);
-
-          if (range && inpEl && activeEditingTextboxId === tbId) {
-            const frag = range.extractContents();
-            frag.querySelectorAll('span[data-text-color]').forEach(sp => {
-              const p = sp.parentNode;
-              while (sp.firstChild) p.insertBefore(sp.firstChild, sp);
-              p.removeChild(sp);
-            });
-            const span = document.createElement('span');
-            span.setAttribute('data-text-color', hex);
-            span.style.color = 'transparent';
-            span.appendChild(frag);
-            range.insertNode(span);
-            const nr = document.createRange();
-            nr.selectNodeContents(span);
-            if (sel) { sel.removeAllRanges(); sel.addRange(nr); }
-            savedTbRange = nr.cloneRange();
-            tb.html = inpEl.innerHTML;
-            tb.text = inpEl.innerText.replace(/->/g, '→');
+          const { start, end } = activeEditingTextboxId === tbId ? getImeCpRange(tb) : { start: 0, end: 0 };
+          if (activeEditingTextboxId === tbId && end > start) {
+            for (let i = start; i < end && i < tb.charStyles.length; i++) {
+              tb.charStyles[i] = { ...(tb.charStyles[i] || {}), color: hex };
+            }
           } else {
             tb.color = hex;
-            const caretEl = main.querySelector(`[data-tb-caret="${tbId}"]`);
-            if (caretEl) caretEl.style.color = hex;
+            tb.charStyles = (tb.charStyles || []).map(s => ({ ...s, color: null }));
           }
+          tb.html = '';
           redrawPageCanvas(tb.page || 1);
           renderFloatingTextboxDock();
+          if (activeEditingTextboxId === tbId) {
+            imeInputEl.focus({ preventScroll: true });
+            setImeCpRange(tb, start, end);
+            refreshActiveTextboxCaretVisual();
+          }
         };
 
         const applyHighlightToTextboxById = (tbId, hex, forceColor = false) => {
           const tb = (state.textboxes || []).find(t => t.id === tbId);
-          const inpEl = main.querySelector(`[data-tb-input="${tbId}"]`);
-          if (!tb || !inpEl) return;
+          if (!tb) return;
+          ensureTbStyleModel(tb);
+          pushTbUndo(tb);
           const useColor = hex || state.previewHighlightColor || '#FEF08A';
           state.previewHighlightColor = useColor;
           const mainHlDot = document.getElementById('toolbarHlColorDot');
           if (mainHlDot) mainHlDot.style.background = useColor;
+          const totalLen = tb.charStyles.length;
+          if (totalLen === 0) return;
 
-          const sel = window.getSelection();
-          let range = (sel && sel.rangeCount && inpEl.contains(sel.anchorNode) && !sel.isCollapsed)
-            ? sel.getRangeAt(0)
-            : (savedTbRange && inpEl.contains(savedTbRange.commonAncestorContainer) && !savedTbRange.collapsed ? savedTbRange : null);
+          const imeR = activeEditingTextboxId === tbId ? getImeCpRange(tb) : { start: 0, end: 0 };
+          const hasPartial = activeEditingTextboxId === tbId && imeR.end > imeR.start;
+          const a = hasPartial ? imeR.start : 0;
+          const b = hasPartial ? Math.min(totalLen, imeR.end) : totalLen;
 
-          if (!range) {
-            range = document.createRange();
-            range.selectNodeContents(inpEl);
+          let allSameHl = true;
+          let anyHl = false;
+          for (let i = a; i < b; i++) {
+            const h = tb.charStyles[i] && tb.charStyles[i].hl;
+            if (h) anyHl = true;
+            if (!h || h.toLowerCase() !== useColor.toLowerCase()) allSameHl = false;
           }
-          const anc = range.commonAncestorContainer;
-          const existingMark = anc.nodeType === 1 ? anc.closest('mark.pill-hl') : anc.parentElement?.closest('mark.pill-hl');
-          const unwrapEl = (m) => { const p = m.parentNode; if (!p) return; while (m.firstChild) p.insertBefore(m.firstChild, m); p.removeChild(m); };
-
-          if (existingMark && inpEl.contains(existingMark)) {
-            const curCol = (existingMark.getAttribute('data-hl-color') || '').toLowerCase();
-            if (!forceColor || curCol === useColor.toLowerCase()) {
-              unwrapEl(existingMark);
-              savedTbRange = null;
-            } else {
-              existingMark.setAttribute('data-hl-color', useColor);
-            }
-          } else {
-            const frag = range.extractContents();
-            const innerMarks = Array.from(frag.querySelectorAll('mark.pill-hl'));
-            if (innerMarks.length > 0 && !forceColor) {
-              innerMarks.forEach(unwrapEl);
-              range.insertNode(frag);
-              savedTbRange = null;
-            } else {
-              innerMarks.forEach(unwrapEl);
-              const mark = document.createElement('mark');
-              mark.className = 'pill-hl';
-              mark.setAttribute('data-hl-color', useColor);
-              mark.style.backgroundColor = 'transparent';
-              mark.style.color = 'transparent';
-              mark.appendChild(frag);
-              range.insertNode(mark);
-              const nr = document.createRange();
-              nr.selectNodeContents(mark);
-              if (sel) { sel.removeAllRanges(); sel.addRange(nr); }
-              savedTbRange = nr.cloneRange();
-            }
+          const shouldClear = (!forceColor && anyHl) || (forceColor && allSameHl);
+          for (let i = a; i < b; i++) {
+            tb.charStyles[i] = { ...(tb.charStyles[i] || {}), hl: shouldClear ? null : useColor };
           }
-          tb.html = inpEl.innerHTML;
-          tb.text = inpEl.innerText.replace(/->/g, '→');
+          tb.html = '';
           redrawPageCanvas(tb.page || 1);
           renderFloatingTextboxDock();
+          if (activeEditingTextboxId === tbId) {
+            imeInputEl.focus({ preventScroll: true });
+            setImeCpRange(tb, imeR.start, imeR.end);
+            refreshActiveTextboxCaretVisual();
+          }
         };
 
         const duplicateTextboxById = (tbId) => {
           const orig = (state.textboxes || []).find(t => t.id === tbId);
           if (!orig) return;
+          ensureTbStyleModel(orig);
           const copy = {
-            ...cleanTextboxForPersist(orig),
+            ...JSON.parse(JSON.stringify(cleanTextboxForPersist(orig))),
             id: 'tb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
             xRatio: Math.min(0.84, (orig.xRatio || 0.1) + 0.025),
             yRatio: Math.min(0.92, (orig.yRatio || 0.1) + 0.025)
@@ -4600,7 +4860,6 @@
           dock.classList.remove('hidden');
           dock.innerHTML = `
             <div class="glass-pop rounded-full px-3 py-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.14)] border border-[#E5E5EA] flex items-center gap-1.5 text-xs">
-              <!-- Font Size -->
               <div class="inline-flex items-center gap-0.5">
                 <button type="button" id="dockTbDec" class="w-6 h-6 flex items-center justify-center rounded-full hover:bg-[#F2F2F7] text-[#424245]" title="ลดขนาด">−</button>
                 <div class="relative">
@@ -4612,7 +4871,6 @@
                 <button type="button" id="dockTbInc" class="w-6 h-6 flex items-center justify-center rounded-full hover:bg-[#F2F2F7] text-[#424245]" title="เพิ่มขนาด">+</button>
               </div>
               <div class="h-4 w-px bg-[#E5E5EA]"></div>
-              <!-- Text Color -->
               <div class="relative">
                 <div class="inline-flex items-center rounded-full hover:bg-[#F2F2F7]">
                   <button type="button" id="dockTbColApply" class="pl-1.5 pr-0.5 py-1 flex items-center" title="${state.lang === 'th' ? 'ใช้สีตัวอักษรล่าสุด' : 'Apply Text Color'}">
@@ -4632,7 +4890,6 @@
                   <div id="dockTbColCustomPanel" class="hidden"></div>
                 </div>
               </div>
-              <!-- Highlighter -->
               <div class="relative">
                 <div class="inline-flex items-center rounded-full hover:bg-[#F2F2F7]">
                   <button type="button" id="dockTbHlApply" class="inline-flex items-center gap-1 pl-1.5 pr-0.5 py-1" title="${state.lang === 'th' ? 'ไฮไลต์' : 'Highlight'}">
@@ -4654,7 +4911,6 @@
                 </div>
               </div>
               <div class="h-4 w-px bg-[#E5E5EA]"></div>
-              <!-- Alignment -->
               <div class="inline-flex items-center gap-0.5">
                 <button type="button" data-dock-align="left" class="w-6 h-6 flex items-center justify-center rounded-full ${align === 'left' ? 'bg-[#1D1D1F] text-white' : 'text-[#424245] hover:bg-[#F2F2F7]'}" title="ชิดซ้าย">
                   <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="18" y2="18"/></svg>
@@ -4667,7 +4923,6 @@
                 </button>
               </div>
               <div class="h-4 w-px bg-[#E5E5EA]"></div>
-              <!-- Duplicate & Delete -->
               <button type="button" id="dockTbDup" class="w-6 h-6 flex items-center justify-center rounded-full text-[#424245] hover:bg-[#F2F2F7]" title="${state.lang === 'th' ? 'ทำสำเนา (⌘D)' : 'Duplicate'}">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               </button>
@@ -4772,6 +5027,7 @@
             autoSaveActiveDocument(true);
             redrawPageCanvas(tb.page || 1);
             renderFloatingTextboxDock();
+            refreshActiveTextboxCaretVisual();
           }));
           document.getElementById('dockTbDup').addEventListener('mousedown', (e) => {
             prevent(e);
@@ -4783,7 +5039,7 @@
           });
         };
 
-        // Keyboard shortcuts when a Textbox is in Selected mode (Arrows nudge, Delete, Cmd+D duplicate, Enter edit, Esc deselect)
+        // Keyboard shortcuts in Selected mode: exact 1px Arrow nudge (8px with Shift), Delete/Backspace, Cmd+D duplicate, Enter edit, Esc deselect!
         if (window.__lineluxTbKeyHandler) window.removeEventListener('keydown', window.__lineluxTbKeyHandler);
         window.__lineluxTbKeyHandler = (e) => {
           if (state.tab !== 'preview') return;
@@ -4803,15 +5059,19 @@
             activeEditingTextboxId = tb.id;
             renderTextboxHandlesForPage(tb.page || 1);
             renderFloatingTextboxDock();
-            const inp = main.querySelector(`[data-tb-input="${tb.id}"]`);
-            if (inp) inp.focus();
+            focusImeForTextbox(tb);
           } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
             e.preventDefault();
-            const step = e.shiftKey ? 0.012 : 0.002;
-            if (e.key === 'ArrowLeft') tb.xRatio = Math.max(0.01, (tb.xRatio || 0.1) - step);
-            if (e.key === 'ArrowRight') tb.xRatio = Math.min(0.92, (tb.xRatio || 0.1) + step);
-            if (e.key === 'ArrowUp') tb.yRatio = Math.max(0.01, (tb.yRatio || 0.1) - step);
-            if (e.key === 'ArrowDown') tb.yRatio = Math.min(0.95, (tb.yRatio || 0.1) + step);
+            const cv = loadedPdfDoc
+              ? main.querySelector(`[data-pdf-canvas="${tb.page || 1}"]`)
+              : (isPaginatedEdit ? main.querySelector(`[data-a4-canvas="${tb.page || 1}"]`) : document.getElementById('thaiPreviewCanvas'));
+            const cw = (cv && (parseFloat(cv.style.width) || cv.clientWidth)) || 794;
+            const ch = (cv && (parseFloat(cv.style.height) || cv.clientHeight)) || 1123;
+            const pxStep = e.shiftKey ? 8 : 1;
+            if (e.key === 'ArrowLeft') tb.xRatio = Math.max(0.01, (tb.xRatio || 0.1) - pxStep / cw);
+            if (e.key === 'ArrowRight') tb.xRatio = Math.min(0.94, (tb.xRatio || 0.1) + pxStep / cw);
+            if (e.key === 'ArrowUp') tb.yRatio = Math.max(0.01, (tb.yRatio || 0.1) - pxStep / ch);
+            if (e.key === 'ArrowDown') tb.yRatio = Math.min(0.96, (tb.yRatio || 0.1) + pxStep / ch);
             autoSaveActiveDocument(false);
             redrawPageCanvas(tb.page || 1);
             renderTextboxHandlesForPage(tb.page || 1);
@@ -4857,125 +5117,10 @@
             };
           };
 
-          layer.innerHTML = `<div data-snap-layer="${pageNum}" class="absolute inset-0 pointer-events-none overflow-hidden"></div>` + boxes.map(tb => {
-            const isEditing = tb.id === activeEditingTextboxId;
-            const isSelected = !isEditing && tb.id === selectedTextboxId;
-            const leftPx = Math.round((tb.xRatio || 0.1) * cw);
-            const topPx = Math.round((tb.yRatio || 0.1) * ch);
-            const fSize = tb.fontSize || 22;
-            const dims = computeHwBoxDims(tb);
-            const innerContent = tb.html != null ? tb.html : (tb.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
-            const frameCls = isEditing
-              ? 'border border-dashed border-[#1D1D1F]/70 bg-white/10'
-              : (isSelected
-                ? 'border-[1.5px] border-[#1D1D1F] shadow-[0_2px_10px_rgba(0,0,0,0.06)]'
-                : 'border border-transparent hover:border-[#A1A1AA]/75');
-            return `
-            <div data-tb-wrap="${tb.id}" style="left:${leftPx}px; top:${topPx}px; width:${dims.w}px;" class="pointer-events-auto absolute group select-none">
-              <div class="relative">
-                <div
-                  contenteditable="${isEditing ? 'true' : 'false'}"
-                  spellcheck="false"
-                  data-tb-input="${tb.id}"
-                  data-placeholder="${state.lang === 'th' ? 'พิมพ์ข้อความที่นี่...' : 'Type here...'}"
-                  style="font-size:${fSize}px; color:transparent; caret-color:transparent; line-height:1.45; width:${dims.w}px; height:${dims.h}px; overflow:hidden;"
-                  class="rounded-md px-1 py-0.5 outline-none whitespace-pre-wrap break-words bg-transparent transition-colors ${isEditing ? 'cursor-text' : (isSelected ? 'cursor-move' : 'cursor-pointer')} ${frameCls}"
-                >${innerContent}</div>
-                <div data-tb-sel-layer="${tb.id}" class="absolute inset-0 pointer-events-none overflow-visible"></div>
-                <div data-tb-caret="${tb.id}" class="tb-hw-caret hidden absolute pointer-events-none" style="width:7px; color:${tb.color || '#1D1D1F'};">
-                  <svg class="w-full h-full overflow-visible" viewBox="0 0 8 36" preserveAspectRatio="none" fill="none" aria-hidden="true">
-                    <path d="M4.8 1.5 C 3.4 9.5, 4.6 18.5, 3.2 27.5 C 2.9 30.8, 3.5 33.4, 3.8 34.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
-                  </svg>
-                </div>
-                ${isSelected ? `
-                  <!-- Side Width Resize Pill Handle (wraps text live; dblclick resets to auto-width) -->
-                  <div data-tb-resize-w="${tb.id}" title="${state.lang === 'th' ? 'ลากปรับความกว้าง (ดับเบิลคลิกรีเซ็ต)' : 'Drag width (dblclick auto)'}" class="absolute top-1/2 -right-1.5 -translate-y-1/2 w-2.5 h-6 rounded-full bg-white border-[1.5px] border-[#1D1D1F] shadow-sm cursor-ew-resize hover:scale-110 transition-transform"></div>
-                  <!-- Bottom-Right Corner Scale Handle (scales fontSize smoothly like Goodnotes/Figma) -->
-                  <div data-tb-scale-font="${tb.id}" title="${state.lang === 'th' ? 'ลากย่อ-ขยายขนาดลายมือ' : 'Drag to scale handwriting size'}" class="absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-white border-[1.5px] border-[#1D1D1F] shadow-sm cursor-nwse-resize hover:scale-110 transition-transform"></div>
-                ` : ''}
-              </div>
-            </div>`;
-          }).join('');
-
-          layer.querySelectorAll('[data-tb-wrap]').forEach(wrap => {
-            wrap.addEventListener('click', (e) => { e.stopPropagation(); });
-          });
-
-          const countLogicalOffsetToPoint = (rootEl, container, offset) => {
-            try {
-              const pre = document.createRange();
-              pre.selectNodeContents(rootEl);
-              pre.setEnd(container, offset);
-              const frag = pre.cloneContents();
-              const tmp = document.createElement('div');
-              tmp.appendChild(frag);
-              const lines = extractRichLinesFromEditor(tmp);
-              let count = 0;
-              for (let li = 0; li < lines.length; li++) {
-                for (const seg of lines[li].segments) count += Array.from(seg.text || '').length;
-                if (li < lines.length - 1) count += 1;
-              }
-              return count;
-            } catch (_) { return null; }
-          };
-
-          const getSelectionLogicalRange = (rootEl) => {
-            const sel = window.getSelection();
-            if (!sel || !sel.rangeCount || !rootEl.contains(sel.anchorNode)) return null;
-            const r = sel.getRangeAt(0);
-            const sIdx = countLogicalOffsetToPoint(rootEl, r.startContainer, r.startOffset);
-            const eIdx = r.collapsed ? sIdx : countLogicalOffsetToPoint(rootEl, r.endContainer, r.endOffset);
-            if (sIdx === null || eIdx === null) return null;
-            return { start: Math.min(sIdx, eIdx), end: Math.max(sIdx, eIdx) };
-          };
-
-          const resolveDomPointForLogicalIdx = (rootEl, targetIdx) => {
-            let rem = Math.max(0, targetIdx);
-            let lastPt = { node: rootEl, offset: rootEl.childNodes.length };
-            let lineStarted = false;
-            const walk = (node) => {
-              if (node.nodeType === 3) {
-                const chars = Array.from(node.nodeValue || '');
-                if (rem <= chars.length) return { node, offset: chars.slice(0, rem).join('').length };
-                rem -= chars.length;
-                lastPt = { node, offset: node.nodeValue.length };
-                lineStarted = true;
-                return null;
-              }
-              if (node.nodeType !== 1) return null;
-              const tag = node.tagName.toUpperCase();
-              if (tag === 'BR') { if (rem === 0) return lastPt; rem -= 1; lineStarted = false; return null; }
-              const isBlock = tag === 'DIV' || tag === 'P' || tag === 'LI';
-              if (isBlock && lineStarted) { if (rem === 0) return lastPt; rem -= 1; }
-              for (const ch of Array.from(node.childNodes)) {
-                const found = walk(ch);
-                if (found) return found;
-              }
-              if (isBlock) lineStarted = true;
-              return null;
-            };
-            return walk(rootEl) || lastPt;
-          };
-
-          const setSelectionLogicalRange = (rootEl, startIdx, endIdx) => {
-            const a = Math.min(startIdx, endIdx);
-            const b = Math.max(startIdx, endIdx);
-            const p1 = resolveDomPointForLogicalIdx(rootEl, a);
-            const p2 = a === b ? p1 : resolveDomPointForLogicalIdx(rootEl, b);
-            const r = document.createRange();
-            try {
-              r.setStart(p1.node, p1.offset);
-              r.setEnd(p2.node, p2.offset);
-              const s = window.getSelection();
-              if (s) { s.removeAllRanges(); s.addRange(r); }
-              savedTbRange = a !== b ? r.cloneRange() : null;
-            } catch (_) {}
-          };
-
-          const findNearestCaretIndex = (tb, el, clientX, clientY) => {
+          const findNearestCaretIndex = (tb, hitEl, clientX, clientY) => {
             const positions = tb._lastLayout && tb._lastLayout.caretPositions;
             if (!positions || positions.length === 0) return 0;
-            const rect = el.getBoundingClientRect();
+            const rect = hitEl.getBoundingClientRect();
             const scale = loadedPdfDoc ? (pdfZoom || 1) : 1;
             const clickX = (clientX - rect.left) / scale + 28;
             const clickY = (clientY - rect.top) / scale + 28;
@@ -4991,77 +5136,57 @@
             return bestIdx;
           };
 
-          const renderHwSelectionOverlay = (tb, selLayerEl, startIdx, endIdx) => {
-            if (!selLayerEl) return;
-            const positions = tb._lastLayout && tb._lastLayout.caretPositions;
-            if (!positions || positions.length === 0 || startIdx >= endIdx) { selLayerEl.innerHTML = ''; return; }
-            const sz = tb._renderSize || tb.fontSize || 22;
-            const a = Math.max(0, Math.min(positions.length - 1, startIdx));
-            const b = Math.max(0, Math.min(positions.length - 1, endIdx));
-            const rects = [];
-            let cur = null;
-            for (let i = a; i < b; i++) {
-              const p1 = positions[i], p2 = positions[i + 1];
-              if (!p1 || !p2) continue;
-              if (Math.abs(p1.y - p2.y) > sz * 0.5) { if (cur) { rects.push(cur); cur = null; } continue; }
-              const x1 = Math.min(p1.x, p2.x), x2 = Math.max(p1.x, p2.x);
-              if (x2 - x1 < 0.5) continue;
-              if (cur && Math.abs(cur.y - p1.y) < sz * 0.3) cur.x2 = Math.max(cur.x2, x2);
-              else { if (cur) rects.push(cur); cur = { x1, x2, y: p1.y }; }
-            }
-            if (cur) rects.push(cur);
-            selLayerEl.innerHTML = rects.map(rc => {
-              const left = Math.round(rc.x1 - 28);
-              const top = Math.round(rc.y - 28 - sz * 0.86);
-              const w = Math.max(6, Math.round(rc.x2 - rc.x1));
-              const h = Math.round(sz * 1.12);
-              return `<div class="absolute rounded-md" style="left:${left}px; top:${top}px; width:${w}px; height:${h}px; background:rgba(0,122,255,0.22);"></div>`;
-            }).join('');
-          };
+          // Pure Canvas-Backed Hitboxes (ZERO contenteditable overlay!)
+          layer.innerHTML = `<div data-snap-layer="${pageNum}" class="absolute inset-0 pointer-events-none overflow-hidden"></div>` + boxes.map(tb => {
+            const isEditing = tb.id === activeEditingTextboxId;
+            const isSelected = !isEditing && tb.id === selectedTextboxId;
+            const leftPx = Math.round((tb.xRatio || 0.1) * cw);
+            const topPx = Math.round((tb.yRatio || 0.1) * ch);
+            const dims = computeHwBoxDims(tb);
+            const isEmpty = isTextboxEmpty(tb);
+            const frameCls = isEditing
+              ? 'border border-dashed border-[#1D1D1F]/70 bg-white/10'
+              : (isSelected
+                ? 'border-[1.5px] border-[#1D1D1F] shadow-[0_2px_10px_rgba(0,0,0,0.06)]'
+                : 'border border-transparent hover:border-[#A1A1AA]/75');
+            return `
+            <div data-tb-wrap="${tb.id}" style="left:${leftPx}px; top:${topPx}px; width:${dims.w}px;" class="pointer-events-auto absolute group select-none">
+              <div class="relative">
+                <div
+                  data-tb-hitbox="${tb.id}"
+                  style="width:${dims.w}px; height:${dims.h}px;"
+                  class="rounded-md bg-transparent transition-colors ${isEditing ? 'cursor-text' : (isSelected ? 'cursor-move' : 'cursor-pointer')} ${frameCls} flex items-center px-1.5"
+                >${isEditing && isEmpty ? `<span class="text-xs text-[#A1A1AA] pointer-events-none select-none">${state.lang === 'th' ? 'พิมพ์ข้อความที่นี่...' : 'Type here...'}</span>` : ''}</div>
+                <div data-tb-sel-layer="${tb.id}" class="absolute inset-0 pointer-events-none overflow-visible"></div>
+                <div data-tb-caret="${tb.id}" class="tb-hw-caret hidden absolute pointer-events-none" style="width:7px; color:${tb.color || '#1D1D1F'};">
+                  <svg class="w-full h-full overflow-visible" viewBox="0 0 8 36" preserveAspectRatio="none" fill="none" aria-hidden="true">
+                    <path d="M4.8 1.5 C 3.4 9.5, 4.6 18.5, 3.2 27.5 C 2.9 30.8, 3.5 33.4, 3.8 34.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+                  </svg>
+                </div>
+                ${isSelected ? `
+                  <div data-tb-resize-w="${tb.id}" title="${state.lang === 'th' ? 'ลากปรับความกว้าง (ดับเบิลคลิกรีเซ็ต)' : 'Drag width (dblclick auto)'}" class="absolute top-1/2 -right-1.5 -translate-y-1/2 w-2.5 h-6 rounded-full bg-white border-[1.5px] border-[#1D1D1F] shadow-sm cursor-ew-resize hover:scale-110 transition-transform"></div>
+                  <div data-tb-scale-font="${tb.id}" title="${state.lang === 'th' ? 'ลากย่อ-ขยายขนาดลายมือ' : 'Drag to scale handwriting size'}" class="absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-white border-[1.5px] border-[#1D1D1F] shadow-sm cursor-nwse-resize hover:scale-110 transition-transform"></div>
+                ` : ''}
+              </div>
+            </div>`;
+          }).join('');
 
-          const updateHwCaret = (tb, el, caretEl, selLayerEl = null) => {
-            if (!caretEl) return;
-            const positions = tb._lastLayout && tb._lastLayout.caretPositions;
-            if (document.activeElement !== el || !positions || positions.length === 0) {
-              caretEl.classList.add('hidden');
-              if (selLayerEl && document.activeElement !== el) selLayerEl.innerHTML = '';
-              return;
-            }
-            const lr = getSelectionLogicalRange(el);
-            if (lr && lr.end > lr.start) {
-              caretEl.classList.add('hidden');
-              renderHwSelectionOverlay(tb, selLayerEl, lr.start, lr.end);
-              return;
-            }
-            if (selLayerEl) selLayerEl.innerHTML = '';
-            const safeIdx = lr ? Math.max(0, Math.min(positions.length - 1, lr.end)) : positions.length - 1;
-            const pos = positions[safeIdx];
-            const sz = tb._renderSize || tb.fontSize || 22;
-            const localX = Math.max(2, pos.x - 28);
-            const localY = Math.max(2, pos.y - 28 - sz * 0.85);
-            caretEl.style.left = Math.round(localX - 3) + 'px';
-            caretEl.style.top = Math.round(localY) + 'px';
-            caretEl.style.height = Math.round(sz * 1.08) + 'px';
-            caretEl.style.color = tb.color || '#1D1D1F';
-            caretEl.classList.remove('hidden');
-          };
+          layer.querySelectorAll('[data-tb-wrap]').forEach(wrap => {
+            wrap.addEventListener('click', (e) => { e.stopPropagation(); });
+          });
 
           const snapLayer = layer.querySelector(`[data-snap-layer="${pageNum}"]`);
           const clearSnapGuides = () => { if (snapLayer) snapLayer.innerHTML = ''; };
 
-          layer.querySelectorAll('[data-tb-input]').forEach(el => {
-            const id = el.getAttribute('data-tb-input');
+          layer.querySelectorAll('[data-tb-hitbox]').forEach(hitEl => {
+            const id = hitEl.getAttribute('data-tb-hitbox');
             const tb = (state.textboxes || []).find(t => t.id === id);
-            const wrapEl = layer.querySelector(`[data-tb-wrap="${id}"]`);
-            const caretEl = layer.querySelector(`[data-tb-caret="${id}"]`);
-            const selLayerEl = layer.querySelector(`[data-tb-sel-layer="${id}"]`);
             if (!tb) return;
-
             const isEditing = id === activeEditingTextboxId;
 
             if (!isEditing) {
-              // IDLE / SELECTED MODE: Click to select, drag anywhere to move (with Snap Guides!), double-click to edit!
-              el.addEventListener('pointerdown', (e) => {
+              // IDLE / SELECTED: Click to select, drag anywhere to move with Left + Center-X + Top Snap Guides, dblclick/re-click to Edit!
+              hitEl.addEventListener('pointerdown', (e) => {
                 if (e.button !== 0) return;
                 e.preventDefault(); e.stopPropagation();
                 lastTbUiInteractionAt = Date.now();
@@ -5076,28 +5201,39 @@
                 const rect = cv.getBoundingClientRect();
                 const startX = e.clientX, startY = e.clientY;
                 const origX = tb.xRatio || 0.1, origY = tb.yRatio || 0.1;
+                const myDims = computeHwBoxDims(tb);
+                const myWRatio = myDims.w / Math.max(1, cw);
                 let moved = false;
-                const otherBoxes = boxes.filter(b => b.id !== id);
+                const otherBoxes = boxes.filter(b => b.id !== id).map(ob => ({
+                  ob,
+                  wRatio: computeHwBoxDims(ob).w / Math.max(1, cw)
+                }));
 
                 const onMove = (ev) => {
                   const dx = ev.clientX - startX, dy = ev.clientY - startY;
                   if (!moved && Math.hypot(dx, dy) < 4) return;
                   moved = true;
                   lastTbUiInteractionAt = Date.now();
-                  let nextX = Math.max(0.01, Math.min(0.90, origX + dx / Math.max(1, rect.width)));
+                  let nextX = Math.max(0.01, Math.min(0.92, origX + dx / Math.max(1, rect.width)));
                   let nextY = Math.max(0.01, Math.min(0.95, origY + dy / Math.max(1, rect.height)));
-                  // Snap alignment guides (6px threshold)
                   const snapHtml = [];
                   const threshX = 6 / Math.max(1, cw);
                   const threshY = 6 / Math.max(1, ch);
-                  for (const ob of otherBoxes) {
-                    if (Math.abs(nextX - (ob.xRatio || 0)) < threshX) {
-                      nextX = ob.xRatio;
-                      snapHtml.push(`<div class="absolute top-0 bottom-0 border-l border-dashed border-[#1D1D1F]/35" style="left:${Math.round(nextX * cw)}px;"></div>`);
+                  let snappedX = false;
+                  for (const { ob, wRatio } of otherBoxes) {
+                    const obLeft = ob.xRatio || 0;
+                    const obCenter = obLeft + wRatio / 2;
+                    const myCenter = nextX + myWRatio / 2;
+                    if (!snappedX && Math.abs(nextX - obLeft) < threshX) {
+                      nextX = obLeft; snappedX = true;
+                      snapHtml.push(`<div class="absolute top-0 bottom-0 border-l border-dashed border-[#1D1D1F]/40" style="left:${Math.round(nextX * cw)}px;"></div>`);
+                    } else if (!snappedX && Math.abs(myCenter - obCenter) < threshX) {
+                      nextX = obCenter - myWRatio / 2; snappedX = true;
+                      snapHtml.push(`<div class="absolute top-0 bottom-0 border-l border-dashed border-[#1D1D1F]/40" style="left:${Math.round(obCenter * cw)}px;"></div>`);
                     }
                     if (Math.abs(nextY - (ob.yRatio || 0)) < threshY) {
                       nextY = ob.yRatio;
-                      snapHtml.push(`<div class="absolute left-0 right-0 border-t border-dashed border-[#1D1D1F]/35" style="top:${Math.round(nextY * ch)}px;"></div>`);
+                      snapHtml.push(`<div class="absolute left-0 right-0 border-t border-dashed border-[#1D1D1F]/40" style="top:${Math.round(nextY * ch)}px;"></div>`);
                     }
                   }
                   if (snapLayer) snapLayer.innerHTML = snapHtml.join('');
@@ -5116,138 +5252,58 @@
                   if (moved) {
                     autoSaveActiveDocument(true);
                   } else if (wasAlreadySelected) {
-                    // Clicking an already-selected box without dragging enters Editing mode smoothly!
                     activeEditingTextboxId = id;
                     renderTextboxHandlesForPage(pageNum);
                     renderFloatingTextboxDock();
-                    const editInp = layer.querySelector(`[data-tb-input="${id}"]`);
-                    if (editInp) {
-                      editInp.focus();
-                      const idx = findNearestCaretIndex(tb, editInp, e.clientX, e.clientY);
-                      setSelectionLogicalRange(editInp, idx, idx);
-                    }
+                    const idx = findNearestCaretIndex(tb, hitEl, e.clientX, e.clientY);
+                    focusImeForTextbox(tb, idx, idx);
                   }
                 };
                 window.addEventListener('pointermove', onMove);
                 window.addEventListener('pointerup', onUp);
               });
-              el.addEventListener('dblclick', (e) => {
+              hitEl.addEventListener('dblclick', (e) => {
                 e.preventDefault(); e.stopPropagation();
                 selectedTextboxId = id;
                 activeEditingTextboxId = id;
                 renderTextboxHandlesForPage(pageNum);
                 renderFloatingTextboxDock();
-                const editInp = layer.querySelector(`[data-tb-input="${id}"]`);
-                if (editInp) editInp.focus();
+                const idx = findNearestCaretIndex(tb, hitEl, e.clientX, e.clientY);
+                focusImeForTextbox(tb, idx, idx);
               });
               return;
             }
 
-            // EDITING MODE: Pixel-accurate handwritten caret + drag selection + live resize!
-            const captureTbSel = () => {
-              const s = window.getSelection();
-              if (s && s.rangeCount && el.contains(s.anchorNode) && !s.isCollapsed) savedTbRange = s.getRangeAt(0).cloneRange();
-              updateHwCaret(tb, el, caretEl, selLayerEl);
-            };
-            el.addEventListener('mousedown', (e) => {
+            // EDITING MODE: Pure Canvas Caret & Drag-Selection synced directly to Hidden IME Input!
+            hitEl.addEventListener('mousedown', (e) => {
               if (e.button !== 0) return;
+              e.preventDefault(); e.stopPropagation();
+              lastTbUiInteractionAt = Date.now();
               if (!tb._lastLayout) redrawPageCanvas(pageNum);
-              const positions = tb._lastLayout && tb._lastLayout.caretPositions;
-              if (!positions || positions.length === 0) return;
-              e.preventDefault();
-              el.focus();
-              const anchorIdx = findNearestCaretIndex(tb, el, e.clientX, e.clientY);
-              setSelectionLogicalRange(el, anchorIdx, anchorIdx);
-              updateHwCaret(tb, el, caretEl, selLayerEl);
+              const anchorIdx = findNearestCaretIndex(tb, hitEl, e.clientX, e.clientY);
+              focusImeForTextbox(tb, anchorIdx, anchorIdx);
+
               const onMove = (ev) => {
-                const focusIdx = findNearestCaretIndex(tb, el, ev.clientX, ev.clientY);
-                setSelectionLogicalRange(el, anchorIdx, focusIdx);
-                updateHwCaret(tb, el, caretEl, selLayerEl);
+                const focusIdx = findNearestCaretIndex(tb, hitEl, ev.clientX, ev.clientY);
+                setImeCpRange(tb, anchorIdx, focusIdx);
+                refreshActiveTextboxCaretVisual();
               };
               const onUp = () => {
                 window.removeEventListener('mousemove', onMove);
                 window.removeEventListener('mouseup', onUp);
-                captureTbSel();
+                refreshActiveTextboxCaretVisual();
               };
               window.addEventListener('mousemove', onMove);
               window.addEventListener('mouseup', onUp);
             });
-            el.addEventListener('dblclick', (e) => {
-              e.preventDefault();
-              const positions = tb._lastLayout && tb._lastLayout.caretPositions;
-              if (!positions || positions.length <= 1) return;
-              setSelectionLogicalRange(el, 0, positions.length - 1);
-              updateHwCaret(tb, el, caretEl, selLayerEl);
-            });
-            el.addEventListener('keyup', captureTbSel);
-            el.addEventListener('paste', (e) => {
-              e.preventDefault();
-              const plain = (e.clipboardData || window.clipboardData).getData('text/plain') || '';
-              document.execCommand('insertText', false, plain);
-            });
-            el.addEventListener('keydown', (e) => {
-              if (e.key === 'Escape') {
-                e.preventDefault();
-                activeEditingTextboxId = null;
-                selectedTextboxId = isTextboxEmpty(tb) ? null : id;
-                if (isTextboxEmpty(tb)) {
-                  state.textboxes = (state.textboxes || []).filter(t => t.id !== id);
-                }
-                autoSaveActiveDocument(true);
-                renderTextboxHandlesForPage(pageNum);
-                redrawPageCanvas(pageNum);
-                renderFloatingTextboxDock();
-              } else {
-                requestAnimationFrame(() => updateHwCaret(tb, el, caretEl, selLayerEl));
-              }
-            });
-            el.addEventListener('focus', () => {
-              activeEditingTextboxId = id;
-              selectedTextboxId = id;
-              if (!tb._lastLayout) redrawPageCanvas(pageNum);
-              renderFloatingTextboxDock();
-              requestAnimationFrame(() => updateHwCaret(tb, el, caretEl, selLayerEl));
-            });
-            el.addEventListener('input', () => {
-              const s = window.getSelection();
-              if (s && s.rangeCount && s.anchorNode && s.anchorNode.nodeType === 3) {
-                const n = s.anchorNode, off = s.anchorOffset, txt = n.nodeValue || '';
-                if (off >= 2 && txt.slice(off - 2, off) === '->') {
-                  n.nodeValue = txt.slice(0, off - 2) + '→' + txt.slice(off);
-                  const r = document.createRange(); r.setStart(n, off - 1); r.collapse(true);
-                  s.removeAllRanges(); s.addRange(r);
-                }
-              }
-              tb.html = el.innerHTML;
-              tb.text = el.innerText.replace(/->/g, '→');
-              autoSaveActiveDocument(false);
-              redrawPageCanvas(pageNum);
-              const nextDims = computeHwBoxDims(tb);
-              if (wrapEl) wrapEl.style.width = nextDims.w + 'px';
-              el.style.width = nextDims.w + 'px';
-              el.style.height = nextDims.h + 'px';
-              updateHwCaret(tb, el, caretEl, selLayerEl);
-            });
-            el.addEventListener('blur', (e) => {
-              if (caretEl) caretEl.classList.add('hidden');
-              if (Date.now() - lastTbUiInteractionAt < 250) return;
-              const dockEl = document.getElementById('tbFloatingDock');
-              if (e.relatedTarget && dockEl && dockEl.contains(e.relatedTarget)) return;
-              tb.html = el.innerHTML;
-              tb.text = el.innerText.replace(/->/g, '→');
-              activeEditingTextboxId = null;
-              if (isTextboxEmpty(tb)) {
-                if (selectedTextboxId === id) selectedTextboxId = null;
-                state.textboxes = (state.textboxes || []).filter(t => t.id !== id);
-              }
-              autoSaveActiveDocument(true);
-              renderTextboxHandlesForPage(pageNum);
-              redrawPageCanvas(pageNum);
-              renderFloatingTextboxDock();
+            hitEl.addEventListener('dblclick', (e) => {
+              e.preventDefault(); e.stopPropagation();
+              const totalCp = Array.from(tb.text || '').length;
+              focusImeForTextbox(tb, 0, totalCp);
             });
           });
 
-          // Side Width Resize Handle (Fixed-Width wrap)
+          // Side Width Resize Handle (Fixed-Width wrap; double-click resets to Auto-Width)
           layer.querySelectorAll('[data-tb-resize-w]').forEach(handle => {
             const id = handle.getAttribute('data-tb-resize-w');
             const tb = (state.textboxes || []).find(t => t.id === id);
@@ -5263,7 +5319,7 @@
               e.preventDefault(); e.stopPropagation();
               lastTbUiInteractionAt = Date.now();
               const wrap = layer.querySelector(`[data-tb-wrap="${id}"]`);
-              const inp = layer.querySelector(`[data-tb-input="${id}"]`);
+              const hit = layer.querySelector(`[data-tb-hitbox="${id}"]`);
               const startX = e.clientX;
               const scale = loadedPdfDoc ? (pdfZoom || 1) : 1;
               const startW = wrap ? wrap.offsetWidth : 160;
@@ -5274,7 +5330,7 @@
                 redrawPageCanvas(pageNum);
                 const d = computeHwBoxDims(tb);
                 if (wrap) wrap.style.width = d.w + 'px';
-                if (inp) { inp.style.width = d.w + 'px'; inp.style.height = d.h + 'px'; }
+                if (hit) { hit.style.width = d.w + 'px'; hit.style.height = d.h + 'px'; }
               };
               const onUp = () => {
                 window.removeEventListener('pointermove', onMove);
@@ -5295,7 +5351,7 @@
               e.preventDefault(); e.stopPropagation();
               lastTbUiInteractionAt = Date.now();
               const wrap = layer.querySelector(`[data-tb-wrap="${id}"]`);
-              const inp = layer.querySelector(`[data-tb-input="${id}"]`);
+              const hit = layer.querySelector(`[data-tb-hitbox="${id}"]`);
               const startX = e.clientX, startY = e.clientY;
               const scale = loadedPdfDoc ? (pdfZoom || 1) : 1;
               const startFontSize = tb.fontSize || 22;
@@ -5308,7 +5364,7 @@
                   redrawPageCanvas(pageNum);
                   const d = computeHwBoxDims(tb);
                   if (wrap) wrap.style.width = d.w + 'px';
-                  if (inp) { inp.style.fontSize = nextSz + 'px'; inp.style.width = d.w + 'px'; inp.style.height = d.h + 'px'; }
+                  if (hit) { hit.style.width = d.w + 'px'; hit.style.height = d.h + 'px'; }
                   renderFloatingTextboxDock();
                 }
               };
@@ -5321,6 +5377,8 @@
               window.addEventListener('pointerup', onUp);
             });
           });
+
+          if (activeEditingTextboxId) refreshActiveTextboxCaretVisual();
         };
 
         const renderTextboxHandles = () => {
@@ -5417,10 +5475,10 @@
               selectedTextboxId = tb.id;
               activeEditingTextboxId = tb.id;
               autoSaveActiveDocument(true);
+              redrawPageCanvas(pNum);
               renderTextboxHandlesForPage(pNum);
               renderFloatingTextboxDock();
-              const newInput = layer.querySelector(`[data-tb-input="${tb.id}"]`);
-              if (newInput) newInput.focus();
+              focusImeForTextbox(tb, 0, 0);
             };
 
             window.addEventListener('pointermove', onMove);
