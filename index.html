@@ -850,7 +850,7 @@
         previewSpacing: 1,
         previewTextColor: '#1D1D1F',
         previewHighlightColor: '#FEF08A',
-        projects: [createProject('ลายมือของฉัน 01', 'LineLuxHand')],
+        projects: [{ ...createProject('ลายมือของฉัน 01', 'LineLuxHand'), autoCreated: true }],
         activeProjectId: null
       };
       defaultState.activeProjectId = defaultState.projects[0].id;
@@ -943,6 +943,128 @@
         if (!state.lastCloudSyncedIds[kind].includes(id)) state.lastCloudSyncedIds[kind].push(id);
       }
 
+      // ================= Cloud Sync Engine v2 =================
+      // Model: every item (font / document) keeps a "base" = content hash + cloud updated_at at the last
+      // successful sync. Pull only takes rows whose cloud stamp changed; push only sends items whose
+      // content changed locally AND whose cloud copy hasn't moved on. Stale devices can no longer overwrite
+      // newer cloud data, and deleted/trashed items no longer get resurrected by another device's push.
+      function tsMs(v) {
+        if (!v) return 0;
+        const t = typeof v === 'number' ? v : new Date(v).getTime();
+        return Number.isFinite(t) ? t : 0;
+      }
+
+      function hashStr(s) {
+        let h1 = 0x811c9dc5, h2 = 0x27d4eb2d;
+        for (let i = 0; i < s.length; i++) {
+          const c = s.charCodeAt(i);
+          h1 = Math.imul(h1 ^ c, 16777619);
+          h2 = Math.imul(h2 ^ c, 2246822507);
+        }
+        return (h1 >>> 0).toString(36) + '.' + (h2 >>> 0).toString(36) + '.' + s.length.toString(36);
+      }
+
+      function ensureCloudSyncMeta() {
+        if (!state.cloudSync || typeof state.cloudSync !== 'object') state.cloudSync = {};
+        const cs = state.cloudSync;
+        if (!cs.projects || typeof cs.projects !== 'object') cs.projects = {};
+        if (!cs.documents || typeof cs.documents !== 'object') cs.documents = {};
+        if (!Array.isArray(cs.foreign)) cs.foreign = [];
+        if (!state.trash || typeof state.trash !== 'object') state.trash = { projects: [], documents: [] };
+        if (!Array.isArray(state.trash.projects)) state.trash.projects = [];
+        if (!Array.isArray(state.trash.documents)) state.trash.documents = [];
+        if (!state.deletedIds || typeof state.deletedIds !== 'object') state.deletedIds = { projects: [], documents: [] };
+        if (!Array.isArray(state.deletedIds.projects)) state.deletedIds.projects = [];
+        if (!Array.isArray(state.deletedIds.documents)) state.deletedIds.documents = [];
+        if (!state.lastCloudSyncedIds || typeof state.lastCloudSyncedIds !== 'object') state.lastCloudSyncedIds = { projects: [], documents: [] };
+        if (currentUser && cs.owner !== currentUser.id) {
+          if (cs.owner) {
+            // Another Google account signed in on this device: never push the previous account's items into this one
+            const prevIds = [...Object.keys(cs.projects), ...Object.keys(cs.documents)];
+            cs.foreign = Array.from(new Set([...cs.foreign, ...prevIds]));
+            state.lastCloudSyncedIds = { projects: [], documents: [] };
+          }
+          cs.owner = currentUser.id;
+          cs.projects = {};
+          cs.documents = {};
+        }
+        return cs;
+      }
+
+      function projectSyncHash(p, inTrash) {
+        const glyphs = {};
+        Object.keys(p.glyphs || {}).sort().forEach(cp => {
+          const g = p.glyphs[cp];
+          if (!g) return;
+          const insts = (Array.isArray(g.instances) && g.instances.length) ? g.instances : [{ strokes: g.strokes || [] }];
+          glyphs[cp] = insts.map(it => (it && it.strokes) || []);
+        });
+        const ttf = p.ttfBase64 ? (p.ttfBase64.length + ':' + p.ttfBase64.slice(0, 64) + p.ttfBase64.slice(-64)) : '';
+        return hashStr(JSON.stringify([
+          inTrash ? 1 : 0, p.name || '', p.familyName || '', p.styleName || '', p.designer || '', p.version || '',
+          Number(p.strokeWidth) || 0, p.fontType || 'drawn', p.ttfFamily || '', ttf, glyphs
+        ]));
+      }
+
+      function documentSyncHash(d, inTrash) {
+        return hashStr(JSON.stringify([
+          inTrash ? 1 : 0, d.title || '', d.previewHtml || '',
+          Array.isArray(d.textboxes) ? d.textboxes.map(cleanTextboxForPersist) : [],
+          d.pdfName || '', Boolean(d.a4PreviewMode), d.paperStyle || 'blank', Number(d.previewSize) || 28
+        ]));
+      }
+
+      // Per-character content hashes: decides which glyph rows actually need uploading (independent of device clocks)
+      function glyphHashes(p) {
+        const out = {};
+        Object.keys((p && p.glyphs) || {}).forEach(cp => {
+          const g = p.glyphs[cp];
+          if (!g) return;
+          const insts = (Array.isArray(g.instances) && g.instances.length) ? g.instances : [{ strokes: g.strokes || [] }];
+          out[cp] = hashStr(JSON.stringify(insts.map(it => (it && it.strokes) || [])));
+        });
+        return out;
+      }
+
+      function isForeignItem(id) {
+        const cs = ensureCloudSyncMeta();
+        return cs.foreign.includes(id);
+      }
+
+      function isAutoCreatedEmptyProject(p) {
+        return Boolean(p && p.autoCreated && p.fontType !== 'ttf' &&
+          !Object.values(p.glyphs || {}).some(g => getValidInstances(g).length > 0));
+      }
+
+      // Ensure the timestamp we send is newer than what the cloud already has, so other devices notice the change
+      function bumpForPush(item, base) {
+        const floor = base ? base.ts : 0;
+        if (tsMs(item.updatedAt) <= floor) item.updatedAt = new Date(Math.max(Date.now(), floor + 1)).toISOString();
+        return item.updatedAt;
+      }
+
+      // Fetch every row of a query in pages (PostgREST caps responses at 1000 rows by default)
+      async function selectAllPaged(makeQuery) {
+        const out = [];
+        for (let from = 0; ; from += 1000) {
+          const { data, error } = await makeQuery().range(from, from + 999);
+          if (error) return { data: out, error };
+          const rows = Array.isArray(data) ? data : [];
+          out.push(...rows);
+          if (rows.length < 1000) return { data: out, error: null };
+        }
+      }
+
+      async function upsertRowReturningTs(table, fullPayload, fallbackPayload) {
+        let res = await supabaseClient.from(table).upsert(fullPayload).select('id, updated_at');
+        if (res.error && isMissingColumnError(res.error)) {
+          res = await supabaseClient.from(table).upsert(fallbackPayload).select('id, updated_at');
+        }
+        if (res.error) return { error: res.error };
+        const row = Array.isArray(res.data) ? res.data[0] : res.data;
+        return { ts: (row && row.updated_at) || fullPayload.updated_at };
+      }
+
       async function uploadPdfToCloudStorage(docId, bytes) {
         if (!supabaseClient || !currentUser || !docId || !bytes) return null;
         if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
@@ -1000,7 +1122,16 @@
       async function upsertProjectToCloud(proj, deletedAt = null) {
         if (!supabaseClient || !currentUser || !proj || proj.isDemo) return { ok: false, skipped: true };
         if (typeof navigator !== 'undefined' && !navigator.onLine) return { ok: false, offline: true };
-        const nowIso = proj.updatedAt || new Date().toISOString();
+        const cs = ensureCloudSyncMeta();
+        if (cs.foreign.includes(proj.id)) return { ok: false, skipped: true };
+        if (!deletedAt && isAutoCreatedEmptyProject(proj)) return { ok: false, skipped: true };
+        const inTrash = Boolean(deletedAt);
+        const base = cs.projects[proj.id];
+        const nowIso = bumpForPush(proj, base);
+        // Snapshot BEFORE any await so edits made during the upload stay "dirty" and get pushed next round
+        const hashAtSend = projectSyncHash(proj, inTrash);
+        const ghAtSend = glyphHashes(proj);
+        const prevGh = base && base.gh;
         const fullPayload = {
           id: proj.id,
           user_id: currentUser.id,
@@ -1016,55 +1147,59 @@
           deleted_at: deletedAt,
           updated_at: nowIso
         };
-        let { error: pErr } = await supabaseClient.from('font_projects').upsert(fullPayload);
-        if (pErr && isMissingColumnError(pErr)) {
-          // Graceful fallback if optional columns (deleted_at / ttf_base64) haven't been added yet
-          const fallbackPayload = {
-            id: proj.id,
-            user_id: currentUser.id,
-            name: proj.name,
-            family_name: proj.familyName || proj.name,
-            style_name: proj.styleName || 'Regular',
-            designer: proj.designer || '',
-            version: proj.version || '1.000',
-            stroke_width: Number(proj.strokeWidth) || 3.2,
-            source_type: proj.fontType === 'ttf' ? 'ttf' : 'drawn',
-            updated_at: nowIso
-          };
-          const retry = await supabaseClient.from('font_projects').upsert(fallbackPayload);
-          pErr = retry.error;
-        }
-        if (pErr) {
-          lastCloudSyncError = 'font_projects: ' + formatSyncError(pErr);
-          console.warn('[LineLux Cloud Sync] font_projects upsert error:', pErr);
-          return { ok: false, error: pErr };
-        }
-        recordCloudSyncedId('projects', proj.id);
+        // Graceful fallback if optional columns (deleted_at / ttf_base64) haven't been added yet
+        const fallbackPayload = {
+          id: fullPayload.id, user_id: fullPayload.user_id, name: fullPayload.name,
+          family_name: fullPayload.family_name, style_name: fullPayload.style_name,
+          designer: fullPayload.designer, version: fullPayload.version,
+          stroke_width: fullPayload.stroke_width, source_type: fullPayload.source_type,
+          updated_at: nowIso
+        };
+        const glyphRows = proj.fontType === 'ttf' ? [] : Object.values(proj.glyphs || {})
+          .filter(g => g && (prevGh ? prevGh[g.codepoint] !== ghAtSend[g.codepoint] : (getValidInstances(g).length > 0 || g.updatedAt)))
+          .map(g => ({
+            project_id: proj.id,
+            codepoint: g.codepoint,
+            character: g.character,
+            category: g.category || 'thai_consonants',
+            canvas_width: g.canvasWidth || 96,
+            canvas_height: g.canvasHeight || 120,
+            strokes: JSON.parse(JSON.stringify(ensureGlyphInstances(g))),
+            is_completed: getValidInstances(g).length > 0,
+            updated_at: g.updatedAt || nowIso
+          }));
 
-        if (proj.fontType !== 'ttf') {
-          const rows = Object.values(proj.glyphs || {})
-            .filter(g => getValidInstances(g).length > 0)
-            .map(g => ({
-              project_id: proj.id,
-              codepoint: g.codepoint,
-              character: g.character,
-              category: g.category || 'thai_consonants',
-              canvas_width: g.canvasWidth || 96,
-              canvas_height: g.canvasHeight || 120,
-              strokes: ensureGlyphInstances(g),
-              is_completed: true
-            }));
-          if (rows.length > 0) {
-            for (let i = 0; i < rows.length; i += 80) {
-              const { error: gErr } = await supabaseClient.from('glyphs').upsert(rows.slice(i, i + 80), { onConflict: 'project_id,codepoint' });
-              if (gErr) {
-                lastCloudSyncError = 'glyphs: ' + formatSyncError(gErr);
-                console.warn('[LineLux Cloud Sync] glyphs upsert error:', gErr);
-                return { ok: false, error: gErr };
-              }
-            }
+        // New project: the row must exist before its glyphs (FK). Existing project: glyphs first, then the
+        // project row — so when another device sees the new project stamp, the glyphs are already there.
+        if (!base) {
+          const first = await upsertRowReturningTs('font_projects', fullPayload, fallbackPayload);
+          if (first.error) {
+            lastCloudSyncError = 'font_projects: ' + formatSyncError(first.error);
+            console.warn('[LineLux Cloud Sync] font_projects upsert error:', first.error);
+            return { ok: false, error: first.error };
           }
         }
+        for (let i = 0; i < glyphRows.length; i += 80) {
+          const chunk = glyphRows.slice(i, i + 80);
+          let { error: gErr } = await supabaseClient.from('glyphs').upsert(chunk, { onConflict: 'project_id,codepoint' });
+          if (gErr && isMissingColumnError(gErr)) {
+            const retry = await supabaseClient.from('glyphs').upsert(chunk.map(({ updated_at, ...r }) => r), { onConflict: 'project_id,codepoint' });
+            gErr = retry.error;
+          }
+          if (gErr) {
+            lastCloudSyncError = 'glyphs: ' + formatSyncError(gErr);
+            console.warn('[LineLux Cloud Sync] glyphs upsert error:', gErr);
+            return { ok: false, error: gErr };
+          }
+        }
+        const fin = await upsertRowReturningTs('font_projects', fullPayload, fallbackPayload);
+        if (fin.error) {
+          lastCloudSyncError = 'font_projects: ' + formatSyncError(fin.error);
+          console.warn('[LineLux Cloud Sync] font_projects upsert error:', fin.error);
+          return { ok: false, error: fin.error };
+        }
+        cs.projects[proj.id] = { h: hashAtSend, ts: tsMs(fin.ts), gh: ghAtSend, at: Date.now() };
+        recordCloudSyncedId('projects', proj.id);
         return { ok: true };
       }
 
@@ -1072,9 +1207,16 @@
         if (!supabaseClient || !currentUser || !doc) return { ok: false, skipped: true };
         if (!deletedAt && isDocumentEmpty(doc)) return { ok: false, skipped: true };
         if (typeof navigator !== 'undefined' && !navigator.onLine) return { ok: false, offline: true };
+        const cs = ensureCloudSyncMeta();
+        if (cs.foreign.includes(doc.id)) return { ok: false, skipped: true };
+        const inTrash = Boolean(deletedAt);
+        const base = cs.documents[doc.id];
+        const nowIso = bumpForPush(doc, base);
+        const hashAtSend = documentSyncHash(doc, inTrash);
 
         let pdfStoragePath = doc.pdfStoragePath || null;
-        if ((doc.type === 'pdf' || doc.pdfName) && !deletedAt) {
+        const expectedPath = `${currentUser.id}/${doc.id}.pdf`;
+        if ((doc.type === 'pdf' || doc.pdfName) && !deletedAt && pdfStoragePath !== expectedPath) {
           let bytes = doc.pdfBytes;
           if (!bytes) bytes = await loadPdfBlobFromIDB(doc.id);
           if (bytes) {
@@ -1086,7 +1228,6 @@
           }
         }
 
-        const nowIso = doc.updatedAt || new Date().toISOString();
         const fullPayload = {
           id: doc.id,
           user_id: currentUser.id,
@@ -1102,343 +1243,544 @@
           deleted_at: deletedAt,
           updated_at: nowIso
         };
-        let { error } = await supabaseClient.from('studio_documents').upsert(fullPayload);
-        if (error && isMissingColumnError(error)) {
-          const fallbackPayload = {
-            id: doc.id,
-            user_id: currentUser.id,
-            title: doc.title || 'Untitled',
-            content_html: doc.previewHtml || '',
-            textboxes: Array.isArray(doc.textboxes) ? doc.textboxes.map(cleanTextboxForPersist) : [],
-            pdf_name: doc.pdfName || null,
-            is_a4_mode: Boolean(doc.a4PreviewMode),
-            updated_at: nowIso
-          };
-          const retry = await supabaseClient.from('studio_documents').upsert(fallbackPayload);
-          error = retry.error;
+        const fallbackPayload = {
+          id: fullPayload.id, user_id: fullPayload.user_id, title: fullPayload.title,
+          content_html: fullPayload.content_html, textboxes: fullPayload.textboxes,
+          pdf_name: fullPayload.pdf_name, is_a4_mode: fullPayload.is_a4_mode,
+          updated_at: nowIso
+        };
+        const res = await upsertRowReturningTs('studio_documents', fullPayload, fallbackPayload);
+        if (res.error) {
+          lastCloudSyncError = 'studio_documents: ' + formatSyncError(res.error);
+          console.warn('[LineLux Cloud Sync] studio_documents upsert error:', res.error);
+          return { ok: false, error: res.error };
         }
-        if (error) {
-          lastCloudSyncError = 'studio_documents: ' + formatSyncError(error);
-          console.warn('[LineLux Cloud Sync] studio_documents upsert error:', error);
-          return { ok: false, error };
-        }
+        cs.documents[doc.id] = { h: hashAtSend, ts: tsMs(res.ts), at: Date.now() };
         recordCloudSyncedId('documents', doc.id);
         return { ok: true };
-      }
-
-      async function syncUserFontsFromCloud(silent = false) {
-        if (!supabaseClient || !currentUser || isCloudSyncing) return { ok: false, busy: true };
-        if (typeof navigator !== 'undefined' && !navigator.onLine) return { ok: false, offline: true };
-        isCloudSyncing = true;
-        lastCloudSyncError = '';
-        try {
-          if (!state.trash || typeof state.trash !== 'object') state.trash = { projects: [], documents: [] };
-          if (!state.deletedIds || typeof state.deletedIds !== 'object') state.deletedIds = { projects: [], documents: [] };
-          if (!state.lastCloudSyncedIds || typeof state.lastCloudSyncedIds !== 'object') state.lastCloudSyncedIds = { projects: [], documents: [] };
-
-          const { data: projs, error } = await supabaseClient
-            .from('font_projects')
-            .select('*')
-            .eq('user_id', currentUser.id)
-            .order('updated_at', { ascending: false });
-          if (error) {
-            lastCloudSyncError = 'font_projects: ' + formatSyncError(error);
-            console.warn('[LineLux Cloud Sync] font_projects select error:', error);
-            if (!silent) showToast((state.lang === 'th' ? 'ซิงก์ฟอนต์ไม่สำเร็จ: ' : 'Font sync error: ') + (error.message || error.code));
-            return { ok: false, error };
-          }
-          lastCloudPullAt = Date.now();
-
-          const permDelProjIds = new Set(state.deletedIds.projects || []);
-          const permDelDocIds = new Set(state.deletedIds.documents || []);
-          const prevSyncedProjIds = new Set(state.lastCloudSyncedIds.projects || []);
-          const prevSyncedDocIds = new Set(state.lastCloudSyncedIds.documents || []);
-
-          const cloudProjRows = Array.isArray(projs) ? projs : [];
-          const cloudProjIdSet = new Set(cloudProjRows.map(r => r.id));
-
-          // Fetch glyphs for all non-permanently-deleted cloud projects (both active and trashed so restored fonts keep strokes!)
-          const validCloudProjs = cloudProjRows.filter(p => {
-            if (permDelProjIds.has(p.id)) {
-              deleteProjectFromCloud(p.id);
-              return false;
-            }
-            return true;
-          });
-
-          const glyphResults = await Promise.all(
-            validCloudProjs.map(p => supabaseClient.from('glyphs').select('*').eq('project_id', p.id))
-          );
-
-          // Keep brand-new unsynced local projects; drop local projects that were permanently deleted on another device
-          const activeProjMap = new Map(
-            (state.projects || [])
-              .filter(p => p && !p.isDemo && !permDelProjIds.has(p.id) && (!prevSyncedProjIds.has(p.id) || cloudProjIdSet.has(p.id)))
-              .map(p => [p.id, p])
-          );
-          const trashProjMap = new Map(
-            ((state.trash && state.trash.projects) || [])
-              .filter(p => p && !permDelProjIds.has(p.id) && (!prevSyncedProjIds.has(p.id) || cloudProjIdSet.has(p.id)))
-              .map(p => [p.id, p])
-          );
-
-          const nowMs = Date.now();
-          for (let idx = 0; idx < validCloudProjs.length; idx++) {
-            const row = validCloudProjs[idx];
-            const gRows = (glyphResults[idx] && glyphResults[idx].data) || [];
-            const pGlyphs = {};
-            gRows.forEach(g => {
-              const isMulti = Array.isArray(g.strokes) && g.strokes.length > 0 && g.strokes[0] && Array.isArray(g.strokes[0].strokes);
-              const instances = isMulti
-                ? g.strokes
-                : [{ id: 'cloud_' + g.codepoint, strokes: Array.isArray(g.strokes) ? g.strokes : [], createdAt: g.updated_at }];
-              pGlyphs[g.codepoint] = {
-                codepoint: g.codepoint,
-                character: g.character,
-                category: g.category || 'thai_consonants',
-                canvasWidth: g.canvas_width || 96,
-                canvasHeight: g.canvas_height || 120,
-                strokes: instances[0]?.strokes || [],
-                instances,
-                activeInstanceIdx: 0,
-                isCompleted: instances.some(it => it.strokes && it.strokes.length > 0),
-                updatedAt: g.updated_at
-              };
-            });
-
-            const existingActive = activeProjMap.get(row.id);
-            const existingTrash = trashProjMap.get(row.id);
-            const localAny = existingActive || existingTrash;
-            const cloudTime = new Date(row.updated_at || row.deleted_at || 0).getTime();
-            const localTime = localAny ? new Date(localAny.updatedAt || localAny.deletedAt || 0).getTime() : 0;
-
-            const builtProj = migrateProject({
-              id: row.id,
-              name: row.name,
-              familyName: row.family_name,
-              styleName: row.style_name || 'Regular',
-              designer: row.designer || '',
-              version: row.version || '1.000',
-              strokeWidth: Number(row.stroke_width) || 3.2,
-              fontType: row.source_type === 'ttf' ? 'ttf' : 'drawn',
-              ttfBase64: row.ttf_base64 || localAny?.ttfBase64 || null,
-              ttfFamily: row.ttf_family || localAny?.ttfFamily || null,
-              glyphs: Object.keys(pGlyphs).length > 0 ? pGlyphs : (localAny?.glyphs || {}),
-              updatedAt: row.updated_at || new Date().toISOString()
-            });
-
-            if (row.deleted_at) {
-              const delTs = new Date(row.deleted_at).getTime();
-              if (nowMs - delTs >= TRASH_RETENTION_MS) {
-                deleteProjectFromCloud(row.id);
-                activeProjMap.delete(row.id);
-                trashProjMap.delete(row.id);
-              } else if (!existingActive || cloudTime >= localTime) {
-                activeProjMap.delete(row.id);
-                trashProjMap.set(row.id, { ...builtProj, deletedAt: row.deleted_at });
-              }
-            } else {
-              if (!existingTrash || cloudTime > localTime) {
-                trashProjMap.delete(row.id);
-                if (!existingActive || cloudTime >= localTime || Object.keys(pGlyphs).length > Object.keys(existingActive.glyphs || {}).length) {
-                  activeProjMap.set(row.id, builtProj);
-                }
-              }
-            }
-          }
-
-          state.projects = Array.from(activeProjMap.values());
-          state.trash.projects = Array.from(trashProjMap.values()).sort((a, b) => new Date(b.deletedAt || 0) - new Date(a.deletedAt || 0));
-          state.lastCloudSyncedIds.projects = Array.from(cloudProjIdSet);
-
-          // Load any newly synced TTF fonts into document.fonts
-          for (const p of state.projects) {
-            if (p.fontType === 'ttf' && p.ttfBase64 && p.ttfFamily) {
-              try {
-                const alreadyLoaded = Array.from(document.fonts).some(f => f.family.replace(/['"]/g, '') === p.ttfFamily);
-                if (!alreadyLoaded) {
-                  const bin = atob(p.ttfBase64);
-                  const bytes = new Uint8Array(bin.length);
-                  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-                  const face = new FontFace(p.ttfFamily, bytes.buffer);
-                  await face.load();
-                  document.fonts.add(face);
-                }
-              } catch (_) {}
-            }
-          }
-
-          if (!state.projects.some(p => p.id === state.activeProjectId) && state.projects.length > 0) {
-            state.activeProjectId = state.projects[0].id;
-          }
-
-          // Pull studio_documents (active + trashed) across devices
-          const { data: docRows, error: docErr } = await supabaseClient
-            .from('studio_documents')
-            .select('*')
-            .eq('user_id', currentUser.id)
-            .order('updated_at', { ascending: false });
-          if (docErr) {
-            lastCloudSyncError = 'studio_documents: ' + formatSyncError(docErr);
-            console.warn('[LineLux Cloud Sync] studio_documents select error:', docErr);
-          } else {
-            const cloudDocRows = Array.isArray(docRows) ? docRows : [];
-            const cloudDocIdSet = new Set(cloudDocRows.map(r => r.id));
-
-            const activeDocMap = new Map(
-              (state.documents || [])
-                .filter(d => d && !permDelDocIds.has(d.id) && (!prevSyncedDocIds.has(d.id) || cloudDocIdSet.has(d.id)))
-                .map(d => [d.id, d])
-            );
-            const trashDocMap = new Map(
-              ((state.trash && state.trash.documents) || [])
-                .filter(d => d && !permDelDocIds.has(d.id) && (!prevSyncedDocIds.has(d.id) || cloudDocIdSet.has(d.id)))
-                .map(d => [d.id, d])
-            );
-
-            cloudDocRows.forEach(dr => {
-              if (permDelDocIds.has(dr.id)) {
-                deleteDocumentFromCloud(dr.id);
-                return;
-              }
-              const existingActive = activeDocMap.get(dr.id);
-              const existingTrash = trashDocMap.get(dr.id);
-              const existing = existingActive || existingTrash;
-              const cTime = new Date(dr.updated_at || dr.deleted_at || 0).getTime();
-              const lTime = existing ? new Date(existing.updatedAt || existing.deletedAt || 0).getTime() : 0;
-
-              const builtDoc = {
-                id: dr.id,
-                title: dr.title || 'Untitled',
-                type: (dr.pdf_name || dr.pdf_storage_path) ? 'pdf' : 'paper',
-                previewHtml: dr.content_html || '',
-                previewSize: Number(dr.preview_size) || existing?.previewSize || 28,
-                textboxes: Array.isArray(dr.textboxes) ? dr.textboxes : [],
-                a4PreviewMode: Boolean(dr.is_a4_mode),
-                paperStyle: dr.paper_style || existing?.paperStyle || 'blank',
-                pdfName: dr.pdf_name || '',
-                pdfStoragePath: dr.pdf_storage_path || existing?.pdfStoragePath || '',
-                pdfPageCount: existing?.pdfPageCount || 0,
-                pdfBytes: existing?.pdfBytes || null,
-                thumbDataUrl: dr.thumb_data_url || existing?.thumbDataUrl || '',
-                createdAt: dr.created_at || dr.updated_at,
-                updatedAt: dr.updated_at || new Date().toISOString()
-              };
-
-              if (dr.deleted_at) {
-                const delTs = new Date(dr.deleted_at).getTime();
-                if (nowMs - delTs >= TRASH_RETENTION_MS) {
-                  deleteDocumentFromCloud(dr.id);
-                  activeDocMap.delete(dr.id);
-                  trashDocMap.delete(dr.id);
-                } else if (!existingActive || cTime >= lTime) {
-                  activeDocMap.delete(dr.id);
-                  trashDocMap.set(dr.id, { ...builtDoc, deletedAt: dr.deleted_at });
-                }
-              } else {
-                if (!existingTrash || cTime > lTime) {
-                  trashDocMap.delete(dr.id);
-                  if (!existingActive || cTime >= lTime) {
-                    activeDocMap.set(dr.id, builtDoc);
-                  }
-                }
-              }
-            });
-
-            state.documents = Array.from(activeDocMap.values()).sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
-            state.trash.documents = Array.from(trashDocMap.values()).sort((a, b) => new Date(b.deletedAt || 0) - new Date(a.deletedAt || 0));
-            state.openDocIds = (state.openDocIds || []).filter(id => state.documents.some(d => d.id === id));
-            if (state.activeDocumentId && !state.documents.some(d => d.id === state.activeDocumentId)) {
-              state.activeDocumentId = state.openDocIds[0] || (state.documents[0] ? state.documents[0].id : null);
-            }
-            state.lastCloudSyncedIds.documents = Array.from(cloudDocIdSet);
-          }
-
-          persistNow(true);
-          if (!silent) renderAll();
-          if (!silent) {
-            if (lastCloudSyncError) {
-              showToast((state.lang === 'th' ? 'ซิงก์บางส่วนไม่สำเร็จ: ' : 'Partial sync error: ') + lastCloudSyncError);
-            } else {
-              showToast(state.lang === 'th' ? 'ซิงก์ฟอนต์ เอกสาร และถังขยะจากบัญชี Google แล้ว' : 'Synced fonts, documents, and trash from Google account');
-            }
-          }
-          return { ok: !lastCloudSyncError, error: lastCloudSyncError || null };
-        } catch (err) {
-          lastCloudSyncError = formatSyncError(err);
-          console.warn('[LineLux Cloud Sync] unexpected pull error:', err);
-          if (!silent) showToast((state.lang === 'th' ? 'ซิงก์ไม่สำเร็จ: ' : 'Sync failed: ') + lastCloudSyncError);
-          return { ok: false, error: err };
-        } finally {
-          isCloudSyncing = false;
-        }
-      }
-
-      async function syncAllProjectsToCloud() {
-        if (!supabaseClient || !currentUser || isCloudPushing) return { ok: false, skipped: true };
-        if (typeof navigator !== 'undefined' && !navigator.onLine) return { ok: false, offline: true };
-        isCloudPushing = true;
-        lastCloudSyncError = '';
-        try {
-          // 1. Push all active font projects (drawn + TTF)
-          const userProjects = (state.projects || []).filter(p => p && !p.isDemo);
-          for (const proj of userProjects) {
-            await upsertProjectToCloud(proj, null);
-          }
-          // 2. Push trashed font projects with deleted_at
-          const trashedProjects = ((state.trash && state.trash.projects) || []).filter(p => p && !p.isDemo);
-          for (const proj of trashedProjects) {
-            await upsertProjectToCloud(proj, proj.deletedAt || new Date().toISOString());
-          }
-          // 3. Push all active non-empty documents (including PDF uploads to Storage)
-          const userDocs = (state.documents || []).filter(d => d && !isDocumentEmpty(d));
-          for (const doc of userDocs) {
-            await upsertDocumentToCloud(doc, null);
-          }
-          // 4. Push trashed documents with deleted_at
-          const trashedDocs = (state.trash && state.trash.documents) || [];
-          for (const doc of trashedDocs) {
-            await upsertDocumentToCloud(doc, doc.deletedAt || new Date().toISOString());
-          }
-          return { ok: !lastCloudSyncError, error: lastCloudSyncError || null };
-        } finally {
-          isCloudPushing = false;
-        }
-      }
-
-      function scheduleAutoCloudSync(immediate = false) {
-        if (!supabaseClient || !currentUser) return;
-        clearTimeout(allCloudSyncTimer);
-        if (immediate) syncAllProjectsToCloud();
-        else allCloudSyncTimer = setTimeout(syncAllProjectsToCloud, 1200);
       }
 
       async function deleteProjectFromCloud(projectId) {
         if (!supabaseClient || !currentUser || !projectId) return;
         try {
-          await supabaseClient.from('font_projects').delete().eq('id', projectId).eq('user_id', currentUser.id);
+          // Delete glyphs first in case the FK has no ON DELETE CASCADE (otherwise the project delete silently fails)
+          await supabaseClient.from('glyphs').delete().eq('project_id', projectId);
+          const { error } = await supabaseClient.from('font_projects').delete().eq('id', projectId).eq('user_id', currentUser.id);
+          if (error) console.warn('[LineLux Cloud Sync] font_projects delete error:', error);
+          else if (state.cloudSync && state.cloudSync.projects) delete state.cloudSync.projects[projectId];
         } catch (_) {}
       }
 
       async function deleteDocumentFromCloud(docId) {
         if (!supabaseClient || !currentUser || !docId) return;
         try {
-          await supabaseClient.from('studio_documents').delete().eq('id', docId).eq('user_id', currentUser.id);
+          const { error } = await supabaseClient.from('studio_documents').delete().eq('id', docId).eq('user_id', currentUser.id);
+          if (error) console.warn('[LineLux Cloud Sync] studio_documents delete error:', error);
+          else if (state.cloudSync && state.cloudSync.documents) delete state.cloudSync.documents[docId];
           await deletePdfFromCloudStorage(docId);
         } catch (_) {}
       }
 
-      // Auto pull from cloud when returning to this tab/device (throttled to every 20s)
+      async function fetchCloudStamps(table) {
+        const base = () => supabaseClient.from(table).select('id, updated_at, deleted_at').eq('user_id', currentUser.id).order('id');
+        let res = await selectAllPaged(base);
+        if (res.error && isMissingColumnError(res.error)) {
+          res = await selectAllPaged(() => supabaseClient.from(table).select('id, updated_at').eq('user_id', currentUser.id).order('id'));
+        }
+        return { rows: res.data || [], error: res.error };
+      }
+
+      async function fetchCloudRowsByIds(table, ids) {
+        const out = [];
+        for (let i = 0; i < ids.length; i += 40) {
+          const { data, error } = await supabaseClient.from(table).select('*').eq('user_id', currentUser.id).in('id', ids.slice(i, i + 40));
+          if (error) return { rows: out, error };
+          if (Array.isArray(data)) out.push(...data);
+        }
+        return { rows: out, error: null };
+      }
+
+      function findLocalItem(kind, id) {
+        const active = kind === 'projects' ? state.projects : state.documents;
+        let item = (active || []).find(x => x && x.id === id);
+        if (item) return { item, inTrash: false };
+        item = ((state.trash && state.trash[kind]) || []).find(x => x && x.id === id);
+        if (item) return { item, inTrash: true };
+        return null;
+      }
+
+      function placeLocalItem(kind, item, toTrash) {
+        const activeKey = kind === 'projects' ? 'projects' : 'documents';
+        state[activeKey] = (state[activeKey] || []).filter(x => x && x.id !== item.id);
+        state.trash[kind] = (state.trash[kind] || []).filter(x => x && x.id !== item.id);
+        if (toTrash) state.trash[kind].push(item);
+        else state[activeKey].push(item);
+      }
+
+      function removeLocalItem(kind, id) {
+        const activeKey = kind === 'projects' ? 'projects' : 'documents';
+        state[activeKey] = (state[activeKey] || []).filter(x => x && x.id !== id);
+        state.trash[kind] = (state.trash[kind] || []).filter(x => x && x.id !== id);
+      }
+
+      function isUserMidEdit() {
+        if (activeEditingTextboxId) return true;
+        if (window.__lineluxPointerDown) return true;
+        const ae = document.activeElement;
+        return Boolean(ae && (ae.isContentEditable || ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' && !['button', 'checkbox', 'radio', 'range', 'file'].includes((ae.type || '').toLowerCase()))));
+      }
+
+      // Items that were synced before but are gone from the cloud → permanently deleted on another device
+      function dropRemotelyDeleted(kind, cloudIdSet, fetchStartedAt) {
+        const cs = state.cloudSync;
+        const prevSynced = new Set(state.lastCloudSyncedIds[kind] || []);
+        const foreign = new Set(cs.foreign);
+        const activeKey = kind === 'projects' ? 'projects' : 'documents';
+        let changed = false;
+        [...(state[activeKey] || []), ...(state.trash[kind] || [])].forEach(it => {
+          if (!it || it.isDemo || cloudIdSet.has(it.id) || foreign.has(it.id)) return;
+          const b = cs[kind][it.id];
+          const known = b ? (b.at || 0) < fetchStartedAt : prevSynced.has(it.id);
+          if (known) {
+            removeLocalItem(kind, it.id);
+            delete cs[kind][it.id];
+            changed = true;
+          }
+        });
+        return changed;
+      }
+
+      async function pullProjectsFromCloud(stampRows, fetchStartedAt) {
+        const cs = state.cloudSync;
+        const nowMs = Date.now();
+        const permDel = new Set(state.deletedIds.projects || []);
+        const foreign = new Set(cs.foreign);
+        const cloudIdSet = new Set(stampRows.map(r => r.id));
+        let changed = false;
+        const need = [];
+
+        for (const r of stampRows) {
+          foreign.delete(r.id);
+          if (permDel.has(r.id)) { deleteProjectFromCloud(r.id); continue; }
+          if (r.deleted_at && nowMs - tsMs(r.deleted_at) >= TRASH_RETENTION_MS) {
+            deleteProjectFromCloud(r.id);
+            if (findLocalItem('projects', r.id)) { removeLocalItem('projects', r.id); changed = true; }
+            continue;
+          }
+          const base = cs.projects[r.id];
+          if (!findLocalItem('projects', r.id) || !base || tsMs(r.updated_at) !== base.ts) need.push(r.id);
+        }
+        cs.foreign = Array.from(foreign);
+        if (dropRemotelyDeleted('projects', cloudIdSet, fetchStartedAt)) changed = true;
+        if (need.length === 0) return { changed };
+
+        const full = await fetchCloudRowsByIds('font_projects', need);
+        if (full.error) return { changed, error: 'font_projects: ' + formatSyncError(full.error) };
+        const drawnRows = full.rows.filter(r => r.source_type !== 'ttf');
+        const glyphResults = await Promise.all(drawnRows.map(r =>
+          selectAllPaged(() => supabaseClient.from('glyphs').select('*').eq('project_id', r.id).order('codepoint'))
+        ));
+        const glyphsByProj = new Map();
+        for (let i = 0; i < drawnRows.length; i++) {
+          if (glyphResults[i].error) return { changed, error: 'glyphs: ' + formatSyncError(glyphResults[i].error) };
+          glyphsByProj.set(drawnRows[i].id, glyphResults[i].data || []);
+        }
+
+        for (const row of full.rows) {
+          const local = findLocalItem('projects', row.id);
+          const L = local && local.item;
+          const base = cs.projects[row.id];
+          const localDirty = L ? (!base || base.h !== projectSyncHash(L, local.inTrash)) : false;
+          const cloudTs = tsMs(row.updated_at);
+          const localTs = L ? tsMs(L.updatedAt || L.deletedAt) : 0;
+          const cloudWinsMeta = !L || !localDirty || cloudTs >= localTs;
+
+          // Glyph-level merge: newest version of each character wins, so drawing different letters
+          // on two devices at the same time keeps both.
+          const mergedGlyphs = { ...((L && L.glyphs) || {}) };
+          (glyphsByProj.get(row.id) || []).forEach(g => {
+            const isMulti = Array.isArray(g.strokes) && g.strokes.length > 0 && g.strokes[0] && Array.isArray(g.strokes[0].strokes);
+            const instances = isMulti
+              ? g.strokes
+              : [{ id: 'cloud_' + g.codepoint, strokes: Array.isArray(g.strokes) ? g.strokes : [], createdAt: g.updated_at }];
+            const cg = {
+              codepoint: g.codepoint,
+              character: g.character,
+              category: g.category || 'thai_consonants',
+              canvasWidth: g.canvas_width || 96,
+              canvasHeight: g.canvas_height || 120,
+              strokes: (instances[0] && instances[0].strokes) || [],
+              instances,
+              activeInstanceIdx: 0,
+              isCompleted: instances.some(it => it && it.strokes && it.strokes.length > 0),
+              updatedAt: g.updated_at
+            };
+            const lg = mergedGlyphs[g.codepoint];
+            if (!lg || !localDirty || tsMs(cg.updatedAt) >= tsMs(lg.updatedAt)) {
+              if (lg && typeof lg.activeInstanceIdx === 'number' && lg.activeInstanceIdx < instances.length) cg.activeInstanceIdx = lg.activeInstanceIdx;
+              mergedGlyphs[g.codepoint] = cg;
+            }
+          });
+
+          const meta = {
+            name: row.name,
+            familyName: row.family_name,
+            styleName: row.style_name || 'Regular',
+            designer: row.designer || '',
+            version: row.version || '1.000',
+            strokeWidth: Number(row.stroke_width) || 3.2,
+            fontType: row.source_type === 'ttf' ? 'ttf' : 'drawn',
+            ttfBase64: row.ttf_base64 || (L && L.ttfBase64) || null,
+            ttfFamily: row.ttf_family || (L && L.ttfFamily) || null,
+            updatedAt: row.updated_at || new Date().toISOString()
+          };
+          const cloudInTrash = Boolean(row.deleted_at);
+          let target, toTrash;
+          if (!L) {
+            target = migrateProject({ id: row.id, ...meta, glyphs: mergedGlyphs });
+            if (cloudInTrash) target.deletedAt = row.deleted_at;
+            toTrash = cloudInTrash;
+          } else {
+            target = L; // mutate in place: open editors keep a live reference
+            if (cloudWinsMeta) {
+              Object.assign(target, meta);
+              if (cloudInTrash) target.deletedAt = row.deleted_at; else delete target.deletedAt;
+              toTrash = cloudInTrash;
+            } else {
+              toTrash = local.inTrash;
+            }
+            target.glyphs = mergedGlyphs;
+            delete target.autoCreated;
+            Object.values(target.glyphs).forEach(g => ensureGlyphInstances(g));
+          }
+          placeLocalItem('projects', target, toTrash);
+
+          if (localDirty) {
+            // We folded the cloud version in but still have local changes → push the merged result next
+            target.updatedAt = new Date(Math.max(Date.now(), cloudTs + 1)).toISOString();
+            cs.projects[row.id] = { h: '', ts: cloudTs, gh: (base && base.gh) || null, at: Date.now() };
+          } else {
+            cs.projects[row.id] = { h: projectSyncHash(target, toTrash), ts: cloudTs, gh: glyphHashes(target), at: Date.now() };
+          }
+          recordCloudSyncedId('projects', row.id);
+          changed = true;
+        }
+
+        // Drop this device's untouched placeholder font once real fonts arrive from the account
+        if (state.projects.some(p => !p.autoCreated)) {
+          const before = state.projects.length;
+          state.projects = state.projects.filter(p => !(isAutoCreatedEmptyProject(p) && !cloudIdSet.has(p.id)));
+          if (state.projects.length !== before) changed = true;
+        }
+        return { changed };
+      }
+
+      async function pullDocumentsFromCloud(stampRows, fetchStartedAt) {
+        const cs = state.cloudSync;
+        const nowMs = Date.now();
+        const permDel = new Set(state.deletedIds.documents || []);
+        const foreign = new Set(cs.foreign);
+        const cloudIdSet = new Set(stampRows.map(r => r.id));
+        let changed = false;
+        let activeDocRefreshed = false;
+        const need = [];
+
+        for (const r of stampRows) {
+          foreign.delete(r.id);
+          if (permDel.has(r.id)) { deleteDocumentFromCloud(r.id); continue; }
+          if (r.deleted_at && nowMs - tsMs(r.deleted_at) >= TRASH_RETENTION_MS) {
+            deleteDocumentFromCloud(r.id);
+            if (findLocalItem('documents', r.id)) { removeLocalItem('documents', r.id); changed = true; }
+            continue;
+          }
+          const base = cs.documents[r.id];
+          if (!findLocalItem('documents', r.id) || !base || tsMs(r.updated_at) !== base.ts) need.push(r.id);
+        }
+        cs.foreign = Array.from(foreign);
+        if (dropRemotelyDeleted('documents', cloudIdSet, fetchStartedAt)) changed = true;
+        if (need.length === 0) return { changed, activeDocRefreshed };
+
+        const full = await fetchCloudRowsByIds('studio_documents', need);
+        if (full.error) return { changed, activeDocRefreshed, error: 'studio_documents: ' + formatSyncError(full.error) };
+
+        for (const dr of full.rows) {
+          const local = findLocalItem('documents', dr.id);
+          const L = local && local.item;
+          const base = cs.documents[dr.id];
+          const localDirty = L ? (!base || base.h !== documentSyncHash(L, local.inTrash)) : false;
+          const cloudTs = tsMs(dr.updated_at);
+          const localTs = L ? tsMs(L.updatedAt || L.deletedAt) : 0;
+          const cloudWins = !L || !localDirty || cloudTs >= localTs;
+          const isActiveDoc = L && !local.inTrash && state.activeDocumentId === dr.id;
+
+          // Don't yank the document out from under the user while they are typing in it; retry next round
+          if (cloudWins && isActiveDoc && state.tab === 'preview' && isUserMidEdit()) continue;
+
+          const cloudInTrash = Boolean(dr.deleted_at);
+          if (cloudWins) {
+            const samePdf = L && (L.pdfStoragePath || '') === (dr.pdf_storage_path || L.pdfStoragePath || '');
+            const built = {
+              id: dr.id,
+              title: dr.title || 'Untitled',
+              type: (dr.pdf_name || dr.pdf_storage_path) ? 'pdf' : 'paper',
+              previewHtml: dr.content_html || '',
+              previewSize: Number(dr.preview_size) || (L && L.previewSize) || 28,
+              textboxes: Array.isArray(dr.textboxes) ? dr.textboxes : [],
+              a4PreviewMode: Boolean(dr.is_a4_mode),
+              paperStyle: dr.paper_style || (L && L.paperStyle) || 'blank',
+              pdfName: dr.pdf_name || '',
+              pdfStoragePath: dr.pdf_storage_path || (L && L.pdfStoragePath) || '',
+              pdfPageCount: (samePdf && L && L.pdfPageCount) || 0,
+              pdfBytes: (samePdf && L && L.pdfBytes) || null,
+              thumbDataUrl: dr.thumb_data_url || (L && L.thumbDataUrl) || '',
+              createdAt: (L && L.createdAt) || dr.created_at || dr.updated_at,
+              updatedAt: dr.updated_at || new Date().toISOString()
+            };
+            const target = L || {};
+            Object.assign(target, built);
+            if (cloudInTrash) target.deletedAt = dr.deleted_at; else delete target.deletedAt;
+            placeLocalItem('documents', target, cloudInTrash);
+            cs.documents[dr.id] = { h: documentSyncHash(target, cloudInTrash), ts: cloudTs, at: Date.now() };
+            if (isActiveDoc && !cloudInTrash) activeDocRefreshed = true;
+          } else {
+            // Local is newer: keep it, but acknowledge the cloud version so the push goes through
+            L.updatedAt = new Date(Math.max(Date.now(), cloudTs + 1)).toISOString();
+            cs.documents[dr.id] = { h: '', ts: cloudTs, at: Date.now() };
+          }
+          recordCloudSyncedId('documents', dr.id);
+          changed = true;
+        }
+        return { changed, activeDocRefreshed };
+      }
+
+      async function pushDirtyToCloud(stampP, stampD) {
+        const cs = state.cloudSync;
+        const foreign = new Set(cs.foreign);
+        let pushed = false;
+        const shouldPush = (kind, item, inTrash, stampMap) => {
+          if (!item || item.isDemo || foreign.has(item.id)) return false;
+          if (state.deletedIds[kind].includes(item.id)) return false;
+          const base = cs[kind][item.id];
+          const h = kind === 'projects' ? projectSyncHash(item, inTrash) : documentSyncHash(item, inTrash);
+          if (base && base.h === h) return false;                       // unchanged since last sync
+          const st = stampMap.get(item.id);
+          if (!st) return !base && !(state.lastCloudSyncedIds[kind] || []).includes(item.id); // brand new vs. deleted elsewhere
+          if (base && tsMs(st.updated_at) !== base.ts) return false;     // cloud moved on; next pull reconciles first
+          return Boolean(base);
+        };
+
+        for (const p of [...(state.projects || [])]) {
+          if (isAutoCreatedEmptyProject(p)) continue;
+          if (shouldPush('projects', p, false, stampP)) { await upsertProjectToCloud(p, null); pushed = true; }
+        }
+        for (const p of [...(state.trash.projects || [])]) {
+          if (shouldPush('projects', p, true, stampP)) { await upsertProjectToCloud(p, p.deletedAt || new Date().toISOString()); pushed = true; }
+        }
+        for (const d of [...(state.documents || [])]) {
+          if (isDocumentEmpty(d)) continue;
+          if (shouldPush('documents', d, false, stampD)) { await upsertDocumentToCloud(d, null); pushed = true; }
+        }
+        for (const d of [...(state.trash.documents || [])]) {
+          if (shouldPush('documents', d, true, stampD)) { await upsertDocumentToCloud(d, d.deletedAt || new Date().toISOString()); pushed = true; }
+        }
+        return pushed;
+      }
+
+      async function loadSyncedTtfFaces() {
+        for (const p of state.projects) {
+          if (p.fontType === 'ttf' && p.ttfBase64 && p.ttfFamily) {
+            try {
+              const alreadyLoaded = Array.from(document.fonts).some(f => f.family.replace(/['"]/g, '') === p.ttfFamily);
+              if (!alreadyLoaded) {
+                const bin = atob(p.ttfBase64);
+                const bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                const face = new FontFace(p.ttfFamily, bytes.buffer);
+                await face.load();
+                document.fonts.add(face);
+              }
+            } catch (_) {}
+          }
+        }
+      }
+
+      let pendingCloudRender = false;
+      let pendingActiveDocRefresh = false;
+      function refreshUiAfterCloudChange(activeDocRefreshed) {
+        if (activeDocRefreshed) pendingActiveDocRefresh = true;
+        if (isUserMidEdit()) { pendingCloudRender = true; return; }
+        pendingCloudRender = false;
+        if (pendingActiveDocRefresh) {
+          pendingActiveDocRefresh = false;
+          const act = (state.documents || []).find(d => d.id === state.activeDocumentId);
+          if (act) {
+            state.previewHtml = act.type === 'pdf' ? '' : (act.previewHtml || '');
+            state.previewSize = act.previewSize || state.previewSize;
+            state.textboxes = JSON.parse(JSON.stringify(act.textboxes || []));
+            state.a4PreviewMode = Boolean(act.a4PreviewMode || act.type === 'pdf');
+            state.paperStyle = act.paperStyle || 'blank';
+          }
+        }
+        renderAll();
+      }
+
+      async function doCloudSync({ silent = true } = {}) {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return { ok: false, offline: true };
+        isCloudSyncing = true;
+        lastCloudSyncError = '';
+        try {
+          // Guard: without a valid session RLS returns 0 rows (no error) — that must never be read as "everything was deleted"
+          const { data: sessData } = await supabaseClient.auth.getSession();
+          const sessUser = sessData && sessData.session && sessData.session.user;
+          if (!sessUser || !currentUser || sessUser.id !== currentUser.id) {
+            lastCloudSyncError = state.lang === 'th' ? 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' : 'Session expired — please sign in again';
+            if (!silent) showToast(lastCloudSyncError);
+            return { ok: false, error: lastCloudSyncError };
+          }
+          ensureCloudSyncMeta();
+
+          const fetchStartedAt = Date.now();
+          const [sp, sd] = await Promise.all([fetchCloudStamps('font_projects'), fetchCloudStamps('studio_documents')]);
+          if (sp.error || sd.error) {
+            const e = sp.error ? 'font_projects: ' + formatSyncError(sp.error) : 'studio_documents: ' + formatSyncError(sd.error);
+            lastCloudSyncError = e;
+            console.warn('[LineLux Cloud Sync] stamp fetch error:', sp.error || sd.error);
+            if (!silent) showToast((state.lang === 'th' ? 'ซิงก์ไม่สำเร็จ: ' : 'Sync failed: ') + e);
+            return { ok: false, error: e };
+          }
+
+          const pr = await pullProjectsFromCloud(sp.rows, fetchStartedAt);
+          const dr = await pullDocumentsFromCloud(sd.rows, fetchStartedAt);
+          if (pr.error || dr.error) lastCloudSyncError = pr.error || dr.error;
+          const changed = pr.changed || dr.changed;
+          lastCloudPullAt = Date.now();
+
+          if (changed) {
+            if (!state.projects.length) state.projects = [{ ...createProject('ลายมือของฉัน 01', 'LineLuxHand'), autoCreated: true }];
+            if (!state.projects.some(p => p.id === state.activeProjectId)) state.activeProjectId = state.projects[0].id;
+            state.trash.projects.sort((a, b) => new Date(b.deletedAt || 0) - new Date(a.deletedAt || 0));
+            state.trash.documents.sort((a, b) => new Date(b.deletedAt || 0) - new Date(a.deletedAt || 0));
+            state.documents.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+            state.openDocIds = (state.openDocIds || []).filter(id => state.documents.some(d => d.id === id));
+            if (state.activeDocumentId && !state.documents.some(d => d.id === state.activeDocumentId)) {
+              state.activeDocumentId = state.openDocIds[0] || (state.documents[0] ? state.documents[0].id : null);
+            }
+            await loadSyncedTtfFaces();
+          }
+
+          // Push only after pulling, and only what actually changed locally
+          const pushed = (pr.error || dr.error) ? false : await pushDirtyToCloud(
+            new Map(sp.rows.map(r => [r.id, r])),
+            new Map(sd.rows.map(r => [r.id, r]))
+          );
+          if (changed || pushed) persistNow(true);
+          if (changed) refreshUiAfterCloudChange(dr.activeDocRefreshed);
+
+          if (!silent) {
+            if (lastCloudSyncError) showToast((state.lang === 'th' ? 'ซิงก์บางส่วนไม่สำเร็จ: ' : 'Partial sync error: ') + lastCloudSyncError);
+            else showToast(state.lang === 'th' ? 'ซิงก์ฟอนต์ เอกสาร และถังขยะจากบัญชี Google แล้ว' : 'Synced fonts, documents, and trash from Google account');
+          }
+          return { ok: !lastCloudSyncError, error: lastCloudSyncError || null, changed };
+        } catch (err) {
+          lastCloudSyncError = formatSyncError(err);
+          console.warn('[LineLux Cloud Sync] unexpected sync error:', err);
+          if (!silent) showToast((state.lang === 'th' ? 'ซิงก์ไม่สำเร็จ: ' : 'Sync failed: ') + lastCloudSyncError);
+          return { ok: false, error: lastCloudSyncError };
+        } finally {
+          isCloudSyncing = false;
+        }
+      }
+
+      // Single-flight: one sync at a time; requests that arrive meanwhile trigger exactly one follow-up run
+      let cloudSyncPromise = null;
+      let cloudSyncRerun = false;
+      let cloudSyncRerunSilent = true;
+      function runCloudSync(opts = {}) {
+        if (!supabaseClient || !currentUser) return Promise.resolve({ ok: false, skipped: true });
+        if (cloudSyncPromise) {
+          cloudSyncRerun = true;
+          if (opts.silent === false) cloudSyncRerunSilent = false;
+          return cloudSyncPromise;
+        }
+        cloudSyncPromise = (async () => {
+          try {
+            return await doCloudSync(opts);
+          } finally {
+            cloudSyncPromise = null;
+            if (cloudSyncRerun) {
+              const silent = cloudSyncRerunSilent;
+              cloudSyncRerun = false;
+              cloudSyncRerunSilent = true;
+              setTimeout(() => runCloudSync({ silent }), 300);
+            }
+          }
+        })();
+        return cloudSyncPromise;
+      }
+
+      // Backward-compatible names used elsewhere in the app
+      function syncUserFontsFromCloud(silent = false) { return runCloudSync({ silent }); }
+      function syncAllProjectsToCloud() { return runCloudSync({ silent: true }); }
+
+      function scheduleAutoCloudSync(immediate = false) {
+        if (!supabaseClient || !currentUser) return;
+        clearTimeout(allCloudSyncTimer);
+        if (immediate) runCloudSync({ silent: true });
+        else allCloudSyncTimer = setTimeout(() => runCloudSync({ silent: true }), 1200);
+      }
+
+      // Live sync: Supabase Realtime (if enabled on the tables) + polling fallback while the app is visible
+      let cloudRealtimeChannel = null;
+      let cloudPollTimer = null;
+      let cloudRealtimeKick = null;
+      function stopCloudLiveSync() {
+        clearInterval(cloudPollTimer);
+        cloudPollTimer = null;
+        clearTimeout(cloudRealtimeKick);
+        if (cloudRealtimeChannel && supabaseClient) {
+          try { supabaseClient.removeChannel(cloudRealtimeChannel); } catch (_) {}
+        }
+        cloudRealtimeChannel = null;
+      }
+      function startCloudLiveSync() {
+        stopCloudLiveSync();
+        if (!supabaseClient || !currentUser) return;
+        const uid = currentUser.id;
+        const kick = () => {
+          clearTimeout(cloudRealtimeKick);
+          cloudRealtimeKick = setTimeout(() => runCloudSync({ silent: true }), 700);
+        };
+        try {
+          cloudRealtimeChannel = supabaseClient.channel('linelux-sync-' + uid)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'font_projects', filter: 'user_id=eq.' + uid }, kick)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_documents', filter: 'user_id=eq.' + uid }, kick)
+            .subscribe();
+        } catch (_) { cloudRealtimeChannel = null; }
+        cloudPollTimer = setInterval(() => {
+          if (currentUser && document.visibilityState === 'visible' && Date.now() - lastCloudPullAt > 25000) runCloudSync({ silent: true });
+        }, 30000);
+      }
+
+      // Pull when returning to this tab/device
       if (!window.__lineluxCloudFocusSync) {
         window.__lineluxCloudFocusSync = true;
-        const maybePullOnResume = async () => {
+        const maybePullOnResume = () => {
           if (!supabaseClient || !currentUser || document.visibilityState !== 'visible') return;
-          if (Date.now() - lastCloudPullAt < 20000) return;
-          await syncUserFontsFromCloud(true);
-          renderAll();
+          if (Date.now() - lastCloudPullAt < 5000) return;
+          runCloudSync({ silent: true });
         };
         document.addEventListener('visibilitychange', maybePullOnResume);
         window.addEventListener('focus', maybePullOnResume);
+        window.addEventListener('pointerdown', () => { window.__lineluxPointerDown = true; }, true);
+        const releasePointer = () => {
+          window.__lineluxPointerDown = false;
+          if (pendingCloudRender) setTimeout(() => { if (pendingCloudRender && !isUserMidEdit()) refreshUiAfterCloudChange(false); }, 400);
+        };
+        window.addEventListener('pointerup', releasePointer, true);
+        window.addEventListener('pointercancel', releasePointer, true);
+        document.addEventListener('focusout', () => {
+          if (pendingCloudRender) setTimeout(() => { if (pendingCloudRender && !isUserMidEdit()) refreshUiAfterCloudChange(false); }, 400);
+        });
       }
 
       if (!window.__lineluxAntiCapture) {
@@ -1488,16 +1830,6 @@
         }, true);
       }
 
-      if (!window.__lineluxFocusSync) {
-        window.__lineluxFocusSync = true;
-        const autoPullIfStale = () => {
-          if (currentUser && supabaseClient && document.visibilityState === 'visible' && Date.now() - lastCloudPullAt > 15000) {
-            syncUserFontsFromCloud(true);
-          }
-        };
-        document.addEventListener('visibilitychange', autoPullIfStale);
-        window.addEventListener('focus', autoPullIfStale);
-      }
 
       // --- IndexedDB + Debounced Persistence (fixes 2nd-stroke lag!) ---
       function openHandLineDB() {
@@ -1597,6 +1929,8 @@
                 documents: cleanTrashDocs
               },
               deletedIds: currentState.deletedIds || { projects: [], documents: [] },
+              cloudSync: currentState.cloudSync || null,
+              lastCloudSyncedIds: currentState.lastCloudSyncedIds || { projects: [], documents: [] },
               openDocIds: currentState.openDocIds || [],
               activeDocumentId: currentState.activeDocumentId || null,
               mixProjectIds: currentState.mixProjectIds,
@@ -7204,10 +7538,9 @@
           syncBtn.disabled = true;
           syncBtn.classList.add('opacity-60');
           try {
-            const pushRes = await syncAllProjectsToCloud();
-            const pullRes = await syncUserFontsFromCloud(true);
+            const res = await runCloudSync({ silent: true });
             renderAll();
-            const errMsg = (pushRes && pushRes.error) || (pullRes && pullRes.error) || lastCloudSyncError;
+            const errMsg = (res && res.error) || lastCloudSyncError;
             if (errMsg) {
               showToast((state.lang === 'th' ? 'ซิงก์ไม่สำเร็จ: ' : 'Sync error: ') + errMsg);
             } else {
@@ -7221,6 +7554,7 @@
 
         const outBtn = document.getElementById('logoutBtn');
         if (outBtn) outBtn.addEventListener('click', async () => {
+          stopCloudLiveSync();
           if (supabaseClient) await supabaseClient.auth.signOut();
           currentUser = null;
           renderAll();
@@ -7379,6 +7713,8 @@
               documents: Array.isArray(idb.meta.deletedIds.documents) ? idb.meta.deletedIds.documents : []
             };
           }
+          if (idb.meta.cloudSync && typeof idb.meta.cloudSync === 'object') state.cloudSync = idb.meta.cloudSync;
+          if (idb.meta.lastCloudSyncedIds && typeof idb.meta.lastCloudSyncedIds === 'object') state.lastCloudSyncedIds = idb.meta.lastCloudSyncedIds;
           if (Array.isArray(idb.meta.openDocIds)) state.openDocIds = idb.meta.openDocIds;
           if (idb.meta.activeDocumentId) state.activeDocumentId = idb.meta.activeDocumentId;
           if (Array.isArray(idb.meta.mixProjectIds)) state.mixProjectIds = idb.meta.mixProjectIds;
@@ -7398,7 +7734,7 @@
         } else {
           state.projects = state.projects.filter(p => !bootSkipProjIds.has(p.id));
         }
-        if (state.projects.length === 0) state.projects = [createProject('ลายมือของฉัน 01', 'LineLuxHand')];
+        if (state.projects.length === 0) state.projects = [{ ...createProject('ลายมือของฉัน 01', 'LineLuxHand'), autoCreated: true }];
         if (idb.meta && idb.meta.activeProjectId && state.projects.some(p => p.id === idb.meta.activeProjectId)) {
           state.activeProjectId = idb.meta.activeProjectId;
         } else if (!state.projects.some(p => p.id === state.activeProjectId)) {
@@ -7455,16 +7791,23 @@
           try {
             const { data } = await client.auth.getSession();
             currentUser = data?.session?.user || null;
-            client.auth.onAuthStateChange(async (_ev, session) => {
+            client.auth.onAuthStateChange((_ev, session) => {
               if (!bootCompleted) return;
-              const wasLoggedIn = Boolean(currentUser);
+              const prevId = currentUser ? currentUser.id : null;
               currentUser = session?.user || null;
-              if (currentUser && !wasLoggedIn) {
-                await syncUserFontsFromCloud(false);
-                await syncAllProjectsToCloud();
-                if (!loadedPdfDoc) await restoreActiveDocumentState();
-              }
-              renderAll();
+              const nextId = currentUser ? currentUser.id : null;
+              if (prevId === nextId) return; // token refresh etc.
+              // Defer: calling Supabase inside this callback deadlocks the auth lock
+              setTimeout(async () => {
+                if (nextId) {
+                  startCloudLiveSync();
+                  await runCloudSync({ silent: false });
+                  if (!loadedPdfDoc) await restoreActiveDocumentState();
+                } else {
+                  stopCloudLiveSync();
+                }
+                renderAll();
+              }, 0);
             });
           } catch (_) {}
         }
@@ -7502,10 +7845,10 @@
 
         // 4. Run cloud sync quietly in the background AFTER the app & PDF are already rendered!
         if (currentUser && client) {
+          startCloudLiveSync();
           (async () => {
             try {
-              await syncUserFontsFromCloud(true);
-              await syncAllProjectsToCloud();
+              await runCloudSync({ silent: true });
               if (!loadedPdfDoc) await restoreActiveDocumentState();
               renderAll();
             } catch (_) {}
