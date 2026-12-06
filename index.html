@@ -1119,6 +1119,163 @@
         } catch (_) {}
       }
 
+      // ---- Account isolation -------------------------------------------------------------------------
+      // Local data belongs to ONE Google account. Switching accounts stashes the old account's data in
+      // IndexedDB and loads the new account's own stash, so libraries never mix or get duplicated.
+      function idbMetaPut(key, value) {
+        return openHandLineDB().then(db => new Promise((resolve) => {
+          try {
+            const tx = db.transaction(['meta'], 'readwrite');
+            tx.objectStore('meta').put({ key, value, updatedAt: Date.now() });
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch (_) { resolve(false); }
+        })).catch(() => false);
+      }
+      function idbMetaGet(key) {
+        return openHandLineDB().then(db => new Promise((resolve) => {
+          try {
+            const req = db.transaction(['meta'], 'readonly').objectStore('meta').get(key);
+            req.onsuccess = () => resolve(req.result ? req.result.value : null);
+            req.onerror = () => resolve(null);
+          } catch (_) { resolve(null); }
+        })).catch(() => null);
+      }
+
+      function snapshotAccountData() {
+        const stripDoc = d => ({ ...d, pdfBytes: null });
+        return JSON.parse(JSON.stringify({
+          projects: state.projects || [],
+          documents: (state.documents || []).map(stripDoc),
+          trash: { projects: state.trash.projects || [], documents: (state.trash.documents || []).map(stripDoc) },
+          deletedIds: state.deletedIds,
+          cloudSync: state.cloudSync,
+          lastCloudSyncedIds: state.lastCloudSyncedIds,
+          openDocIds: state.openDocIds || [],
+          activeDocumentId: state.activeDocumentId || null,
+          activeProjectId: state.activeProjectId || null
+        }));
+      }
+
+      function applyAccountData(saved, uid) {
+        const d = saved || {};
+        state.projects = Array.isArray(d.projects) ? d.projects : [];
+        state.documents = Array.isArray(d.documents) ? d.documents : [];
+        state.trash = {
+          projects: (d.trash && Array.isArray(d.trash.projects)) ? d.trash.projects : [],
+          documents: (d.trash && Array.isArray(d.trash.documents)) ? d.trash.documents : []
+        };
+        state.deletedIds = d.deletedIds || { projects: [], documents: [] };
+        state.lastCloudSyncedIds = d.lastCloudSyncedIds || { projects: [], documents: [] };
+        state.cloudSync = d.cloudSync || {};
+        state.cloudSync.owner = uid;
+        state.openDocIds = Array.isArray(d.openDocIds) ? d.openDocIds : [];
+        state.activeDocumentId = d.activeDocumentId || null;
+        if (state.projects.length === 0) state.projects = [{ ...createProject('ลายมือของฉัน 01', 'LineLuxHand'), autoCreated: true }];
+        state.activeProjectId = (d.activeProjectId && state.projects.some(p => p.id === d.activeProjectId)) ? d.activeProjectId : state.projects[0].id;
+        state.previewHtml = '';
+        state.textboxes = [];
+        loadedPdfDoc = null; loadedPdfBgCanvas = null; loadedPdfPageCanvases = {}; loadedPdfBytes = null; loadedPdfName = ''; loadedPdfPageCount = 0;
+      }
+
+      // Returns true when the visible library was swapped for another account's
+      async function reconcileAccountOwner() {
+        const uid = currentUser.id;
+        if (!state.cloudSync || typeof state.cloudSync !== 'object') state.cloudSync = {};
+        if (!state.trash || typeof state.trash !== 'object') state.trash = { projects: [], documents: [] };
+        if (!state.deletedIds || typeof state.deletedIds !== 'object') state.deletedIds = { projects: [], documents: [] };
+        if (!state.lastCloudSyncedIds || typeof state.lastCloudSyncedIds !== 'object') state.lastCloudSyncedIds = { projects: [], documents: [] };
+        const owner = state.cloudSync.owner;
+        if (owner === uid) return false;
+        if (!owner) {
+          // Data from before account tracking existed: keep a full backup, then adopt it for this account.
+          // Items that actually belong to another account are detected on upload and moved out (see evictForeignItem).
+          await idbMetaPut('acct_stash_legacy', snapshotAccountData());
+          state.cloudSync.owner = uid;
+          return false;
+        }
+        await idbMetaPut('acct_stash_' + owner, snapshotAccountData());
+        const saved = await idbMetaGet('acct_stash_' + uid);
+        applyAccountData(saved, uid);
+        return true;
+      }
+
+      // ---- RLS 42501 on upsert: the id exists in the cloud but belongs to ANOTHER account ----
+      let evictedThisRun = 0;
+      function isRlsError(err) {
+        return Boolean(err && (err.code === '42501' || /row-level security/i.test(String(err.message || ''))));
+      }
+      async function isRowOwnedByMe(table, id) {
+        try {
+          const { data, error } = await supabaseClient.from(table).select('id').eq('id', id).eq('user_id', currentUser.id).limit(1);
+          if (error) return null;
+          return Array.isArray(data) && data.length > 0;
+        } catch (_) { return null; }
+      }
+      // Move an item that belongs to another account out of this account's library (backed up locally, never deleted in the cloud)
+      async function evictForeignItem(kind, item) {
+        const id = item.id;
+        try {
+          const copy = JSON.parse(JSON.stringify({ ...item, pdfBytes: null }));
+          await idbMetaPut('foreign_backup_' + id, { kind, item: copy, at: Date.now(), fromAccount: (state.cloudSync && state.cloudSync.owner) || null });
+        } catch (_) {}
+        removeLocalItem(kind, id);
+        if (kind === 'projects') {
+          if (!state.projects.length) state.projects = [{ ...createProject('ลายมือของฉัน 01', 'LineLuxHand'), autoCreated: true }];
+          if (!state.projects.some(p => p.id === state.activeProjectId)) state.activeProjectId = state.projects[0].id;
+          state.mixProjectIds = (state.mixProjectIds || []).filter(x => x !== id);
+        } else {
+          state.openDocIds = (state.openDocIds || []).filter(x => x !== id);
+          if (state.activeDocumentId === id) state.activeDocumentId = state.openDocIds[0] || (state.documents[0] ? state.documents[0].id : null);
+        }
+        const cs = ensureCloudSyncMeta();
+        delete cs[kind][id];
+        state.lastCloudSyncedIds[kind] = (state.lastCloudSyncedIds[kind] || []).filter(x => x !== id);
+        evictedThisRun++;
+        console.warn(`[LineLux Cloud Sync] ${kind} ${id} belongs to another account → removed from this library (backup kept on this device)`);
+      }
+      // Returns 'evicted' (item left this library), an error text for a missing UPDATE policy, or null
+      async function resolveRlsConflict(kind, table, item, err) {
+        if (!isRlsError(err)) return null;
+        const owned = await isRowOwnedByMe(table, item.id);
+        if (owned === false) {
+          await evictForeignItem(kind, item);
+          return 'evicted';
+        }
+        if (owned === true) {
+          return `${table}: ` + (state.lang === 'th'
+            ? 'ตารางนี้ยังไม่มี RLS policy สำหรับ UPDATE (หรือ policy ไม่ตรงกับ user_id) — ต้องเพิ่ม policy ใน Supabase'
+            : 'missing/incorrect RLS UPDATE policy — add it in Supabase');
+        }
+        return null;
+      }
+
+      // Fonts with identical content (same name + same strokes/TTF) → keep one, move the rest to Trash (restorable for 7 days)
+      function dedupeFontLibrary() {
+        const seen = new Map();
+        const dupes = [];
+        const baseOf = p => (state.cloudSync && state.cloudSync.projects && state.cloudSync.projects[p.id]) ? 1 : 0;
+        const list = [...(state.projects || [])].filter(p => p && !p.isDemo && !isAutoCreatedEmptyProject(p));
+        list.sort((a, b) => (baseOf(b) - baseOf(a)) || (tsMs(a.createdAt || a.updatedAt) - tsMs(b.createdAt || b.updatedAt)));
+        for (const p of list) {
+          const hasContent = p.fontType === 'ttf' ? Boolean(p.ttfBase64) : Object.values(p.glyphs || {}).some(g => getValidInstances(g).length > 0);
+          if (!hasContent) continue;
+          const key = projectSyncHash(p, false);
+          if (seen.has(key)) dupes.push({ dupe: p, keep: seen.get(key) });
+          else seen.set(key, p);
+        }
+        if (!dupes.length) return 0;
+        const delIso = new Date().toISOString();
+        for (const { dupe, keep } of dupes) {
+          state.projects = state.projects.filter(x => x.id !== dupe.id);
+          state.trash.projects.unshift({ ...dupe, updatedAt: delIso, deletedAt: delIso });
+          if (state.activeProjectId === dupe.id) state.activeProjectId = keep.id;
+          state.mixProjectIds = (state.mixProjectIds || []).map(x => x === dupe.id ? keep.id : x);
+        }
+        state.mixProjectIds = Array.from(new Set(state.mixProjectIds || []));
+        return dupes.length;
+      }
+
       async function upsertProjectToCloud(proj, deletedAt = null) {
         if (!supabaseClient || !currentUser || !proj || proj.isDemo) return { ok: false, skipped: true };
         if (typeof navigator !== 'undefined' && !navigator.onLine) return { ok: false, offline: true };
@@ -1174,7 +1331,9 @@
         if (!base) {
           const first = await upsertRowReturningTs('font_projects', fullPayload, fallbackPayload);
           if (first.error) {
-            lastCloudSyncError = 'font_projects: ' + formatSyncError(first.error);
+            const rls = await resolveRlsConflict('projects', 'font_projects', proj, first.error);
+            if (rls === 'evicted') return { ok: false, skipped: true, evicted: true };
+            lastCloudSyncError = rls || ('font_projects: ' + formatSyncError(first.error));
             console.warn('[LineLux Cloud Sync] font_projects upsert error:', first.error);
             return { ok: false, error: first.error };
           }
@@ -1187,14 +1346,18 @@
             gErr = retry.error;
           }
           if (gErr) {
-            lastCloudSyncError = 'glyphs: ' + formatSyncError(gErr);
+            const rls = await resolveRlsConflict('projects', 'font_projects', proj, gErr);
+            if (rls === 'evicted') return { ok: false, skipped: true, evicted: true };
+            lastCloudSyncError = rls || ('glyphs: ' + formatSyncError(gErr));
             console.warn('[LineLux Cloud Sync] glyphs upsert error:', gErr);
             return { ok: false, error: gErr };
           }
         }
         const fin = await upsertRowReturningTs('font_projects', fullPayload, fallbackPayload);
         if (fin.error) {
-          lastCloudSyncError = 'font_projects: ' + formatSyncError(fin.error);
+          const rls = await resolveRlsConflict('projects', 'font_projects', proj, fin.error);
+          if (rls === 'evicted') return { ok: false, skipped: true, evicted: true };
+          lastCloudSyncError = rls || ('font_projects: ' + formatSyncError(fin.error));
           console.warn('[LineLux Cloud Sync] font_projects upsert error:', fin.error);
           return { ok: false, error: fin.error };
         }
@@ -1251,7 +1414,9 @@
         };
         const res = await upsertRowReturningTs('studio_documents', fullPayload, fallbackPayload);
         if (res.error) {
-          lastCloudSyncError = 'studio_documents: ' + formatSyncError(res.error);
+          const rls = await resolveRlsConflict('documents', 'studio_documents', doc, res.error);
+          if (rls === 'evicted') return { ok: false, skipped: true, evicted: true };
+          lastCloudSyncError = rls || ('studio_documents: ' + formatSyncError(res.error));
           console.warn('[LineLux Cloud Sync] studio_documents upsert error:', res.error);
           return { ok: false, error: res.error };
         }
@@ -1637,6 +1802,8 @@
             if (!silent) showToast(lastCloudSyncError);
             return { ok: false, error: lastCloudSyncError };
           }
+          evictedThisRun = 0;
+          const accountSwitched = await reconcileAccountOwner();
           ensureCloudSyncMeta();
 
           const fetchStartedAt = Date.now();
@@ -1652,8 +1819,13 @@
           const pr = await pullProjectsFromCloud(sp.rows, fetchStartedAt);
           const dr = await pullDocumentsFromCloud(sd.rows, fetchStartedAt);
           if (pr.error || dr.error) lastCloudSyncError = pr.error || dr.error;
-          const changed = pr.changed || dr.changed;
+          let changed = accountSwitched || pr.changed || dr.changed;
           lastCloudPullAt = Date.now();
+          const dedupedFonts = (pr.error || dr.error) ? 0 : dedupeFontLibrary();
+          if (dedupedFonts) {
+            changed = true;
+            if (!silent) showToast(state.lang === 'th' ? `ย้ายฟอนต์ที่ซ้ำกัน ${dedupedFonts} รายการไปถังขยะแล้ว` : `Moved ${dedupedFonts} duplicate font(s) to Trash`);
+          }
 
           if (changed) {
             if (!state.projects.length) state.projects = [{ ...createProject('ลายมือของฉัน 01', 'LineLuxHand'), autoCreated: true }];
@@ -1673,8 +1845,14 @@
             new Map(sp.rows.map(r => [r.id, r])),
             new Map(sd.rows.map(r => [r.id, r]))
           );
+          if (evictedThisRun) {
+            changed = true;
+            showToast(state.lang === 'th'
+              ? `นำรายการของอีกบัญชี ${evictedThisRun} รายการออกจากคลังนี้แล้ว (ยังอยู่ในบัญชีเดิม)`
+              : `Removed ${evictedThisRun} item(s) that belong to another account (still safe in that account)`);
+          }
           if (changed || pushed) persistNow(true);
-          if (changed) refreshUiAfterCloudChange(dr.activeDocRefreshed);
+          if (changed) refreshUiAfterCloudChange(dr.activeDocRefreshed || accountSwitched || evictedThisRun > 0);
 
           if (!silent) {
             if (lastCloudSyncError) showToast((state.lang === 'th' ? 'ซิงก์บางส่วนไม่สำเร็จ: ' : 'Partial sync error: ') + lastCloudSyncError);
