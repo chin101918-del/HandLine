@@ -1055,11 +1055,25 @@
         }
       }
 
-      async function upsertRowReturningTs(table, fullPayload, fallbackPayload) {
-        let res = await supabaseClient.from(table).upsert(fullPayload).select('id, updated_at');
-        if (res.error && isMissingColumnError(res.error)) {
-          res = await supabaseClient.from(table).upsert(fallbackPayload).select('id, updated_at');
-        }
+      // The database must have every column the app writes. Silently dropping deleted_at (the old fallback)
+      // made trashed items look active in the cloud, so other devices never trashed them and they came back.
+      let cloudSchemaProblem = '';
+      function isMissingConflictTargetError(err) {
+        if (!err) return false;
+        return err.code === '42P10' || /no unique or exclusion constraint/i.test(String(err.message || ''));
+      }
+      function flagSchemaProblem(table, err) {
+        const detail = String((err && (err.message || err.details)) || '');
+        cloudSchemaProblem = (state.lang === 'th'
+          ? `ฐานข้อมูลยังไม่ได้อัปเดต (${table}) — รัน SQL migration ของ LineLux ใน Supabase ก่อน`
+          : `Database schema is outdated (${table}) — run the LineLux SQL migration in Supabase`) + (detail ? ` [${detail}]` : '');
+        console.error('[LineLux Cloud Sync] schema problem:', table, err);
+        return { code: 'SCHEMA', message: cloudSchemaProblem };
+      }
+
+      async function upsertRowReturningTs(table, fullPayload, _unusedFallback) {
+        const res = await supabaseClient.from(table).upsert(fullPayload).select('id, updated_at');
+        if (res.error && isMissingColumnError(res.error)) return { error: flagSchemaProblem(table, res.error) };
         if (res.error) return { error: res.error };
         const row = Array.isArray(res.data) ? res.data[0] : res.data;
         return { ts: (row && row.updated_at) || fullPayload.updated_at };
@@ -1341,10 +1355,7 @@
         for (let i = 0; i < glyphRows.length; i += 80) {
           const chunk = glyphRows.slice(i, i + 80);
           let { error: gErr } = await supabaseClient.from('glyphs').upsert(chunk, { onConflict: 'project_id,codepoint' });
-          if (gErr && isMissingColumnError(gErr)) {
-            const retry = await supabaseClient.from('glyphs').upsert(chunk.map(({ updated_at, ...r }) => r), { onConflict: 'project_id,codepoint' });
-            gErr = retry.error;
-          }
+          if (gErr && (isMissingColumnError(gErr) || isMissingConflictTargetError(gErr))) gErr = flagSchemaProblem('glyphs', gErr);
           if (gErr) {
             const rls = await resolveRlsConflict('projects', 'font_projects', proj, gErr);
             if (rls === 'evicted') return { ok: false, skipped: true, evicted: true };
@@ -1448,10 +1459,8 @@
 
       async function fetchCloudStamps(table) {
         const base = () => supabaseClient.from(table).select('id, updated_at, deleted_at').eq('user_id', currentUser.id).order('id');
-        let res = await selectAllPaged(base);
-        if (res.error && isMissingColumnError(res.error)) {
-          res = await selectAllPaged(() => supabaseClient.from(table).select('id, updated_at').eq('user_id', currentUser.id).order('id'));
-        }
+        const res = await selectAllPaged(base);
+        if (res.error && isMissingColumnError(res.error)) return { rows: [], error: flagSchemaProblem(table, res.error) };
         return { rows: res.data || [], error: res.error };
       }
 
@@ -1568,8 +1577,9 @@
             const instances = isMulti
               ? g.strokes
               : [{ id: 'cloud_' + g.codepoint, strokes: Array.isArray(g.strokes) ? g.strokes : [], createdAt: g.updated_at }];
+            const cpNum = Number(g.codepoint);
             const cg = {
-              codepoint: g.codepoint,
+              codepoint: Number.isFinite(cpNum) ? cpNum : g.codepoint,
               character: g.character,
               category: g.category || 'thai_consonants',
               canvasWidth: g.canvas_width || 96,
@@ -1580,10 +1590,10 @@
               isCompleted: instances.some(it => it && it.strokes && it.strokes.length > 0),
               updatedAt: g.updated_at
             };
-            const lg = mergedGlyphs[g.codepoint];
+            const lg = mergedGlyphs[cg.codepoint];
             if (!lg || !localDirty || tsMs(cg.updatedAt) >= tsMs(lg.updatedAt)) {
               if (lg && typeof lg.activeInstanceIdx === 'number' && lg.activeInstanceIdx < instances.length) cg.activeInstanceIdx = lg.activeInstanceIdx;
-              mergedGlyphs[g.codepoint] = cg;
+              mergedGlyphs[cg.codepoint] = cg;
             }
           });
 
@@ -1803,14 +1813,16 @@
             return { ok: false, error: lastCloudSyncError };
           }
           evictedThisRun = 0;
+          cloudSchemaProblem = '';
           const accountSwitched = await reconcileAccountOwner();
           ensureCloudSyncMeta();
 
           const fetchStartedAt = Date.now();
           const [sp, sd] = await Promise.all([fetchCloudStamps('font_projects'), fetchCloudStamps('studio_documents')]);
           if (sp.error || sd.error) {
-            const e = sp.error ? 'font_projects: ' + formatSyncError(sp.error) : 'studio_documents: ' + formatSyncError(sd.error);
+            const e = cloudSchemaProblem || (sp.error ? 'font_projects: ' + formatSyncError(sp.error) : 'studio_documents: ' + formatSyncError(sd.error));
             lastCloudSyncError = e;
+            if (cloudSchemaProblem && !window.__lineluxSchemaToastShown) { window.__lineluxSchemaToastShown = true; showToast(cloudSchemaProblem); }
             console.warn('[LineLux Cloud Sync] stamp fetch error:', sp.error || sd.error);
             if (!silent) showToast((state.lang === 'th' ? 'ซิงก์ไม่สำเร็จ: ' : 'Sync failed: ') + e);
             return { ok: false, error: e };
@@ -1924,7 +1936,7 @@
       // Live sync: Supabase Realtime (if enabled on the tables) + polling fallback while the app is visible
       let cloudRealtimeChannel = null;
       let cloudRealtimeStatus = 'off';
-      const LINELUX_SYNC_BUILD = 'sync-5';
+      const LINELUX_SYNC_BUILD = 'sync-6';
       let cloudPollTimer = null;
       let cloudRealtimeKick = null;
       function stopCloudLiveSync() {
