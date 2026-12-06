@@ -1490,7 +1490,7 @@
 
       function isUserMidEdit() {
         if (activeEditingTextboxId) return true;
-        if (window.__lineluxPointerDown) return true;
+        if (window.__lineluxPointerDown && Date.now() - window.__lineluxPointerDown < 8000) return true;
         const ae = document.activeElement;
         return Boolean(ae && (ae.isContentEditable || ae.tagName === 'TEXTAREA' || (ae.tagName === 'INPUT' && !['button', 'checkbox', 'radio', 'range', 'file'].includes((ae.type || '').toLowerCase()))));
       }
@@ -1873,6 +1873,8 @@
       let cloudSyncPromise = null;
       let cloudSyncRerun = false;
       let cloudSyncRerunSilent = true;
+      let cloudSyncRunId = 0;
+      let CLOUD_SYNC_TIMEOUT_MS = 60000;
       function runCloudSync(opts = {}) {
         if (!supabaseClient || !currentUser) return Promise.resolve({ ok: false, skipped: true });
         if (cloudSyncPromise) {
@@ -1880,19 +1882,31 @@
           if (opts.silent === false) cloudSyncRerunSilent = false;
           return cloudSyncPromise;
         }
-        cloudSyncPromise = (async () => {
-          try {
-            return await doCloudSync(opts);
-          } finally {
-            cloudSyncPromise = null;
-            if (cloudSyncRerun) {
-              const silent = cloudSyncRerunSilent;
-              cloudSyncRerun = false;
-              cloudSyncRerunSilent = true;
-              setTimeout(() => runCloudSync({ silent }), 300);
-            }
+        const runId = ++cloudSyncRunId;
+        const finish = () => {
+          if (runId !== cloudSyncRunId || !cloudSyncPromise) return;
+          cloudSyncPromise = null;
+          isCloudSyncing = false;
+          if (cloudSyncRerun) {
+            const silent = cloudSyncRerunSilent;
+            cloudSyncRerun = false;
+            cloudSyncRerunSilent = true;
+            setTimeout(() => runCloudSync({ silent }), 300);
           }
-        })();
+        };
+        // Watchdog: if one request hangs (bad network, auth lock), release the lock so later syncs can run
+        let timer = null;
+        const watchdog = new Promise(resolve => {
+          timer = setTimeout(() => {
+            lastCloudSyncError = state.lang === 'th' ? 'ซิงก์ค้างเกินเวลา จะลองใหม่อัตโนมัติ' : 'Sync timed out — retrying';
+            console.warn('[LineLux Cloud Sync] sync run timed out, releasing lock');
+            resolve({ ok: false, error: lastCloudSyncError, timeout: true });
+          }, CLOUD_SYNC_TIMEOUT_MS);
+        });
+        cloudSyncPromise = Promise.race([
+          doCloudSync(opts).catch(err => ({ ok: false, error: formatSyncError(err) })),
+          watchdog
+        ]).then(res => { clearTimeout(timer); finish(); return res; });
         return cloudSyncPromise;
       }
 
@@ -1909,6 +1923,8 @@
 
       // Live sync: Supabase Realtime (if enabled on the tables) + polling fallback while the app is visible
       let cloudRealtimeChannel = null;
+      let cloudRealtimeStatus = 'off';
+      const LINELUX_SYNC_BUILD = 'sync-5';
       let cloudPollTimer = null;
       let cloudRealtimeKick = null;
       function stopCloudLiveSync() {
@@ -1919,6 +1935,7 @@
           try { supabaseClient.removeChannel(cloudRealtimeChannel); } catch (_) {}
         }
         cloudRealtimeChannel = null;
+        cloudRealtimeStatus = 'off';
       }
       function startCloudLiveSync() {
         stopCloudLiveSync();
@@ -1932,11 +1949,12 @@
           cloudRealtimeChannel = supabaseClient.channel('linelux-sync-' + uid)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'font_projects', filter: 'user_id=eq.' + uid }, kick)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_documents', filter: 'user_id=eq.' + uid }, kick)
-            .subscribe();
-        } catch (_) { cloudRealtimeChannel = null; }
+            .subscribe((status) => { cloudRealtimeStatus = String(status || 'unknown'); });
+        } catch (_) { cloudRealtimeChannel = null; cloudRealtimeStatus = 'error'; }
+        // Polling is the guaranteed path (Realtime needs table publication enabled): check every 8s while the app is visible
         cloudPollTimer = setInterval(() => {
-          if (currentUser && document.visibilityState === 'visible' && Date.now() - lastCloudPullAt > 25000) runCloudSync({ silent: true });
-        }, 30000);
+          if (currentUser && document.visibilityState === 'visible' && Date.now() - lastCloudPullAt > 6000) runCloudSync({ silent: true });
+        }, 8000);
       }
 
       // Pull when returning to this tab/device
@@ -1949,9 +1967,9 @@
         };
         document.addEventListener('visibilitychange', maybePullOnResume);
         window.addEventListener('focus', maybePullOnResume);
-        window.addEventListener('pointerdown', () => { window.__lineluxPointerDown = true; }, true);
+        window.addEventListener('pointerdown', () => { window.__lineluxPointerDown = Date.now(); }, true);
         const releasePointer = () => {
-          window.__lineluxPointerDown = false;
+          window.__lineluxPointerDown = 0;
           if (pendingCloudRender) setTimeout(() => { if (pendingCloudRender && !isUserMidEdit()) refreshUiAfterCloudChange(false); }, 400);
         };
         window.addEventListener('pointerup', releasePointer, true);
@@ -7635,6 +7653,7 @@
                       <div class="text-xs text-[#6E6E73] truncate">${currentUser.email || ''}</div>
                     </div>
                   </div>
+                  <div class="text-[10px] leading-relaxed text-[#8E8E93]">${LINELUX_SYNC_BUILD} · ${state.lang === 'th' ? 'ซิงก์ล่าสุด' : 'last sync'} ${lastCloudPullAt ? new Date(lastCloudPullAt).toLocaleTimeString() : '-'} · Realtime: ${cloudRealtimeStatus === 'SUBSCRIBED' ? 'on' : (state.lang === 'th' ? 'ปิด (เช็กทุก 8 วินาที)' : 'off (polling every 8s)')}${lastCloudSyncError ? ' · ' + String(lastCloudSyncError).replace(/[<>&]/g, '') : ''}</div>
                   <div class="grid grid-cols-2 gap-2.5 pt-1">
                     <button id="syncNowBtn" type="button" class="px-4 py-2.5 rounded-xl bg-[#1D1D1F] text-white text-xs font-medium hover:bg-black transition-colors">${state.lang === 'th' ? 'ซิงก์ฟอนต์ตอนนี้' : 'Sync Fonts Now'}</button>
                     <button id="logoutBtn" type="button" class="px-4 py-2.5 rounded-xl border border-[#D2D2D7] text-[#1D1D1F] text-xs font-medium hover:bg-[#F5F5F7] transition-colors">${state.lang === 'th' ? 'ออกจากระบบ' : 'Sign Out'}</button>
