@@ -1122,6 +1122,18 @@
         return cs.foreign.includes(id);
       }
 
+      // PDF documents stay on the device that imported them (not uploaded, not pulled, not deleted by other devices)
+      function isPdfDocument(d) {
+        return Boolean(d && (d.type === 'pdf' || d.pdfName || d.pdfStoragePath));
+      }
+      function isPdfCloudRow(r) {
+        return Boolean(r && (r.pdf_name || r.pdf_storage_path));
+      }
+      const PDF_LOCAL_NOTE = {
+        th: 'ไฟล์ PDF จะเก็บไว้แค่ในเครื่องนี้นะ ยังไม่ขึ้นคลาวด์ เพราะตอนนี้ที่เก็บข้อมูลของทีมพัฒนายังงบน้อยอยู่ เลยเปิดจากเครื่องอื่นจะไม่เห็นไฟล์นี้ และถ้าล้างข้อมูลเบราว์เซอร์ ไฟล์ PDF จะหายไปด้วย',
+        en: "PDFs are kept on this device only — they're not uploaded to the cloud yet (our dev storage budget is tight right now). You won't see this PDF on other devices, and clearing your browser data will remove it."
+      };
+
       function isAutoCreatedEmptyProject(p) {
         return Boolean(p && p.autoCreated && p.fontType !== 'ttf' &&
           !Object.values(p.glyphs || {}).some(g => getValidInstances(g).length > 0));
@@ -1471,6 +1483,7 @@
       async function upsertDocumentToCloud(doc, deletedAt = null) {
         if (!supabaseClient || !currentUser || !doc) return { ok: false, skipped: true };
         if (!deletedAt && isDocumentEmpty(doc)) return { ok: false, skipped: true };
+        if (isPdfDocument(doc)) return { ok: false, skipped: true, localOnly: true };
         if (typeof navigator !== 'undefined' && !navigator.onLine) return { ok: false, offline: true };
         const cs = ensureCloudSyncMeta();
         if (cs.foreign.includes(doc.id)) return { ok: false, skipped: true };
@@ -1481,7 +1494,7 @@
 
         let pdfStoragePath = doc.pdfStoragePath || null;
         const expectedPath = `${currentUser.id}/${doc.id}.pdf`;
-        if ((doc.type === 'pdf' || doc.pdfName) && !deletedAt && pdfStoragePath !== expectedPath) {
+        if (false && (doc.type === 'pdf' || doc.pdfName) && !deletedAt && pdfStoragePath !== expectedPath) { // PDF upload disabled (local-only PDFs)
           let bytes = doc.pdfBytes;
           if (!bytes) bytes = await loadPdfBlobFromIDB(doc.id);
           if (bytes) {
@@ -1604,6 +1617,7 @@
         let changed = false;
         [...(state[activeKey] || []), ...(state.trash[kind] || [])].forEach(it => {
           if (!it || it.isDemo || cloudIdSet.has(it.id) || foreign.has(it.id)) return;
+          if (kind === 'documents' && isPdfDocument(it)) return; // local-only
           const b = cs[kind][it.id];
           const known = b ? (b.at || 0) < fetchStartedAt : prevSynced.has(it.id);
           if (known) {
@@ -1759,8 +1773,11 @@
             if (findLocalItem('documents', r.id)) { removeLocalItem('documents', r.id); changed = true; }
             continue;
           }
+          const localDoc = findLocalItem('documents', r.id);
+          if (localDoc && isPdfDocument(localDoc.item)) continue;                                   // local-only PDF
+          if (!localDoc && cs.pdfIgnored && cs.pdfIgnored[r.id] === tsMs(r.updated_at)) continue;  // known cloud PDF row
           const base = cs.documents[r.id];
-          if (!findLocalItem('documents', r.id) || !base || tsMs(r.updated_at) !== base.ts) need.push(r.id);
+          if (!localDoc || !base || tsMs(r.updated_at) !== base.ts) need.push(r.id);
         }
         cs.foreign = Array.from(foreign);
         if (dropRemotelyDeleted('documents', cloudIdSet, fetchStartedAt)) changed = true;
@@ -1770,6 +1787,12 @@
         if (full.error) return { changed, activeDocRefreshed, error: 'studio_documents: ' + formatSyncError(full.error) };
 
         for (const dr of full.rows) {
+          if (isPdfCloudRow(dr)) {
+            // Old PDF rows from before PDFs became local-only: don't bring them to this device
+            if (!cs.pdfIgnored) cs.pdfIgnored = {};
+            cs.pdfIgnored[dr.id] = tsMs(dr.updated_at);
+            continue;
+          }
           const local = findLocalItem('documents', dr.id);
           const L = local && local.item;
           const base = cs.documents[dr.id];
@@ -1843,10 +1866,11 @@
           if (shouldPush('projects', p, true, stampP)) { await upsertProjectToCloud(p, p.deletedAt || new Date().toISOString()); pushed = true; }
         }
         for (const d of [...(state.documents || [])]) {
-          if (isDocumentEmpty(d)) continue;
+          if (isDocumentEmpty(d) || isPdfDocument(d)) continue;
           if (shouldPush('documents', d, false, stampD)) { await upsertDocumentToCloud(d, null); pushed = true; }
         }
         for (const d of [...(state.trash.documents || [])]) {
+          if (isPdfDocument(d)) continue;
           if (shouldPush('documents', d, true, stampD)) { await upsertDocumentToCloud(d, d.deletedAt || new Date().toISOString()); pushed = true; }
         }
         return pushed;
@@ -4131,7 +4155,10 @@
                   </div>
                   <div class="px-4 py-3">
                     <h3 class="font-semibold text-sm text-[#1D1D1F] truncate">${doc.title || (isPdf ? doc.pdfName : 'Untitled')}</h3>
-                    <p class="text-[11px] text-[#8E8E93] mt-0.5">${dateStr}</p>
+                    <p class="text-[11px] text-[#8E8E93] mt-0.5 flex items-center gap-1.5 flex-wrap">
+                      <span>${dateStr}</span>
+                      ${isPdfDocument(doc) ? `<span title="${state.lang === 'th' ? PDF_LOCAL_NOTE.th : PDF_LOCAL_NOTE.en}" class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[10px] font-medium">${state.lang === 'th' ? 'เก็บในเครื่องนี้' : 'This device only'}</span>` : ''}
+                    </p>
                   </div>
                 </div>
               `;
@@ -5003,7 +5030,9 @@
           state.tab = 'preview';
           saveState(true);
           renderAll();
-          showToast(state.lang === 'th' ? `นำเข้า ${file.name} (${loadedPdfPageCount} หน้า) แล้ว` : `Imported ${file.name} (${loadedPdfPageCount} pages)`);
+          showToast(state.lang === 'th'
+            ? `นำเข้า ${file.name} (${loadedPdfPageCount} หน้า) แล้ว — ไฟล์นี้เก็บไว้แค่ในเครื่องนี้นะ ไม่ได้ขึ้นคลาวด์`
+            : `Imported ${file.name} (${loadedPdfPageCount} pages) — saved on this device only, not in the cloud`);
         } catch (_) {
           showToast(state.lang === 'th' ? 'ไม่สามารถเปิดไฟล์ PDF นี้ได้' : 'Could not open PDF');
         } finally {
@@ -5048,6 +5077,7 @@
                 <div class="min-w-0">
                   <div class="font-semibold text-sm text-[#1D1D1F]">${state.lang === 'th' ? 'อัปโหลดไฟล์ PDF (Import PDF)' : 'Upload PDF (Import PDF)'}</div>
                   <p class="text-xs text-[#6E6E73] mt-0.5">${state.lang === 'th' ? 'นำเข้าไฟล์ PDF เพื่อเขียนลายมือทับเอกสารได้ทันที' : 'Import a PDF document to annotate with your handwriting'}</p>
+                  <p class="text-[11px] text-amber-700 mt-1.5 leading-snug flex gap-1.5"><span aria-hidden="true">ⓘ</span><span>${state.lang === 'th' ? PDF_LOCAL_NOTE.th : PDF_LOCAL_NOTE.en}</span></p>
                 </div>
               </div>
               <span class="shrink-0 px-3.5 py-1.5 rounded-xl bg-white border border-[#D2D2D7] text-xs font-medium text-[#1D1D1F]">${state.lang === 'th' ? 'เลือกไฟล์' : 'Choose File'}</span>
@@ -5365,7 +5395,7 @@
               <!-- Row 1: Full-Access Studio Title (Left) + Prominent Import PDF (Right) -->
               <div class="shrink-0 flex items-center justify-between gap-3">
                 <h1 class="text-2xl font-semibold tracking-tight">${state.lang === 'th' ? 'สตูดิโอ' : 'Studio'}</h1>
-                <label class="cursor-pointer inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1D1D1F] hover:bg-black text-white text-xs sm:text-sm font-medium shadow-sm transition-colors">
+                <label title="${state.lang === 'th' ? PDF_LOCAL_NOTE.th : PDF_LOCAL_NOTE.en}" class="cursor-pointer inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1D1D1F] hover:bg-black text-white text-xs sm:text-sm font-medium shadow-sm transition-colors">
                   <i data-lucide="file-down" class="w-4 h-4"></i>
                   <span>${state.lang === 'th' ? 'นำเข้า PDF' : 'Import PDF'}</span>
                   <input id="importPdfInput" type="file" accept="application/pdf,.pdf" class="hidden" />
