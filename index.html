@@ -3233,11 +3233,6 @@
               placedSpatial.push({ x: x + glyphW * 0.5, y: baselineY, page: currentPage, cp, fontKey: chosenFontKey });
               // Anchors measured from this consonant's real strokes (right stem, head top, tail of ป ฝ ฟ ฬ)
               const anchors = measureThaiBaseAnchors(selectedInst && selectedInst.strokes, cp, x, y, minX, maxX, chCanvas, scale, guides);
-              const baseEm = fontSize * scaleFactor;
-              items[itemIdx].markDebug = {
-                stemDX: (anchors.stemX - x) / baseEm, headDY: (anchors.headTopY - y) / baseEm,
-                tailDX: anchors.tailLeftX != null ? (anchors.tailLeftX - x) / baseEm : null
-              };
               activeBase = { itemIdx, xStart: x, xCenter: x + glyphW * 0.5, baselineY: y, scaleFactor, slantDeg, cp, isThai, hasUpperMark: false, textColor: sc.textColor || null, sourceProjectId: chosenFontKey,
                 ...anchors, upperTopY: null, upperRightX: null, markSerial: 0, variationIntensity: intensity };
               const stepGap = Math.max(-fontSize * 0.06, charSpaceAfter);
@@ -3413,8 +3408,6 @@
         // Helper to draw a layout's items with perfect Thai cluster shaping
         const drawLayoutItems = (itemsList, baseFontSize, inkColor, dx = 0, dy = 0, fallbackAlpha = 0.30) => {
           itemsList.forEach(it => { if (it._drawnWithBase) delete it._drawnWithBase; });
-          const debugBases = [];
-          const debugMarkBoxes = [];
           for (let idx = 0; idx < itemsList.length; idx++) {
             const item = itemsList[idx];
             if (item.type !== 'glyph') continue;
@@ -3422,10 +3415,6 @@
             const scale = (baseFontSize * item.scaleFactor) / span;
             const shear = Math.tan((item.slantDeg * Math.PI) / 180);
 
-            if (state.debugMarks && !item.isCombining && item.markDebug) {
-              const em = baseFontSize * item.scaleFactor;
-              debugBases.push({ x: dx + item.x, y: dy + item.baselineY, em, d: item.markDebug, w: item.glyphW });
-            }
             if (item.strokes && item.strokes.length > 0) {
               let offsetX, offsetY, pivotX, pivotY;
               if (item.isCombining) {
@@ -3434,7 +3423,6 @@
                   const em = baseFontSize * item.scaleFactor;
                   offsetX = dx + item.baseCenterX + item.markDX * em - markCenter;
                   offsetY = dy + item.baselineY + item.markBottomDY * em - item.markMaxY * scale;
-                  if (state.debugMarks) debugMarkBoxes.push({ x0: offsetX + item.minX * scale, x1: offsetX + item.maxX * scale, y0: offsetY + (item.markMinY || 0) * scale, y1: offsetY + item.markMaxY * scale });
                 } else {
                   const tallShift = TALL_ASCENDERS.has(item.baseCp) ? -baseFontSize * item.scaleFactor * 0.14 : 0;
                   offsetX = dx + item.baseCenterX - markCenter + tallShift;
@@ -3502,25 +3490,6 @@
               ctx.fillText(clusterText, 0, 0);
               ctx.restore();
             }
-          }
-          if (state.debugMarks && (debugBases.length || debugMarkBoxes.length)) {
-            // Tuning overlay: red = right stem, blue = head top, orange = tail of ป ฝ ฟ ฬ, green = placed mark box
-            ctx.save();
-            ctx.lineWidth = 1;
-            ctx.globalAlpha = 0.85;
-            debugBases.forEach(b => {
-              ctx.strokeStyle = '#FF3B30';
-              ctx.beginPath(); ctx.moveTo(b.x + b.d.stemDX * b.em, b.y - b.em * 1.05); ctx.lineTo(b.x + b.d.stemDX * b.em, b.y); ctx.stroke();
-              ctx.strokeStyle = '#007AFF';
-              ctx.beginPath(); ctx.moveTo(b.x - 2, b.y + b.d.headDY * b.em); ctx.lineTo(b.x + b.w + 2, b.y + b.d.headDY * b.em); ctx.stroke();
-              if (b.d.tailDX != null) {
-                ctx.strokeStyle = '#FF9500';
-                ctx.beginPath(); ctx.moveTo(b.x + b.d.tailDX * b.em, b.y - b.em * 1.05); ctx.lineTo(b.x + b.d.tailDX * b.em, b.y); ctx.stroke();
-              }
-            });
-            ctx.strokeStyle = '#34C759';
-            debugMarkBoxes.forEach(m => ctx.strokeRect(m.x0, m.y0, Math.max(1, m.x1 - m.x0), Math.max(1, m.y1 - m.y0)));
-            ctx.restore();
           }
         };
 
@@ -5612,6 +5581,11 @@
                 ${!isGuest ? '<div id="tbFloatingDock" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-40"></div><textarea id="tbHiddenImeInput" aria-label="Textbox input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" class="fixed -left-[9999px] top-0 w-px h-px opacity-0 pointer-events-none"></textarea>' : ''}
               </div>
             </div>
+            ${isGuest ? `
+            <footer class="max-w-[1440px] w-[calc(100%-2rem)] sm:w-[calc(100%-4rem)] mx-auto pt-6 pb-2 flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-[#8E8E93]">
+              <span>© 2569 LineLux</span>
+              ${legalLinksHtml()}
+            </footer>` : ''}
           </div>
         `;
 
@@ -7880,10 +7854,6 @@
                       <div class="text-xs text-[#6E6E73] truncate">${currentUser.email || ''}</div>
                     </div>
                   </div>
-                  <label class="flex items-center gap-2 text-[11px] text-[#6E6E73] select-none cursor-pointer">
-                    <input id="debugMarksToggle" type="checkbox" class="accent-[#1D1D1F]" ${state.debugMarks ? 'checked' : ''}>
-                    <span>${state.lang === 'th' ? 'แสดงเส้นช่วยวางสระบน/วรรณยุกต์ (ดีบัก)' : 'Show Thai mark placement guides (debug)'}</span>
-                  </label>
                   <div class="text-[10px] leading-relaxed text-[#8E8E93]">${LINELUX_SYNC_BUILD} · ${THAI_MARKS_BUILD} · ${state.lang === 'th' ? 'ซิงก์ล่าสุด' : 'last sync'} ${lastCloudPullAt ? new Date(lastCloudPullAt).toLocaleTimeString() : '-'} · Realtime: ${cloudRealtimeStatus === 'SUBSCRIBED' ? 'on' : (state.lang === 'th' ? 'ปิด (เช็กทุก 8 วินาที)' : 'off (polling every 8s)')}${lastCloudSyncError ? ' · ' + String(lastCloudSyncError).replace(/[<>&]/g, '') : ''}</div>
                   <div class="grid grid-cols-2 gap-2.5 pt-1">
                     <button id="syncNowBtn" type="button" class="px-4 py-2.5 rounded-xl bg-[#1D1D1F] text-white text-xs font-medium hover:bg-black transition-colors">${state.lang === 'th' ? 'ซิงก์ฟอนต์ตอนนี้' : 'Sync Fonts Now'}</button>
@@ -7921,7 +7891,7 @@
                 </div>
               `}
 
-
+              ${legalLinksHtml('pt-1')}
             </div>
           </div>
         `;
@@ -7961,14 +7931,6 @@
         const backBtn = document.getElementById('backToStudioFromLogin');
         if (backBtn) backBtn.addEventListener('click', () => { state.tab = 'preview'; renderAll(); });
 
-        const debugMarksToggle = document.getElementById('debugMarksToggle');
-        if (debugMarksToggle) debugMarksToggle.addEventListener('change', () => {
-          state.debugMarks = debugMarksToggle.checked;
-          saveState(true);
-          showToast(state.lang === 'th'
-            ? (state.debugMarks ? 'เปิดเส้นช่วยแล้ว — ดูได้ในหน้าสตูดิโอเอกสาร' : 'ปิดเส้นช่วยแล้ว')
-            : (state.debugMarks ? 'Guides on — see the document studio' : 'Guides off'));
-        });
         const syncBtn = document.getElementById('syncNowBtn');
         if (syncBtn) syncBtn.addEventListener('click', async () => {
           syncBtn.disabled = true;
@@ -8075,6 +8037,16 @@
         document.getElementById('gateDemoBtn').addEventListener('click', () => { state.tab = 'preview'; renderAll(); });
       }
 
+      // Links to the legal pages (policy.html / privacy.html sit next to index.html)
+      function legalLinksHtml(extraClass = '') {
+        const th = state.lang === 'th';
+        const link = 'underline decoration-[#C7C7CC] underline-offset-[3px] hover:text-[#1D1D1F] hover:decoration-[#1D1D1F] transition-colors';
+        return `<nav class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[12px] text-[#8E8E93] ${extraClass}">
+          <a href="policy.html" target="_blank" rel="noopener" class="${link}">${th ? 'ข้อตกลงการใช้งาน' : 'Terms of Use'}</a>
+          <a href="privacy.html" target="_blank" rel="noopener" class="${link}">${th ? 'นโยบายความเป็นส่วนตัว' : 'Privacy Policy'}</a>
+        </nav>`;
+      }
+
       // Selection lock for the font-library writing page (palm rejection for text highlight)
       function isStudioWritingView() {
         return state.tab === 'my-fonts' && state.librarySubView === 'studio';
@@ -8098,6 +8070,7 @@
       }
 
       function renderAll() {
+        if (state.debugMarks) delete state.debugMarks;
         document.body.classList.toggle('studio-no-select', isStudioWritingView());
         const stuckPop = document.getElementById('selectionPopup');
         if (stuckPop) {
