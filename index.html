@@ -53,6 +53,23 @@
       -webkit-tap-highlight-color: transparent;
     }
     body.studio-no-select ::selection { background: transparent; }
+    /* Handwriting textboxes: finger / Apple Pencil friendly (iPad) */
+    [data-tb-hitbox], [data-tb-resize-w], [data-tb-scale-font] {
+      touch-action: none;            /* the browser must not start a scroll/zoom in the middle of a drag */
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none; -webkit-user-select: none;
+    }
+    [data-tb-hitbox] { position: relative; }
+    [data-tb-resize-w], [data-tb-scale-font] { z-index: 5; }
+    [data-tb-resize-w]::after, [data-tb-scale-font]::after { content: ''; position: absolute; inset: -12px; }  /* big invisible touch target around the small dots */
+    @media (pointer: coarse) {
+      [data-tb-hitbox]::before { content: ''; position: absolute; inset: -9px -6px; }   /* thin one-line boxes were hard to hit with a finger */
+      [data-tb-resize-w] { width: 16px !important; height: 38px !important; right: -9px !important; }
+      [data-tb-scale-font] { width: 24px !important; height: 24px !important; right: -11px !important; bottom: -11px !important; }
+      [data-tb-resize-w]::after, [data-tb-scale-font]::after { inset: -18px; }
+    }
+    [data-tb-hitbox], [data-tb-resize-w], [data-tb-scale-font] { transition: none; }
     input[type="range"] { accent-color: #1D1D1F; }
     .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
     .scrollbar-thin::-webkit-scrollbar-thumb { background: #D2D2D7; border-radius: 999px; }
@@ -2118,7 +2135,7 @@
       // Live sync: Supabase Realtime (if enabled on the tables) + light polling fallback while the app is visible
       let cloudRealtimeChannel = null;
       let cloudRealtimeStatus = 'off';
-      const LINELUX_SYNC_BUILD = 'sync-8';
+      const LINELUX_SYNC_BUILD = 'sync-8 · tb-2';
       let cloudPollTimer = null;
       let cloudRealtimeKick = null;
       function stopCloudLiveSync() {
@@ -3430,10 +3447,25 @@
         // Strict A4 height when in A4 / PDF mode (never stretches past A4!)
         const height = (isA4 || pageBgForSize) ? a4Height : Math.max(360, result.totalHeight);
 
-        canvas.style.width = width + 'px';
-        canvas.style.height = height + 'px';
-        canvas.width = Math.round(width * dpr);
-        canvas.height = Math.round(height * dpr);
+        const cssW = width + 'px', cssH = height + 'px';
+        if (canvas.style.width !== cssW) canvas.style.width = cssW;
+        if (canvas.style.height !== cssH) canvas.style.height = cssH;
+        const pxW = Math.round(width * dpr), pxH = Math.round(height * dpr);
+        // Re-assigning canvas.width/height reallocates the GPU backing store (slow + flicker on iPad) → only when the size really changed
+        if (canvas.width !== pxW || canvas.height !== pxH) {
+          canvas.width = pxW;
+          canvas.height = pxH;
+        } else if (typeof ctx.reset === 'function') {
+          ctx.reset();                                   // clears pixels AND all drawing state, exactly like a fresh canvas
+        } else {
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+          ctx.setLineDash([]); ctx.lineDashOffset = 0; ctx.lineWidth = 1; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+          ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0; ctx.shadowColor = 'rgba(0,0,0,0)';
+          ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+          ctx.fillStyle = '#000000'; ctx.strokeStyle = '#000000';
+          ctx.clearRect(0, 0, pxW, pxH);
+        }
         ctx.save();
         ctx.scale(dpr, dpr);
         const pageBg = canvas._pdfBgCanvas || loadedPdfBgCanvas;
@@ -3581,11 +3613,28 @@
           const tbInput = tbToRichLines(tb);
           const fixedInnerW = (tb.widthRatio && tb.widthRatio > 0.05) ? Math.max(72, Math.round(tb.widthRatio * width)) : null;
           const layoutMaxW = fixedInnerW ? (fixedInnerW + 56) : Math.max(180, width - bx - 16);
-          const tbLayout = computePreviewLayout(tbInput, proj, state.variation, tbSize, 1.45, letterSpacing, state.guides, layoutMaxW, null, ctx, false, 'blank');
+          // Layout cache: moving / resizing-width of a box or redrawing other boxes must not re-lay-out unchanged text
+          const alignMode = tb.align || 'left';
+          let layoutKey = '';
+          try {
+            // Auto-width boxes: the available width changes with x while dragging, so it is NOT part of the key (see freeExtent check below)
+            layoutKey = JSON.stringify([tb.text, tb.html, tb.charStyles, tbSize, fixedInnerW ? layoutMaxW : 0, fixedInnerW, alignMode, letterSpacing,
+              proj ? proj.id : '', proj ? proj.updatedAt : '', state.variation, state.guides]);
+          } catch (_) { layoutKey = ''; }
+          let cacheHit = false;
+          if (layoutKey && tb._layoutKey === layoutKey && tb._layoutCache) {
+            const meta = tb._layoutMeta;
+            if (meta) {
+              cacheHit = meta.maxW === layoutMaxW ||
+                (!fixedInnerW && meta.freeExtent !== null && meta.freeExtent + 16 <= Math.min(meta.maxW, layoutMaxW));
+            }
+          }
+          const tbLayout = cacheHit
+            ? tb._layoutCache
+            : computePreviewLayout(tbInput, proj, state.variation, tbSize, 1.45, letterSpacing, state.guides, layoutMaxW, null, ctx, false, 'blank');
 
           // Apply alignment (center / right) per visual baseline row when requested
-          const alignMode = tb.align || 'left';
-          if (alignMode !== 'left' && tbLayout.items.length > 0) {
+          if (!cacheHit && alignMode !== 'left' && tbLayout.items.length > 0) {
             const boxInnerW = fixedInnerW || Math.max(60, tbLayout.items.reduce((m, it) => {
               const r = it.type === 'glyph' && !it.isCombining ? (it.x + it.glyphW - 28) : (it.type === 'space' ? (it.x + it.advance - 28) : 0);
               return Math.max(m, r);
@@ -3615,6 +3664,28 @@
             }
           }
 
+          if (!cacheHit && layoutKey) {
+            // non-enumerable: never leaks into JSON / spread copies / persisted state
+            Object.defineProperty(tb, '_layoutKey', { value: layoutKey, writable: true, configurable: true, enumerable: false });
+            Object.defineProperty(tb, '_layoutCache', { value: tbLayout, writable: true, configurable: true, enumerable: false });
+            // freeExtent: right edge of the text if it did NOT soft-wrap (then any wider/narrower-but-still-fitting width gives the same layout)
+            let freeExtent = null;
+            try {
+              const rows = new Set();
+              let maxRight = 0;
+              for (const it of tbLayout.items) {
+                if (it.type === 'glyph' && !it.isCombining) {
+                  rows.add(Math.round((it.baselineY || 0) / Math.max(8, tbSize * 0.5)));
+                  maxRight = Math.max(maxRight, (it.x || 0) + (it.glyphW || 0));
+                } else if (it.type === 'space') {
+                  maxRight = Math.max(maxRight, (it.x || 0) + (it.advance || 0));
+                }
+              }
+              const nonEmptyLines = String(tb.text || '').split('\n').filter(l => l.length > 0).length;
+              if (rows.size <= Math.max(1, nonEmptyLines)) freeExtent = maxRight;
+            } catch (_) { freeExtent = null; }
+            Object.defineProperty(tb, '_layoutMeta', { value: { maxW: layoutMaxW, freeExtent }, writable: true, configurable: true, enumerable: false });
+          }
           tb._lastLayout = tbLayout;
           tb._renderSize = tbSize;
           const hasContent = Boolean((tb.text && tb.text.trim()) || (tb.html && tb.html.replace(/<[^>]*>/g, '').trim()));
@@ -5671,7 +5742,8 @@
 
         let cachedA4Layout = null;
         let cachedA4PageCount = 1;
-        const redrawPageCanvas = (pageNum) => {
+        // fast=true (used while dragging/resizing a textbox): reuse the page text layout of the previous draw instead of re-laying out the whole page every frame
+        const redrawPageCanvas = (pageNum, fast = false) => {
           if (loadedPdfDoc) {
             const cv = main.querySelector(`[data-pdf-canvas="${pageNum}"]`);
             if (!cv) return;
@@ -5690,7 +5762,8 @@
             if (!cv) return;
             cv._pdfPageNum = 1;
             cv._pdfBgCanvas = null;
-            renderVariationPreviewCanvas(cv, extractRichLinesFromEditor(editorEl), state.previewSize, state.previewLineHeight, state.previewSpacing, null, 1);
+            const pre = (fast && cv._lastPageResult) ? cv._lastPageResult : null;
+            cv._lastPageResult = renderVariationPreviewCanvas(cv, pre ? [] : extractRichLinesFromEditor(editorEl), state.previewSize, state.previewLineHeight, state.previewSpacing, pre, 1);
           }
         };
 
@@ -6365,19 +6438,26 @@
             if (!isEditing) {
               // IDLE / SELECTED: Click to select, drag anywhere to move with Left + Center-X + Top Snap Guides, dblclick/re-click to Edit!
               hitEl.addEventListener('pointerdown', (e) => {
-                if (e.button !== 0) return;
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                if (hitEl._tbGestureActive) return;
                 e.preventDefault(); e.stopPropagation();
                 lastTbUiInteractionAt = Date.now();
+                hitEl._tbGestureActive = true;
                 const wasAlreadySelected = (selectedTextboxId === id);
                 selectedTextboxId = id;
                 activeEditingTextboxId = null;
+                // IMPORTANT: do NOT rebuild the handle layer here — replacing this element mid-gesture makes iPad drop the
+                // rest of the touch (first drag of an unselected box "didn't grab"). The layer is rebuilt on pointer-up.
                 if (!wasAlreadySelected) {
-                  renderTextboxHandlesForPage(pageNum);
+                  hitEl.style.borderColor = '#1D1D1F';
+                  hitEl.style.borderWidth = '1.5px';
                   renderFloatingTextboxDock();
                 }
+                try { hitEl.setPointerCapture(e.pointerId); } catch (_) {}
                 const liveWrap = layer.querySelector(`[data-tb-wrap="${id}"]`);
                 const rect = cv.getBoundingClientRect();
                 const startX = e.clientX, startY = e.clientY;
+                const dragThreshold = e.pointerType === 'touch' ? 8 : 4;
                 const origX = tb.xRatio || 0.1, origY = tb.yRatio || 0.1;
                 const myDims = computeHwBoxDims(tb);
                 const myWRatio = myDims.w / Math.max(1, cw);
@@ -6387,9 +6467,11 @@
                   wRatio: computeHwBoxDims(ob).w / Math.max(1, cw)
                 }));
 
-                const onMove = (ev) => {
-                  const dx = ev.clientX - startX, dy = ev.clientY - startY;
-                  if (!moved && Math.hypot(dx, dy) < 4) return;
+                let pendX = startX, pendY = startY, rafId = 0, lastSnapHtml = '';
+                const applyMove = () => {
+                  rafId = 0;
+                  const dx = pendX - startX, dy = pendY - startY;
+                  if (!moved && Math.hypot(dx, dy) < dragThreshold) return;
                   moved = true;
                   lastTbUiInteractionAt = Date.now();
                   let nextX = Math.max(0.01, Math.min(0.92, origX + dx / Math.max(1, rect.width)));
@@ -6414,31 +6496,49 @@
                       snapHtml.push(`<div class="absolute left-0 right-0 border-t border-dashed border-[#1D1D1F]/40" style="top:${Math.round(nextY * ch)}px;"></div>`);
                     }
                   }
-                  if (snapLayer) snapLayer.innerHTML = snapHtml.join('');
+                  const snapJoined = snapHtml.join('');
+                  if (snapLayer && snapJoined !== lastSnapHtml) { snapLayer.innerHTML = snapJoined; lastSnapHtml = snapJoined; }
                   tb.xRatio = nextX;
                   tb.yRatio = nextY;
                   if (liveWrap) {
                     liveWrap.style.left = Math.round(tb.xRatio * cw) + 'px';
                     liveWrap.style.top = Math.round(tb.yRatio * ch) + 'px';
                   }
-                  redrawPageCanvas(pageNum);
+                  redrawPageCanvas(pageNum, true);
                 };
-                const onUp = () => {
-                  window.removeEventListener('pointermove', onMove);
-                  window.removeEventListener('pointerup', onUp);
+                const onMove = (ev) => {
+                  if (ev.pointerId !== e.pointerId) return;
+                  pendX = ev.clientX; pendY = ev.clientY;
+                  if (!rafId) rafId = requestAnimationFrame(applyMove);   // at most one redraw per screen frame
+                };
+                const endGesture = (ev, cancelled) => {
+                  hitEl.removeEventListener('pointermove', onMove);
+                  hitEl.removeEventListener('pointerup', onUpEv);
+                  hitEl.removeEventListener('pointercancel', onCancelEv);
+                  try { hitEl.releasePointerCapture(e.pointerId); } catch (_) {}
+                  if (rafId) { cancelAnimationFrame(rafId); rafId = 0; if (ev && !cancelled) { pendX = ev.clientX; pendY = ev.clientY; } applyMove(); }
+                  hitEl._tbGestureActive = false;
                   clearSnapGuides();
                   if (moved) {
+                    redrawPageCanvas(pageNum);          // one full-quality redraw at the end
                     autoSaveActiveDocument(true);
-                  } else if (wasAlreadySelected) {
+                    renderTextboxHandlesForPage(pageNum);
+                  } else if (!cancelled && wasAlreadySelected) {
+                    // caret index must be computed BEFORE the layer is rebuilt (old element is detached afterwards)
+                    const idx = findNearestCaretIndex(tb, hitEl, e.clientX, e.clientY);
                     activeEditingTextboxId = id;
                     renderTextboxHandlesForPage(pageNum);
                     renderFloatingTextboxDock();
-                    const idx = findNearestCaretIndex(tb, hitEl, e.clientX, e.clientY);
-                    focusImeForTextbox(tb, idx, idx);
+                    focusImeForTextbox(tb, idx, idx);   // runs inside the pointerup gesture → iPad keyboard opens
+                  } else {
+                    renderTextboxHandlesForPage(pageNum);
                   }
                 };
-                window.addEventListener('pointermove', onMove);
-                window.addEventListener('pointerup', onUp);
+                const onUpEv = (ev) => endGesture(ev, false);
+                const onCancelEv = (ev) => endGesture(ev, true);
+                hitEl.addEventListener('pointermove', onMove);
+                hitEl.addEventListener('pointerup', onUpEv);
+                hitEl.addEventListener('pointercancel', onCancelEv);
               });
               hitEl.addEventListener('dblclick', (e) => {
                 e.preventDefault(); e.stopPropagation();
@@ -6453,26 +6553,44 @@
             }
 
             // EDITING MODE: Pure Canvas Caret & Drag-Selection synced directly to Hidden IME Input!
-            hitEl.addEventListener('mousedown', (e) => {
-              if (e.button !== 0) return;
+            // Pointer events (not mouse events): finger / Apple Pencil can place the caret and drag-select on iPad
+            hitEl.addEventListener('pointerdown', (e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
               e.preventDefault(); e.stopPropagation();
               lastTbUiInteractionAt = Date.now();
               if (!tb._lastLayout) redrawPageCanvas(pageNum);
               const anchorIdx = findNearestCaretIndex(tb, hitEl, e.clientX, e.clientY);
               focusImeForTextbox(tb, anchorIdx, anchorIdx);
+              try { hitEl.setPointerCapture(e.pointerId); } catch (_) {}
+              let focusIdx = anchorIdx, selRaf = 0, selX = e.clientX, selY = e.clientY;
 
-              const onMove = (ev) => {
-                const focusIdx = findNearestCaretIndex(tb, hitEl, ev.clientX, ev.clientY);
+              const applySel = () => {
+                selRaf = 0;
+                focusIdx = findNearestCaretIndex(tb, hitEl, selX, selY);
                 setImeCpRange(tb, anchorIdx, focusIdx);
                 refreshActiveTextboxCaretVisual();
               };
-              const onUp = () => {
-                window.removeEventListener('mousemove', onMove);
-                window.removeEventListener('mouseup', onUp);
+              const onMove = (ev) => {
+                if (ev.pointerId !== e.pointerId) return;
+                selX = ev.clientX; selY = ev.clientY;
+                if (!selRaf) selRaf = requestAnimationFrame(applySel);
+              };
+              const end = (ev, cancelled) => {
+                hitEl.removeEventListener('pointermove', onMove);
+                hitEl.removeEventListener('pointerup', onUpEv);
+                hitEl.removeEventListener('pointercancel', onCancelEv);
+                try { hitEl.releasePointerCapture(e.pointerId); } catch (_) {}
+                if (selRaf) { cancelAnimationFrame(selRaf); selRaf = 0; if (ev && !cancelled) { selX = ev.clientX; selY = ev.clientY; } applySel(); }
+                // re-focus inside the pointerup gesture so the iPad keyboard stays up
+                try { imeInputEl && imeInputEl.focus({ preventScroll: true }); } catch (_) {}
+                setImeCpRange(tb, anchorIdx, focusIdx);
                 refreshActiveTextboxCaretVisual();
               };
-              window.addEventListener('mousemove', onMove);
-              window.addEventListener('mouseup', onUp);
+              const onUpEv = (ev) => end(ev, false);
+              const onCancelEv = (ev) => end(ev, true);
+              hitEl.addEventListener('pointermove', onMove);
+              hitEl.addEventListener('pointerup', onUpEv);
+              hitEl.addEventListener('pointercancel', onCancelEv);
             });
             hitEl.addEventListener('dblclick', (e) => {
               e.preventDefault(); e.stopPropagation();
@@ -6502,21 +6620,36 @@
               const scale = (loadedPdfDoc || state.a4PreviewMode) ? (pdfZoom || 1) : 1;
               const startW = wrap ? wrap.offsetWidth : 160;
               const maxW = Math.max(80, cw - Math.round((tb.xRatio || 0.1) * cw) - 10);
-              const onMove = (ev) => {
-                const nextW = Math.max(64, Math.min(maxW, Math.round(startW + (ev.clientX - startX) / scale)));
+              try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+              let curX = startX, rafId = 0;
+              const apply = () => {
+                rafId = 0;
+                const nextW = Math.max(64, Math.min(maxW, Math.round(startW + (curX - startX) / scale)));
                 tb.widthRatio = nextW / Math.max(1, cw);
-                redrawPageCanvas(pageNum);
+                redrawPageCanvas(pageNum, true);
                 const d = computeHwBoxDims(tb);
                 if (wrap) wrap.style.width = d.w + 'px';
                 if (hit) { hit.style.width = d.w + 'px'; hit.style.height = d.h + 'px'; }
               };
-              const onUp = () => {
-                window.removeEventListener('pointermove', onMove);
-                window.removeEventListener('pointerup', onUp);
+              const onMove = (ev) => {
+                if (ev.pointerId !== e.pointerId) return;
+                curX = ev.clientX;
+                if (!rafId) rafId = requestAnimationFrame(apply);
+              };
+              const end = (ev, cancelled) => {
+                handle.removeEventListener('pointermove', onMove);
+                handle.removeEventListener('pointerup', onUpEv);
+                handle.removeEventListener('pointercancel', onCancelEv);
+                try { handle.releasePointerCapture(e.pointerId); } catch (_) {}
+                if (rafId) { cancelAnimationFrame(rafId); rafId = 0; if (ev && !cancelled) curX = ev.clientX; apply(); }
+                redrawPageCanvas(pageNum);
                 autoSaveActiveDocument(true);
               };
-              window.addEventListener('pointermove', onMove);
-              window.addEventListener('pointerup', onUp);
+              const onUpEv = (ev) => end(ev, false);
+              const onCancelEv = (ev) => end(ev, true);
+              handle.addEventListener('pointermove', onMove);
+              handle.addEventListener('pointerup', onUpEv);
+              handle.addEventListener('pointercancel', onCancelEv);
             });
           });
 
@@ -6533,26 +6666,41 @@
               const startX = e.clientX, startY = e.clientY;
               const scale = (loadedPdfDoc || state.a4PreviewMode) ? (pdfZoom || 1) : 1;
               const startFontSize = tb.fontSize || 22;
-              const onMove = (ev) => {
-                const delta = ((ev.clientX - startX) * 0.35 + (ev.clientY - startY) * 0.65) / scale;
+              try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+              let curX = startX, curY = startY, rafId = 0;
+              const apply = () => {
+                rafId = 0;
+                const delta = ((curX - startX) * 0.35 + (curY - startY) * 0.65) / scale;
                 const nextSz = Math.max(10, Math.min(100, Math.round(startFontSize + delta * 0.25)));
                 if (nextSz !== tb.fontSize) {
                   tb.fontSize = nextSz;
                   state.lastTextboxFontSize = nextSz;
-                  redrawPageCanvas(pageNum);
+                  redrawPageCanvas(pageNum, true);
                   const d = computeHwBoxDims(tb);
                   if (wrap) wrap.style.width = d.w + 'px';
                   if (hit) { hit.style.width = d.w + 'px'; hit.style.height = d.h + 'px'; }
                   renderFloatingTextboxDock();
                 }
               };
-              const onUp = () => {
-                window.removeEventListener('pointermove', onMove);
-                window.removeEventListener('pointerup', onUp);
+              const onMove = (ev) => {
+                if (ev.pointerId !== e.pointerId) return;
+                curX = ev.clientX; curY = ev.clientY;
+                if (!rafId) rafId = requestAnimationFrame(apply);
+              };
+              const end = (ev, cancelled) => {
+                handle.removeEventListener('pointermove', onMove);
+                handle.removeEventListener('pointerup', onUpEv);
+                handle.removeEventListener('pointercancel', onCancelEv);
+                try { handle.releasePointerCapture(e.pointerId); } catch (_) {}
+                if (rafId) { cancelAnimationFrame(rafId); rafId = 0; if (ev && !cancelled) { curX = ev.clientX; curY = ev.clientY; } apply(); }
+                redrawPageCanvas(pageNum);
                 autoSaveActiveDocument(true);
               };
-              window.addEventListener('pointermove', onMove);
-              window.addEventListener('pointerup', onUp);
+              const onUpEv = (ev) => end(ev, false);
+              const onCancelEv = (ev) => end(ev, true);
+              handle.addEventListener('pointermove', onMove);
+              handle.addEventListener('pointerup', onUpEv);
+              handle.addEventListener('pointercancel', onCancelEv);
             });
           });
 
@@ -6601,8 +6749,19 @@
             const ch = parseFloat(cv.style.height) || cv.clientHeight || 420;
             let previewBox = null;
             let draggedW = 0;
+            const isTouch = e.pointerType === 'touch';
+            const stopCreator = () => {
+              window.removeEventListener('pointermove', onMove);
+              window.removeEventListener('pointerup', onUp);
+              window.removeEventListener('pointercancel', onCancel);
+              if (previewBox && previewBox.parentNode) previewBox.parentNode.removeChild(previewBox);
+            };
+            // Browser took the gesture (page scroll / system gesture): abort cleanly instead of leaving listeners that fire a stray textbox later
+            const onCancel = () => stopCreator();
 
             const onMove = (ev) => {
+              // A finger dragging on blank paper outside "placing" mode is scrolling the page, not drawing a box
+              if (isTouch && !requirePlacingMode && Math.hypot(ev.clientX - startClientX, ev.clientY - startClientY) > 10) { stopCreator(); return; }
               const curRatioX = Math.max(0.02, Math.min(0.96, (ev.clientX - rect.left) / Math.max(1, rect.width)));
               const curRatioY = Math.max(0.02, Math.min(0.96, (ev.clientY - rect.top) / Math.max(1, rect.height)));
               const wPx = Math.abs(curRatioX - startRatioX) * cw;
@@ -6624,9 +6783,7 @@
             };
 
             const onUp = (ev) => {
-              window.removeEventListener('pointermove', onMove);
-              window.removeEventListener('pointerup', onUp);
-              if (previewBox && previewBox.parentNode) previewBox.parentNode.removeChild(previewBox);
+              stopCreator();
 
               const curRatioX = Math.max(0.02, Math.min(0.96, (ev.clientX - rect.left) / Math.max(1, rect.width)));
               const finalX = draggedW > 14 ? Math.min(startRatioX, curRatioX) : startRatioX;
@@ -6661,6 +6818,7 @@
 
             window.addEventListener('pointermove', onMove);
             window.addEventListener('pointerup', onUp);
+            window.addEventListener('pointercancel', onCancel);
           }, false);
         };
 
