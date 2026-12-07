@@ -1129,6 +1129,25 @@
       function isPdfCloudRow(r) {
         return Boolean(r && (r.pdf_name || r.pdf_storage_path));
       }
+      // Per-account limits (mirrored by DB triggers in linelux_phase2.sql). Existing over-limit items are kept; only NEW ones are blocked.
+      const QUOTA_MAX_FONTS = 7;
+      const QUOTA_MAX_DOCS = 25;
+      function quotaActiveFonts() { return (state.projects || []).length; }
+      function quotaActiveDocs() { return (state.documents || []).filter(d => !isPdfDocument(d)).length; }
+      function requireFontQuota() {
+        if (quotaActiveFonts() < QUOTA_MAX_FONTS) return true;
+        showToast(state.lang === 'th'
+          ? `คลังฟอนต์เต็มแล้ว (สูงสุด ${QUOTA_MAX_FONTS} ฟอนต์ต่อบัญชี) ลบหรือย้ายฟอนต์ที่ไม่ใช้ลงถังขยะก่อนนะ`
+          : `Font library is full (max ${QUOTA_MAX_FONTS} per account). Move an unused font to trash first.`);
+        return false;
+      }
+      function requireDocQuota() {
+        if (quotaActiveDocs() < QUOTA_MAX_DOCS) return true;
+        showToast(state.lang === 'th'
+          ? `เอกสารเต็มแล้ว (สูงสุด ${QUOTA_MAX_DOCS} ชิ้นต่อบัญชี ไม่นับ PDF) ลบเอกสารที่ไม่ใช้ก่อนนะ`
+          : `Document limit reached (max ${QUOTA_MAX_DOCS} per account, PDFs not counted). Delete an unused one first.`);
+        return false;
+      }
       const PDF_LOCAL_NOTE = {
         th: 'ไฟล์ PDF จะเก็บไว้แค่ในเครื่องนี้นะ ยังไม่ขึ้นคลาวด์ เพราะตอนนี้ที่เก็บข้อมูลของทีมพัฒนายังงบน้อยอยู่ เลยเปิดจากเครื่องอื่นจะไม่เห็นไฟล์นี้ และถ้าล้างข้อมูลเบราว์เซอร์ ไฟล์ PDF จะหายไปด้วย',
         en: "PDFs are kept on this device only — they're not uploaded to the cloud yet (our dev storage budget is tight right now). You won't see this PDF on other devices, and clearing your browser data will remove it."
@@ -1517,7 +1536,6 @@
           paper_style: doc.paperStyle || 'blank',
           preview_size: Number(doc.previewSize) || 28,
           pdf_storage_path: pdfStoragePath,
-          thumb_data_url: (doc.thumbDataUrl && doc.thumbDataUrl.length < 180000) ? doc.thumbDataUrl : null,
           deleted_at: deletedAt,
           updated_at: nowIso
         };
@@ -1568,10 +1586,15 @@
         return { rows: res.data || [], error: res.error };
       }
 
+      // Explicit column lists: thumbnails (thumb_data_url) stay local-only and are never downloaded.
+      const CLOUD_ROW_COLUMNS = {
+        font_projects: 'id,user_id,name,family_name,style_name,designer,version,stroke_width,source_type,ttf_base64,ttf_family,created_at,updated_at,deleted_at',
+        studio_documents: 'id,user_id,title,content_html,textboxes,pdf_name,pdf_storage_path,is_a4_mode,paper_style,preview_size,created_at,updated_at,deleted_at'
+      };
       async function fetchCloudRowsByIds(table, ids) {
         const out = [];
         for (let i = 0; i < ids.length; i += 40) {
-          const { data, error } = await supabaseClient.from(table).select('*').eq('user_id', currentUser.id).in('id', ids.slice(i, i + 40));
+          const { data, error } = await supabaseClient.from(table).select(CLOUD_ROW_COLUMNS[table] || '*').eq('user_id', currentUser.id).in('id', ids.slice(i, i + 40));
           if (error) return { rows: out, error };
           if (Array.isArray(data)) out.push(...data);
         }
@@ -1657,7 +1680,7 @@
         if (full.error) return { changed, error: 'font_projects: ' + formatSyncError(full.error) };
         const drawnRows = full.rows.filter(r => r.source_type !== 'ttf');
         const glyphResults = await Promise.all(drawnRows.map(r =>
-          selectAllPaged(() => supabaseClient.from('glyphs').select('*').eq('project_id', r.id).order('codepoint'))
+          selectAllPaged(() => supabaseClient.from('glyphs').select('codepoint,character,category,canvas_width,canvas_height,strokes,is_completed,updated_at').eq('project_id', r.id).order('codepoint'))
         ));
         const glyphsByProj = new Map();
         for (let i = 0; i < drawnRows.length; i++) {
@@ -1821,7 +1844,7 @@
               pdfStoragePath: dr.pdf_storage_path || (L && L.pdfStoragePath) || '',
               pdfPageCount: (samePdf && L && L.pdfPageCount) || 0,
               pdfBytes: (samePdf && L && L.pdfBytes) || null,
-              thumbDataUrl: dr.thumb_data_url || (L && L.thumbDataUrl) || '',
+              thumbDataUrl: (L && L.thumbDataUrl) || '',
               createdAt: (L && L.createdAt) || dr.created_at || dr.updated_at,
               updatedAt: dr.updated_at || new Date().toISOString()
             };
@@ -2095,7 +2118,7 @@
       // Live sync: Supabase Realtime (if enabled on the tables) + light polling fallback while the app is visible
       let cloudRealtimeChannel = null;
       let cloudRealtimeStatus = 'off';
-      const LINELUX_SYNC_BUILD = 'sync-7';
+      const LINELUX_SYNC_BUILD = 'sync-8';
       let cloudPollTimer = null;
       let cloudRealtimeKick = null;
       function stopCloudLiveSync() {
@@ -4315,6 +4338,7 @@
               const file = e.target.files[0]; if (!file) return;
               const lower = file.name.toLowerCase();
               if (lower.endsWith('.json')) {
+                if (!requireFontQuota()) { e.target.value = ''; return; }
                 try {
                   const parsed = JSON.parse(await file.text());
                   const baseName = parsed.name || parsed.family_name || file.name.replace(/\.json$/i, '');
@@ -4336,6 +4360,7 @@
                   showToast(state.lang === 'th' ? 'ไฟล์ JSON ไม่ถูกต้อง' : 'Invalid JSON file');
                 }
               } else if (lower.endsWith('.ttf') || lower.endsWith('.otf')) {
+                if (!requireFontQuota()) { e.target.value = ''; return; }
                 try {
                   const buf = await file.arrayBuffer();
                   const bytes = new Uint8Array(buf);
@@ -4370,6 +4395,7 @@
               });
             }));
             main.querySelectorAll('[data-dup]').forEach(b => b.addEventListener('click', () => {
+              if (!requireFontQuota()) return;
               const orig = state.projects.find(x => x.id === b.getAttribute('data-dup'));
               const copy = JSON.parse(JSON.stringify(orig));
               copy.id = 'proj_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
@@ -4470,6 +4496,7 @@
             if (kind === 'project') {
               const item = (state.trash.projects || []).find(x => x.id === id);
               if (!item) return;
+              if (!requireFontQuota()) return;
               const restored = { ...item, updatedAt: nowIso };
               delete restored.deletedAt;
               state.trash.projects = state.trash.projects.filter(x => x.id !== id);
@@ -4481,6 +4508,7 @@
             } else {
               const item = (state.trash.documents || []).find(x => x.id === id);
               if (!item) return;
+              if (!isPdfDocument(item) && !requireDocQuota()) return;
               const restored = { ...item, updatedAt: nowIso };
               delete restored.deletedAt;
               state.trash.documents = state.trash.documents.filter(x => x.id !== id);
@@ -4623,6 +4651,7 @@
       }
 
       function openNewProjectModal() {
+        if (!requireFontQuota()) return;
         const overlay = document.getElementById('modalOverlay'), card = document.getElementById('modalCard');
         setModalMaxWidth('max-w-md');
         const idx = state.projects.length + 1;
@@ -5108,6 +5137,7 @@
         const titleInputEl = document.getElementById('newDocTitleInput');
         card.querySelectorAll('[data-new-paper-style]').forEach(btn => btn.addEventListener('click', () => {
           const customName = titleInputEl ? titleInputEl.value.trim() : '';
+          if (!requireDocQuota()) { close(); return; }
           state.paperStyle = btn.getAttribute('data-new-paper-style') || 'blank';
           close();
           createNewBlankDocumentTab(customName);
