@@ -444,21 +444,87 @@
       const TONE_MARKS = new Set([0x0E48, 0x0E49, 0x0E4A, 0x0E4B, 0x0E4C, 0x0E4E]);
       const BELOW_MARKS = new Set([0x0E38, 0x0E39, 0x0E3A]);
       const TALL_ASCENDERS = new Set([0x0E1B, 0x0E1D, 0x0E1F, 0x0E2C]);
-      // ---- Thai upper-mark placement (OpenType Thai shaping conventions) ----
-      // X: anchored on the base consonant's real ink box. Default = right stem (top-right corner);
-      //    ป ฝ ฟ ฬ: shift left to dodge the tall right tail; ง จ ร ว (narrow, no right stem): near centre.
-      // Y: level 1 = just above the consonant head; tones go to level 2 above an upper vowel or ำ.
-      const THAI_TALL_RIGHT_BASES = new Set([0x0E1B, 0x0E1D, 0x0E1F, 0x0E2C]); // ป ฝ ฟ ฬ
-      const THAI_NARROW_MID_BASES = new Set([0x0E07, 0x0E08, 0x0E23, 0x0E27]);  // ง จ ร ว
-      const THAI_MARK_X = { def: 0.78, tallRight: 0.40, narrow: 0.56, maiHanAkatShift: -0.06 };
-      const THAI_MARK_GAP_EM = 0.05;          // space between stacked parts, in em
-      const THAI_MARK_RIGHT_OVERHANG_EM = 0.04; // a mark may pass the right stem by this much at most
-      function thaiMarkAnchorRatio(baseCp, markCp) {
-        let r = THAI_MARK_X.def;
-        if (THAI_TALL_RIGHT_BASES.has(baseCp)) r = THAI_MARK_X.tallRight;
-        else if (THAI_NARROW_MID_BASES.has(baseCp)) r = THAI_MARK_X.narrow;
-        if (markCp === 0x0E31) r += THAI_MARK_X.maiHanAkatShift; // ั: its right tail lands on the stem
-        return r;
+      // ---- Thai upper-mark placement v2 (marks-2) — anchored on the handwriting's real strokes ----
+      // All distances are in em (= font size × glyph scale). Points are stroke centre-lines, so the
+      // "right stem" is the right-most point of the consonant's head zone.
+      const THAI_MARKS_BUILD = 'marks-2';
+      const THAI_TALL_RIGHT_BASES = new Set([0x0E1B, 0x0E1D, 0x0E1F, 0x0E2C]);   // ป ฝ ฟ ฬ — dodge the tall tail
+      const THAI_CENTER_RATIO_BASES = new Map([
+        [0x0E07, 0.60],  // ง — over the curl
+        [0x0E23, 0.55],  // ร
+        [0x0E27, 0.55],  // ว
+        [0x0E2D, 0.70],  // อ (closed head)
+        [0x0E2E, 0.70]   // ฮ
+      ]);
+      const THAI_NARROW_TONES = new Set([0x0E48, 0x0E47, 0x0E4C, 0x0E4D]);       // ่ ็ ์ ํ  → centre on the stem
+      const THAI_WIDE_TONES = new Set([0x0E49, 0x0E4A, 0x0E4B, 0x0E4E]);         // ้ ๊ ๋ ๎  → right edge on the stem
+      const THAI_UPPER_VOWELS = new Set([0x0E31, 0x0E34, 0x0E35, 0x0E36, 0x0E37]); // ั ิ ี ึ ื → right edge on the stem
+      const THAI_MARK = {
+        gapLevel1: 0.07,      // tone/vowel bottom ↔ consonant head
+        gapLevel2: 0.05,      // tone bottom ↔ upper vowel / nikhahit top
+        gapMin: 0.02,         // smallest vertical gap allowed when pushing under the ascender ceiling
+        overhangLevel1: 0.02, // how far a level-1 mark may pass the stem (keeps clear of the next letter)
+        overhangLevel2: 0.03, // how far a level-2 tone may pass the upper vowel's right end
+        tailGap: 0.06,        // clearance from the tail of ป ฝ ฟ ฬ
+        jitter: 0.02          // natural hand variation (scaled by Thai variation intensity)
+      };
+      // Deterministic per-glyph noise in [-1, 1] (does not consume the layout RNG, so glyph choices stay stable)
+      function thaiMarkNoise(seed, n, axis) {
+        const v = Math.sin((Number(seed) || 1) * 12.9898 + n * 78.233 + axis * 37.719) * 43758.5453;
+        return (v - Math.floor(v)) * 2 - 1;
+      }
+      // Measure a consonant's anchors from its strokes (all values in absolute layout px)
+      function measureThaiBaseAnchors(strokes, cp, x, y, minX, maxX, chCanvas, scale, guides) {
+        const headZoneTop = guides.xHeight * chCanvas;
+        const baselineC = guides.baseline * chCanvas;
+        const toX = (cx) => x + (cx - minX) * scale;
+        const toY = (cy) => y - (baselineC - cy) * scale;
+        const out = { inkLeft: x, inkRight: x + (maxX - minX) * scale, headTopY: toY(headZoneTop), stemX: x + (maxX - minX) * scale, tailLeftX: null };
+        if (!strokes || !strokes.length || !isFinite(minX)) return out;
+        const midX = (minX + maxX) / 2;
+        const tailMargin = chCanvas * 0.05;
+        let stemC = -Infinity, headC = Infinity, tailC = Infinity;
+        strokes.forEach(st => st.points.forEach(p => {
+          const isTail = THAI_TALL_RIGHT_BASES.has(cp) && p.x > midX && p.y < headZoneTop - tailMargin;
+          if (isTail) { if (p.x < tailC) tailC = p.x; return; }
+          if (p.y < headC) headC = p.y;
+          if (p.y >= headZoneTop - tailMargin && p.y <= baselineC + tailMargin && p.x > stemC) stemC = p.x;
+        }));
+        if (isFinite(headC)) out.headTopY = toY(headC);
+        if (isFinite(stemC)) out.stemX = toX(stemC);
+        if (isFinite(tailC)) out.tailLeftX = toX(tailC);
+        return out;
+      }
+      // Horizontal rule → returns the mark's centre-line centre X (absolute px)
+      function placeThaiMarkX(base, markCp, markW, em, level2) {
+        const right = (r) => r - markW / 2;
+        const tallRightLimit = () => {
+          const tail = base.tailLeftX != null ? base.tailLeftX : base.inkLeft + (base.inkRight - base.inkLeft) * 0.75;
+          return tail - em * THAI_MARK.tailGap;
+        };
+        if (level2 && base.upperRightX != null) {
+          // Over the right end of the upper vowel, but never further right than the consonant allows (keeps clear of the next letter)
+          let r = base.upperRightX + em * THAI_MARK.overhangLevel2;
+          if (THAI_TALL_RIGHT_BASES.has(base.cp)) r = Math.min(r, tallRightLimit());
+          else if (!THAI_CENTER_RATIO_BASES.has(base.cp)) r = Math.min(r, base.stemX + em * THAI_MARK.overhangLevel2);
+          return right(r);
+        }
+        if (THAI_TALL_RIGHT_BASES.has(base.cp)) return right(tallRightLimit());
+        const ratio = THAI_CENTER_RATIO_BASES.get(base.cp);
+        if (ratio != null) {
+          const c = base.inkLeft + (base.inkRight - base.inkLeft) * ratio;
+          if (THAI_NARROW_TONES.has(markCp) || !(base.cp === 0x0E2D || base.cp === 0x0E2E)) return c;
+          return Math.min(c, right(base.stemX + em * THAI_MARK.overhangLevel1)); // อ ฮ: wide marks keep to the right edge
+        }
+        if (THAI_NARROW_TONES.has(markCp)) return base.stemX;
+        return right(base.stemX + em * THAI_MARK.overhangLevel1); // wide tones + upper vowels
+      }
+      // Vertical rule → returns the mark's bottom Y (absolute px), pushed under the ascender line when possible
+      function placeThaiMarkBottom(refTopY, gapEm, markH, em, ceilingY) {
+        let bottom = refTopY - em * gapEm;
+        const over = ceilingY - (bottom - markH);
+        if (over > 0) bottom += Math.min(over, em * Math.max(0, gapEm - THAI_MARK.gapMin));
+        return bottom;
       }
 
       function buildSpecs(chars, category) {
@@ -2998,19 +3064,28 @@
                   const mScale = em / Math.max(mCanvasH * (guides.baseline - guides.ascender), 1);
                   const markW = (mMaxX - mMinX) * mScale;
                   const markH = (mMaxY - mMinY) * mScale;
-                  const baseW = Math.max(activeBase.inkRight - activeBase.inkLeft, 1);
-                  let centerX = activeBase.inkLeft + baseW * thaiMarkAnchorRatio(activeBase.cp, cp);
-                  if (!THAI_TALL_RIGHT_BASES.has(activeBase.cp) && !THAI_NARROW_MID_BASES.has(activeBase.cp)) {
-                    const maxRight = activeBase.inkRight + em * THAI_MARK_RIGHT_OVERHANG_EM;
-                    if (centerX + markW / 2 > maxRight) centerX = maxRight - markW / 2;
-                  }
-                  const gap = em * THAI_MARK_GAP_EM;
+                  const level2 = isTone && isToneStacked;
+                  const ceilingY = activeBase.baselineY - em; // ascender line
+                  let centerX = placeThaiMarkX(activeBase, cp, markW, em, level2 && activeBase.upperRightX != null);
                   let bottomY;
-                  if (isToneStacked && activeBase.upperTopY != null) bottomY = activeBase.upperTopY - gap;          // level 2 over ั ิ ี ึ ื
-                  else if (isToneStacked) bottomY = activeBase.headTopY - gap - em * 0.22;                          // level 2 over ำ (refined when ำ is placed)
-                  else bottomY = activeBase.headTopY - gap;                                                         // level 1
+                  if (level2 && activeBase.upperTopY != null) bottomY = placeThaiMarkBottom(activeBase.upperTopY, THAI_MARK.gapLevel2, markH, em, ceilingY); // over ั ิ ี ึ ื
+                  else if (level2) bottomY = placeThaiMarkBottom(activeBase.headTopY - em * 0.22, THAI_MARK.gapLevel2, markH, em, ceilingY);           // over ำ (refined when ำ is placed)
+                  else bottomY = placeThaiMarkBottom(activeBase.headTopY, THAI_MARK.gapLevel1, markH, em, ceilingY);                                 // level 1
+                  // Natural hand variation
+                  const jit = THAI_MARK.jitter * em * (activeBase.variationIntensity || 0);
+                  if (jit > 0) {
+                    const n = activeBase.itemIdx * 7 + (activeBase.markSerial++);
+                    centerX += thaiMarkNoise(variation.seed, n, 1) * jit;
+                    bottomY += thaiMarkNoise(variation.seed, n, 2) * jit;
+                  }
+                  if (THAI_UPPER_VOWELS.has(cp) || cp === 0x0E47) {
+                    activeBase.upperRightX = Math.max(activeBase.upperRightX == null ? -Infinity : activeBase.upperRightX, centerX + markW / 2);
+                  }
                   activeBase.upperTopY = Math.min(activeBase.upperTopY == null ? Infinity : activeBase.upperTopY, bottomY - markH);
-                  markPlacement = { markDX: (centerX - activeBase.xCenter) / em, markBottomDY: (bottomY - activeBase.baselineY) / em, markMaxY: mMaxY };
+                  markPlacement = {
+                    markDX: (centerX - activeBase.xCenter) / em, markBottomDY: (bottomY - activeBase.baselineY) / em,
+                    markMaxY: mMaxY, markMinY: mMinY, markWEm: markW / em, markHEm: markH / em
+                  };
                 }
                 items.push({
                   ...(markPlacement || {}),
@@ -3086,14 +3161,22 @@
                     prevIt.stackAboveVowel = true;
                     prevIt.stackAboveSaraAm = true;
                     if (typeof prevIt.markBottomDY === 'number' && selectedInst && selectedInst.strokes && selectedInst.strokes.length) {
-                      let saTop = Infinity;
-                      selectedInst.strokes.forEach(st => st.points.forEach(p => { if (p.y < saTop) saTop = p.y; }));
-                      if (isFinite(saTop)) {
+                      // Nikhahit circle = the part of ำ drawn above the x-height line
+                      const xhC = guides.xHeight * chCanvas;
+                      let cTop = Infinity, cL = Infinity, cR = -Infinity, sMinX = Infinity;
+                      selectedInst.strokes.forEach(st => st.points.forEach(p => {
+                        if (p.x < sMinX) sMinX = p.x;
+                        if (p.y < xhC - chCanvas * 0.02) { if (p.y < cTop) cTop = p.y; if (p.x < cL) cL = p.x; if (p.x > cR) cR = p.x; }
+                      }));
+                      if (isFinite(cTop)) {
                         const em = fontSize * activeBase.scaleFactor;
-                        const saTopY = baselineY - (chCanvas * guides.baseline - saTop) * scale;
-                        // Level 2 over ำ: just above the nikhahit circle, never lower than level 1
-                        const target = Math.min(activeBase.headTopY - em * THAI_MARK_GAP_EM, saTopY - em * THAI_MARK_GAP_EM);
-                        prevIt.markBottomDY = (target - activeBase.baselineY) / em;
+                        const saX = cursorX; // ำ's left ink edge after the pull-back above
+                        const circleCX = saX + (((cL + cR) / 2) - sMinX) * scale;
+                        const circleTopY = baselineY - (chCanvas * guides.baseline - cTop) * scale;
+                        const markH = (prevIt.markHEm || 0) * em;
+                        const bottom = placeThaiMarkBottom(Math.min(circleTopY, activeBase.headTopY), THAI_MARK.gapLevel2, markH, em, activeBase.baselineY - em);
+                        prevIt.markBottomDY = (bottom - activeBase.baselineY) / em;
+                        prevIt.markDX = (circleCX - activeBase.xCenter) / em; // tone centred over the nikhahit
                       }
                     }
                   } else if (!prevIt.isCombining) {
@@ -3124,16 +3207,15 @@
 
               const chosenFontKey = selectedInst ? (selectedInst.sourceProjectId || ('inst_' + chosenIdx)) : proj.id;
               placedSpatial.push({ x: x + glyphW * 0.5, y: baselineY, page: currentPage, cp, fontKey: chosenFontKey });
-              // Head top of the consonant (where level-1 marks sit). For ป ฝ ฟ ฬ ignore the tall right tail.
-              let headTopY = y - (guides.baseline - guides.xHeight) * chCanvas * scale;
-              if (selectedInst && selectedInst.strokes && isFinite(minX)) {
-                const cutX = THAI_TALL_RIGHT_BASES.has(cp) ? minX + (maxX - minX) * 0.62 : Infinity;
-                let topCanvasY = Infinity;
-                selectedInst.strokes.forEach(st => st.points.forEach(p => { if (p.x <= cutX && p.y < topCanvasY) topCanvasY = p.y; }));
-                if (isFinite(topCanvasY)) headTopY = y - (chCanvas * guides.baseline - topCanvasY) * scale;
-              }
+              // Anchors measured from this consonant's real strokes (right stem, head top, tail of ป ฝ ฟ ฬ)
+              const anchors = measureThaiBaseAnchors(selectedInst && selectedInst.strokes, cp, x, y, minX, maxX, chCanvas, scale, guides);
+              const baseEm = fontSize * scaleFactor;
+              items[itemIdx].markDebug = {
+                stemDX: (anchors.stemX - x) / baseEm, headDY: (anchors.headTopY - y) / baseEm,
+                tailDX: anchors.tailLeftX != null ? (anchors.tailLeftX - x) / baseEm : null
+              };
               activeBase = { itemIdx, xStart: x, xCenter: x + glyphW * 0.5, baselineY: y, scaleFactor, slantDeg, cp, isThai, hasUpperMark: false, textColor: sc.textColor || null, sourceProjectId: chosenFontKey,
-                inkLeft: x, inkRight: x + glyphW, headTopY, upperTopY: null };
+                ...anchors, upperTopY: null, upperRightX: null, markSerial: 0, variationIntensity: intensity };
               const stepGap = Math.max(-fontSize * 0.06, charSpaceAfter);
               lastAdvanceGap = Math.max(0, stepGap);
               cursorX += glyphW + stepGap;
@@ -3307,6 +3389,8 @@
         // Helper to draw a layout's items with perfect Thai cluster shaping
         const drawLayoutItems = (itemsList, baseFontSize, inkColor, dx = 0, dy = 0, fallbackAlpha = 0.30) => {
           itemsList.forEach(it => { if (it._drawnWithBase) delete it._drawnWithBase; });
+          const debugBases = [];
+          const debugMarkBoxes = [];
           for (let idx = 0; idx < itemsList.length; idx++) {
             const item = itemsList[idx];
             if (item.type !== 'glyph') continue;
@@ -3314,6 +3398,10 @@
             const scale = (baseFontSize * item.scaleFactor) / span;
             const shear = Math.tan((item.slantDeg * Math.PI) / 180);
 
+            if (state.debugMarks && !item.isCombining && item.markDebug) {
+              const em = baseFontSize * item.scaleFactor;
+              debugBases.push({ x: dx + item.x, y: dy + item.baselineY, em, d: item.markDebug, w: item.glyphW });
+            }
             if (item.strokes && item.strokes.length > 0) {
               let offsetX, offsetY, pivotX, pivotY;
               if (item.isCombining) {
@@ -3322,6 +3410,7 @@
                   const em = baseFontSize * item.scaleFactor;
                   offsetX = dx + item.baseCenterX + item.markDX * em - markCenter;
                   offsetY = dy + item.baselineY + item.markBottomDY * em - item.markMaxY * scale;
+                  if (state.debugMarks) debugMarkBoxes.push({ x0: offsetX + item.minX * scale, x1: offsetX + item.maxX * scale, y0: offsetY + (item.markMinY || 0) * scale, y1: offsetY + item.markMaxY * scale });
                 } else {
                   const tallShift = TALL_ASCENDERS.has(item.baseCp) ? -baseFontSize * item.scaleFactor * 0.14 : 0;
                   offsetX = dx + item.baseCenterX - markCenter + tallShift;
@@ -3389,6 +3478,25 @@
               ctx.fillText(clusterText, 0, 0);
               ctx.restore();
             }
+          }
+          if (state.debugMarks && (debugBases.length || debugMarkBoxes.length)) {
+            // Tuning overlay: red = right stem, blue = head top, orange = tail of ป ฝ ฟ ฬ, green = placed mark box
+            ctx.save();
+            ctx.lineWidth = 1;
+            ctx.globalAlpha = 0.85;
+            debugBases.forEach(b => {
+              ctx.strokeStyle = '#FF3B30';
+              ctx.beginPath(); ctx.moveTo(b.x + b.d.stemDX * b.em, b.y - b.em * 1.05); ctx.lineTo(b.x + b.d.stemDX * b.em, b.y); ctx.stroke();
+              ctx.strokeStyle = '#007AFF';
+              ctx.beginPath(); ctx.moveTo(b.x - 2, b.y + b.d.headDY * b.em); ctx.lineTo(b.x + b.w + 2, b.y + b.d.headDY * b.em); ctx.stroke();
+              if (b.d.tailDX != null) {
+                ctx.strokeStyle = '#FF9500';
+                ctx.beginPath(); ctx.moveTo(b.x + b.d.tailDX * b.em, b.y - b.em * 1.05); ctx.lineTo(b.x + b.d.tailDX * b.em, b.y); ctx.stroke();
+              }
+            });
+            ctx.strokeStyle = '#34C759';
+            debugMarkBoxes.forEach(m => ctx.strokeRect(m.x0, m.y0, Math.max(1, m.x1 - m.x0), Math.max(1, m.y1 - m.y0)));
+            ctx.restore();
           }
         };
 
@@ -7742,7 +7850,11 @@
                       <div class="text-xs text-[#6E6E73] truncate">${currentUser.email || ''}</div>
                     </div>
                   </div>
-                  <div class="text-[10px] leading-relaxed text-[#8E8E93]">${LINELUX_SYNC_BUILD} · ${state.lang === 'th' ? 'ซิงก์ล่าสุด' : 'last sync'} ${lastCloudPullAt ? new Date(lastCloudPullAt).toLocaleTimeString() : '-'} · Realtime: ${cloudRealtimeStatus === 'SUBSCRIBED' ? 'on' : (state.lang === 'th' ? 'ปิด (เช็กทุก 8 วินาที)' : 'off (polling every 8s)')}${lastCloudSyncError ? ' · ' + String(lastCloudSyncError).replace(/[<>&]/g, '') : ''}</div>
+                  <label class="flex items-center gap-2 text-[11px] text-[#6E6E73] select-none cursor-pointer">
+                    <input id="debugMarksToggle" type="checkbox" class="accent-[#1D1D1F]" ${state.debugMarks ? 'checked' : ''}>
+                    <span>${state.lang === 'th' ? 'แสดงเส้นช่วยวางสระบน/วรรณยุกต์ (ดีบัก)' : 'Show Thai mark placement guides (debug)'}</span>
+                  </label>
+                  <div class="text-[10px] leading-relaxed text-[#8E8E93]">${LINELUX_SYNC_BUILD} · ${THAI_MARKS_BUILD} · ${state.lang === 'th' ? 'ซิงก์ล่าสุด' : 'last sync'} ${lastCloudPullAt ? new Date(lastCloudPullAt).toLocaleTimeString() : '-'} · Realtime: ${cloudRealtimeStatus === 'SUBSCRIBED' ? 'on' : (state.lang === 'th' ? 'ปิด (เช็กทุก 8 วินาที)' : 'off (polling every 8s)')}${lastCloudSyncError ? ' · ' + String(lastCloudSyncError).replace(/[<>&]/g, '') : ''}</div>
                   <div class="grid grid-cols-2 gap-2.5 pt-1">
                     <button id="syncNowBtn" type="button" class="px-4 py-2.5 rounded-xl bg-[#1D1D1F] text-white text-xs font-medium hover:bg-black transition-colors">${state.lang === 'th' ? 'ซิงก์ฟอนต์ตอนนี้' : 'Sync Fonts Now'}</button>
                     <button id="logoutBtn" type="button" class="px-4 py-2.5 rounded-xl border border-[#D2D2D7] text-[#1D1D1F] text-xs font-medium hover:bg-[#F5F5F7] transition-colors">${state.lang === 'th' ? 'ออกจากระบบ' : 'Sign Out'}</button>
@@ -7819,6 +7931,14 @@
         const backBtn = document.getElementById('backToStudioFromLogin');
         if (backBtn) backBtn.addEventListener('click', () => { state.tab = 'preview'; renderAll(); });
 
+        const debugMarksToggle = document.getElementById('debugMarksToggle');
+        if (debugMarksToggle) debugMarksToggle.addEventListener('change', () => {
+          state.debugMarks = debugMarksToggle.checked;
+          saveState(true);
+          showToast(state.lang === 'th'
+            ? (state.debugMarks ? 'เปิดเส้นช่วยแล้ว — ดูได้ในหน้าสตูดิโอเอกสาร' : 'ปิดเส้นช่วยแล้ว')
+            : (state.debugMarks ? 'Guides on — see the document studio' : 'Guides off'));
+        });
         const syncBtn = document.getElementById('syncNowBtn');
         if (syncBtn) syncBtn.addEventListener('click', async () => {
           syncBtn.disabled = true;
