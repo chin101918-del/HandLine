@@ -1943,6 +1943,7 @@
             return { ok: false, error: e };
           }
 
+          lastSyncVersionKey = syncVersionKeyFromStamps(sp.rows, sd.rows);
           const pr = await pullProjectsFromCloud(sp.rows, fetchStartedAt);
           const dr = await pullDocumentsFromCloud(sd.rows, fetchStartedAt);
           if (pr.error || dr.error) lastCloudSyncError = pr.error || dr.error;
@@ -1985,6 +1986,9 @@
             if (lastCloudSyncError) showToast((state.lang === 'th' ? 'ซิงก์บางส่วนไม่สำเร็จ: ' : 'Partial sync error: ') + lastCloudSyncError);
             else showToast(state.lang === 'th' ? 'ซิงก์ฟอนต์ เอกสาร และถังขยะจากบัญชี Google แล้ว' : 'Synced fonts, documents, and trash from Google account');
           }
+          // If anything failed (or we pushed), make the next light check run a full sync to retry / settle
+          cloudPushOutstanding = Boolean(lastCloudSyncError);
+          if (pushed) lastSyncVersionKey = '';
           return { ok: !lastCloudSyncError, error: lastCloudSyncError || null, changed };
         } catch (err) {
           lastCloudSyncError = formatSyncError(err);
@@ -2043,15 +2047,55 @@
 
       function scheduleAutoCloudSync(immediate = false) {
         if (!supabaseClient || !currentUser) return;
+        cloudPushOutstanding = true;
         clearTimeout(allCloudSyncTimer);
         if (immediate) runCloudSync({ silent: true });
         else allCloudSyncTimer = setTimeout(() => runCloudSync({ silent: true }), 1200);
       }
 
-      // Live sync: Supabase Realtime (if enabled on the tables) + polling fallback while the app is visible
+      // ---- Light change check (sync-7) -------------------------------------------------------------
+      // sync_version() returns max(updated_at) + row count of this account's fonts and documents (~150 bytes).
+      // Full sync (stamp fetch) only runs when that changed, or when this device still has unsent changes.
+      const CLOUD_CHECK_MS_REALTIME_ON = 5 * 60 * 1000;  // Realtime delivers changes; this is just a safety net (permanent deletes)
+      const CLOUD_CHECK_MS_REALTIME_OFF = 60 * 1000;     // no Realtime connection (e.g. >200 concurrent on the free plan)
+      let lastCloudCheckAt = 0;
+      let lastSyncVersionKey = '';
+      let syncVersionRpcMissing = false;
+      let cloudPushOutstanding = false;
+      let cloudLightCheckInFlight = false;
+      function syncVersionKey(pMax, pCnt, dMax, dCnt) {
+        return [tsMs(pMax), Number(pCnt) || 0, tsMs(dMax), Number(dCnt) || 0].join('|');
+      }
+      function syncVersionKeyFromStamps(projRows, docRows) {
+        const maxOf = (rows) => rows.reduce((m, r) => Math.max(m, tsMs(r.updated_at)), 0);
+        return syncVersionKey(maxOf(projRows) || null, projRows.length, maxOf(docRows) || null, docRows.length);
+      }
+      async function lightCloudCheck() {
+        if (!supabaseClient || !currentUser || cloudSyncPromise || cloudLightCheckInFlight) return;
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+        lastCloudCheckAt = Date.now();
+        if (cloudPushOutstanding || syncVersionRpcMissing || !lastSyncVersionKey) { runCloudSync({ silent: true }); return; }
+        cloudLightCheckInFlight = true;
+        try {
+          const { data, error } = await supabaseClient.rpc('sync_version');
+          if (error) {
+            if (error.code === 'PGRST202' || error.code === '42883' || /sync_version/i.test(String(error.message || ''))) syncVersionRpcMissing = true;
+            runCloudSync({ silent: true });
+            return;
+          }
+          const v = data || {};
+          if (syncVersionKey(v.p_max, v.p_cnt, v.d_max, v.d_cnt) !== lastSyncVersionKey) runCloudSync({ silent: true });
+        } catch (_) {
+          runCloudSync({ silent: true });
+        } finally {
+          cloudLightCheckInFlight = false;
+        }
+      }
+
+      // Live sync: Supabase Realtime (if enabled on the tables) + light polling fallback while the app is visible
       let cloudRealtimeChannel = null;
       let cloudRealtimeStatus = 'off';
-      const LINELUX_SYNC_BUILD = 'sync-6';
+      const LINELUX_SYNC_BUILD = 'sync-7';
       let cloudPollTimer = null;
       let cloudRealtimeKick = null;
       function stopCloudLiveSync() {
@@ -2078,10 +2122,12 @@
             .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_documents', filter: 'user_id=eq.' + uid }, kick)
             .subscribe((status) => { cloudRealtimeStatus = String(status || 'unknown'); });
         } catch (_) { cloudRealtimeChannel = null; cloudRealtimeStatus = 'error'; }
-        // Polling is the guaranteed path (Realtime needs table publication enabled): check every 8s while the app is visible
+        // Light polling while visible: every 60s without Realtime, every 5 min with it
         cloudPollTimer = setInterval(() => {
-          if (currentUser && document.visibilityState === 'visible' && Date.now() - lastCloudPullAt > 6000) runCloudSync({ silent: true });
-        }, 8000);
+          if (!currentUser || document.visibilityState !== 'visible') return;
+          const every = cloudRealtimeStatus === 'SUBSCRIBED' ? CLOUD_CHECK_MS_REALTIME_ON : CLOUD_CHECK_MS_REALTIME_OFF;
+          if (Date.now() - Math.max(lastCloudCheckAt, lastCloudPullAt) >= every) lightCloudCheck();
+        }, 15000);
       }
 
       // Pull when returning to this tab/device
@@ -2089,11 +2135,12 @@
         window.__lineluxCloudFocusSync = true;
         const maybePullOnResume = () => {
           if (!supabaseClient || !currentUser || document.visibilityState !== 'visible') return;
-          if (Date.now() - lastCloudPullAt < 5000) return;
-          runCloudSync({ silent: true });
+          if (Date.now() - Math.max(lastCloudCheckAt, lastCloudPullAt) < 5000) return;
+          lightCloudCheck();
         };
         document.addEventListener('visibilitychange', maybePullOnResume);
         window.addEventListener('focus', maybePullOnResume);
+        window.addEventListener('online', () => { if (supabaseClient && currentUser) runCloudSync({ silent: true }); });
         window.addEventListener('pointerdown', () => { window.__lineluxPointerDown = Date.now(); }, true);
         const releasePointer = () => {
           window.__lineluxPointerDown = 0;
@@ -7854,7 +7901,7 @@
                       <div class="text-xs text-[#6E6E73] truncate">${currentUser.email || ''}</div>
                     </div>
                   </div>
-                  <div class="text-[10px] leading-relaxed text-[#8E8E93]">${LINELUX_SYNC_BUILD} · ${THAI_MARKS_BUILD} · ${state.lang === 'th' ? 'ซิงก์ล่าสุด' : 'last sync'} ${lastCloudPullAt ? new Date(lastCloudPullAt).toLocaleTimeString() : '-'} · Realtime: ${cloudRealtimeStatus === 'SUBSCRIBED' ? 'on' : (state.lang === 'th' ? 'ปิด (เช็กทุก 8 วินาที)' : 'off (polling every 8s)')}${lastCloudSyncError ? ' · ' + String(lastCloudSyncError).replace(/[<>&]/g, '') : ''}</div>
+                  <div class="text-[10px] leading-relaxed text-[#8E8E93]">${LINELUX_SYNC_BUILD} · ${THAI_MARKS_BUILD} · ${state.lang === 'th' ? 'ซิงก์ล่าสุด' : 'last sync'} ${lastCloudPullAt ? new Date(lastCloudPullAt).toLocaleTimeString() : '-'} · Realtime: ${cloudRealtimeStatus === 'SUBSCRIBED' ? 'on' : (state.lang === 'th' ? 'ปิด (เช็กทุก 60 วินาที)' : 'off (checking every 60s)')}${lastCloudSyncError ? ' · ' + String(lastCloudSyncError).replace(/[<>&]/g, '') : ''}</div>
                   <div class="grid grid-cols-2 gap-2.5 pt-1">
                     <button id="syncNowBtn" type="button" class="px-4 py-2.5 rounded-xl bg-[#1D1D1F] text-white text-xs font-medium hover:bg-black transition-colors">${state.lang === 'th' ? 'ซิงก์ฟอนต์ตอนนี้' : 'Sync Fonts Now'}</button>
                     <button id="logoutBtn" type="button" class="px-4 py-2.5 rounded-xl border border-[#D2D2D7] text-[#1D1D1F] text-xs font-medium hover:bg-[#F5F5F7] transition-colors">${state.lang === 'th' ? 'ออกจากระบบ' : 'Sign Out'}</button>
