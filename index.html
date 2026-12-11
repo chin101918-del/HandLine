@@ -2180,7 +2180,7 @@
       // Live sync: Supabase Realtime (if enabled on the tables) + light polling fallback while the app is visible
       let cloudRealtimeChannel = null;
       let cloudRealtimeStatus = 'off';
-      const LINELUX_SYNC_BUILD = 'sync-8 · tb-2 · exp-1 · a-2 · ui-6';
+      const LINELUX_SYNC_BUILD = 'sync-8 · tb-2 · exp-1 · a-2 · ui-7';
       let cloudPollTimer = null;
       let cloudRealtimeKick = null;
       function stopCloudLiveSync() {
@@ -6009,8 +6009,8 @@ ${isGuest ? `
                 </div>` : ''}
                 <div id="studioRightScroll" class="${isGuest ? 'flex-1 min-h-0' : 'md:flex-1 md:min-h-0'} ${isZoomablePaper ? (isGuest ? 'overflow-auto' : 'overflow-x-auto md:overflow-auto') : (isGuest ? 'overflow-y-auto' : 'md:overflow-y-auto') + ' overflow-x-hidden'} scrollbar-thin ${(isPaperMode || isPaginatedEdit) ? (isGuest ? 'bg-[#EAEAEF] p-4 sm:p-6 flex flex-col items-center gap-6' : 'pt-1 pb-8 px-1 flex flex-col items-start gap-6') : ''}">
                   ${loadedPdfDoc ? `
-                    <div id="pdfZoomSizer" class="mx-auto shrink-0" style="width:100%; max-width:794px;">
-                      <div id="pdfZoomStack" class="flex flex-col items-center gap-5 origin-top-left" style="width:100%; max-width:794px; will-change:transform; transition:transform 0.16s cubic-bezier(0.22,1,0.36,1);">
+                    <div id="pdfZoomSizer" class="mx-auto shrink-0 ${isGuest ? '' : 'overflow-hidden'}" style="width:100%; max-width:794px;">
+                      <div id="pdfZoomStack" class="flex flex-col items-center gap-5 origin-top-left" style="width:${isGuest ? '100%' : '794px'}; max-width:794px; will-change:transform; transition:transform 0.16s cubic-bezier(0.22,1,0.36,1);">
                         ${Array.from({ length: loadedPdfPageCount }, (_, idx) => {
                           const pNum = idx + 1;
                           return `
@@ -6077,18 +6077,19 @@ ${isGuest ? `
           if (main.querySelector(`[data-pdf-canvas="${p}"]`)) { redrawPageCanvas(p); }
         } : null;
         // Scale that fits one real-size sheet into the right column (never above 100%)
+        // PDF pages are laid out at 794px (like A4) and scaled, so the zoom base never depends on the zoomed box itself
+        const zoomBaseWidth = () => loadedPdfDoc ? 794 : a4Dims().w;
         const computeA4Fit = () => {
-          if (loadedPdfDoc || !isPaginatedEdit) return 1;
+          if (isGuest || (!loadedPdfDoc && !isPaginatedEdit)) return 1;
           const sc = document.getElementById('studioRightScroll');
           if (!sc) return 1;
           const cs = getComputedStyle(sc);
           const avail = sc.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 2;
-          return Math.max(0.2, Math.min(1, avail / a4Dims().w));
+          return Math.max(0.2, Math.min(1, avail / zoomBaseWidth()));
         };
         // Visual scale of the pages = fit × user zoom (A4 preview) — used to convert pointer deltas to page px
         const getPageScale = () => {
-          if (loadedPdfDoc) return pdfZoom || 1;
-          if (!isPaginatedEdit) return 1;
+          if (!loadedPdfDoc && !isPaginatedEdit) return 1;
           return computeA4Fit() * (pdfZoom || 1);
         };
         let applyZoomRef = null;   // set by the zoom block below (keeps fit × zoom after re-layouts)
@@ -8169,7 +8170,7 @@ ${isGuest ? `
           const zoomInBtn = document.getElementById('pdfZoomInBtn');
 
           const applyPdfZoom = (nextZoom, instant = false, focusClientX = null, focusClientY = null, showBadge = true) => {
-            const fitK = loadedPdfDoc ? 1 : computeA4Fit();
+            const fitK = computeA4Fit();
             const oldZoom = (pdfZoom || 1.0) * fitK;
             const clamped = Math.max(0.5, Math.min(4, Number(nextZoom.toFixed(3))));
             pdfZoom = clamped;
@@ -8189,7 +8190,7 @@ ${isGuest ? `
 
             zoomStack.style.setProperty('--pdf-zoom', String(pdfZoom));
             zoomStack.style.transition = instant ? 'none' : 'transform 0.14s cubic-bezier(0.22,1,0.36,1)';
-            const baseW = zoomStack.offsetWidth || 794;
+            const baseW = zoomStack.offsetWidth || zoomBaseWidth();   // unscaled width (fixed px, not % of the sizer)
             const baseH = zoomStack.offsetHeight || 1123;
             zoomStack.style.transform = `scale(${effZoom})`;
             zoomSizer.style.maxWidth = 'none';
@@ -8283,7 +8284,7 @@ ${isGuest ? `
             ['gesturestart', 'gesturechange'].forEach(t => zoomScroll.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
           }
           requestAnimationFrame(() => applyPdfZoom(pdfZoom, true, null, null, false));
-          if (!loadedPdfDoc && rightScrollEl && window.ResizeObserver) {
+          if (rightScrollEl && window.ResizeObserver) {
             let lastW = 0;
             const ro = new ResizeObserver(() => {
               if (!document.body.contains(rightScrollEl)) { ro.disconnect(); return; }
