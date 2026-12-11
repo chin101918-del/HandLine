@@ -414,7 +414,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-11.1';   // must match /version.json → { "build": "..." }
+      const LINELUX_APP_BUILD = '2026-12-11.2';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -652,7 +652,15 @@
         { id: 'cream',       th: 'ถนอมสายตา',   en: 'Warm Cream',  descTh: 'กระดาษครีมอุ่นพร้อมเส้นบรรทัด', descEn: 'Warm cream ruled paper', bg: '#FCF9F0' }
       ];
 
+      // Paper orientation is stored as a suffix on the style id ("lined@landscape") so no new DB column is needed.
+      function paperIsLandscape(styleId) { return /@landscape$/.test(String(styleId || '')); }
+      function withPaperOrientation(styleId, landscape) { return normalizePaperStyleId(styleId) + (landscape ? '@landscape' : ''); }
+      function a4Dims(styleId) {
+        const land = paperIsLandscape(styleId === undefined ? state.paperStyle : styleId);
+        return land ? { w: 1123, h: 794 } : { w: 794, h: 1123 };
+      }
       function normalizePaperStyleId(styleId) {
+        styleId = String(styleId || '').replace(/@.*$/, '');
         if (styleId === 'cornell') return 'lined_plain';
         return PAPER_TEMPLATES.some(t => t.id === styleId) ? styleId : 'blank';
       }
@@ -680,7 +688,7 @@
       // Unified geometry helper so handwritten baselines & left margins ALWAYS align with the chosen paper!
       function getPaperLayoutMetrics(styleId, maxWidth, fontSize, lineHeight, isPaginated = false) {
         const sid = normalizePaperStyleId(styleId);
-        const a4PageH = Math.round(maxWidth * (297 / 210));
+        const a4PageH = Math.round(maxWidth * (paperIsLandscape(styleId) ? (210 / 297) : (297 / 210)));
         const rawStep = Math.max(22, Math.round(fontSize * lineHeight));
         if (sid === 'lined' || sid === 'cream') {
           const marginLineX = Math.round(Math.max(44, Math.min(92, maxWidth * 0.115)));
@@ -2151,7 +2159,7 @@
       // Live sync: Supabase Realtime (if enabled on the tables) + light polling fallback while the app is visible
       let cloudRealtimeChannel = null;
       let cloudRealtimeStatus = 'off';
-      const LINELUX_SYNC_BUILD = 'sync-8 · tb-2 · exp-1 · a-1';
+      const LINELUX_SYNC_BUILD = 'sync-8 · tb-2 · exp-1 · a-2 · ui-2';
       let cloudPollTimer = null;
       let cloudRealtimeKick = null;
       function stopCloudLiveSync() {
@@ -3462,12 +3470,13 @@
         const dpr = Math.min(4, (window.devicePixelRatio || 1) * zoomDprBoost);
         const isA4 = Boolean(state.a4PreviewMode || canvas._forceA4);
         const parentW = canvas.parentElement ? canvas.parentElement.clientWidth : 0;
-        const width = canvas._forceWidth || Math.max(240, Math.floor(isA4 ? Math.min(parentW || 794, 794) : (parentW ? parentW - 2 : (canvas.clientWidth || 720))));
+        const pageDims = a4Dims(loadedPdfDoc ? '' : state.paperStyle);
+        const width = canvas._forceWidth || ((isA4 && !loadedPdfDoc) ? pageDims.w : Math.max(240, Math.floor(isA4 ? Math.min(parentW || pageDims.w, pageDims.w) : (parentW ? parentW - 2 : (canvas.clientWidth || 720)))));
         const result = precomputedLayout || computePreviewLayout(text, proj, state.variation, fontSize, lineHeight, letterSpacing, state.guides, width, null, ctx, isA4);
         const pageBgForSize = canvas._pdfBgCanvas || loadedPdfBgCanvas;
         const a4Height = (pageBgForSize && loadedPdfDoc)
           ? Math.round(width * (pageBgForSize.height / Math.max(1, pageBgForSize.width)))
-          : Math.round(width * (297 / 210));
+          : Math.round(width * (pageDims.h / pageDims.w));
         // Strict A4 height when in A4 / PDF mode (never stretches past A4!)
         const height = (isA4 || pageBgForSize) ? a4Height : Math.max(360, result.totalHeight);
 
@@ -5673,71 +5682,46 @@
                 </div>
               </div>
             ` : `
-              <!-- Row 1: Full-Access Studio Title (Left) + Prominent Import PDF (Right) -->
-              <div class="shrink-0 flex items-center justify-between gap-3">
+              <!-- Studio header: title (same spot as other pages) + view switch + undo + import + export -->
+              <div class="shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                 <h1 class="text-2xl font-semibold tracking-tight">${state.lang === 'th' ? 'สตูดิโอ' : 'Studio'}</h1>
-                <label title="${state.lang === 'th' ? PDF_LOCAL_NOTE.th : PDF_LOCAL_NOTE.en}" class="cursor-pointer inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1D1D1F] hover:bg-black text-white text-xs sm:text-sm font-medium shadow-sm transition-colors">
-                  <i data-lucide="file-down" class="w-4 h-4"></i>
-                  <span>${state.lang === 'th' ? 'นำเข้า PDF' : 'Import PDF'}</span>
-                  <input id="importPdfInput" type="file" accept="application/pdf,.pdf" class="hidden" />
-                </label>
+                <div class="flex flex-wrap items-center gap-2">
+                  ${!loadedPdfDoc ? `
+                    <div role="group" aria-label="${state.lang === 'th' ? 'มุมมอง' : 'View'}" class="inline-flex p-[3px] rounded-xl border border-[#E5E5EA]">
+                      ${state.a4PreviewMode
+                        ? `<button id="toggleA4PreviewBtn" type="button" class="min-h-[38px] px-3.5 rounded-[9px] text-[13px] font-medium text-[#424245] hover:text-[#1D1D1F]">${state.lang === 'th' ? 'แบ่งจอ' : 'Split'}</button>
+                           <button type="button" aria-pressed="true" class="min-h-[38px] px-3.5 rounded-[9px] text-[13px] font-semibold bg-[#1D1D1F] text-white cursor-default">${state.lang === 'th' ? 'กระดาษ' : 'Paper'}</button>`
+                        : `<button type="button" aria-pressed="true" class="min-h-[38px] px-3.5 rounded-[9px] text-[13px] font-semibold bg-[#1D1D1F] text-white cursor-default">${state.lang === 'th' ? 'แบ่งจอ' : 'Split'}</button>
+                           <button id="toggleA4PreviewBtn" type="button" class="min-h-[38px] px-3.5 rounded-[9px] text-[13px] font-medium text-[#424245] hover:text-[#1D1D1F]">${state.lang === 'th' ? 'กระดาษ' : 'Paper'}</button>`}
+                    </div>` : ''}
+                  <button id="studioUndoBtn" type="button" aria-label="${state.lang === 'th' ? 'ย้อนกลับ' : 'Undo'}" title="${state.lang === 'th' ? 'ย้อนกลับ (Ctrl+Z)' : 'Undo (Ctrl+Z)'}" class="w-11 h-11 flex items-center justify-center rounded-xl hover:bg-white text-[#424245] disabled:opacity-30"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+                  <span class="hidden sm:block w-px h-6 bg-[#E5E5EA] mx-1"></span>
+                  <label title="${state.lang === 'th' ? PDF_LOCAL_NOTE.th : PDF_LOCAL_NOTE.en}" aria-label="${state.lang === 'th' ? 'นำเข้า PDF' : 'Import PDF'}" class="cursor-pointer inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] px-3 sm:px-4 rounded-xl border border-[#D2D2D7] bg-white hover:border-[#1D1D1F] text-sm font-medium text-[#1D1D1F] transition-colors">
+                    <i data-lucide="file-down" class="w-[18px] h-[18px]"></i>
+                    <span class="hidden sm:inline">${state.lang === 'th' ? 'นำเข้า PDF' : 'Import PDF'}</span>
+                    <input id="importPdfInput" type="file" accept="application/pdf,.pdf" class="hidden" />
+                  </label>
+                  <button id="studioExportBtn" type="button" aria-label="${state.lang === 'th' ? 'ส่งออก' : 'Export'}" class="inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] px-3 sm:px-[18px] rounded-xl bg-[#1D1D1F] hover:bg-black text-white text-sm font-semibold transition-colors">
+                    <i data-lucide="upload" class="w-[18px] h-[18px]"></i>
+                    <span class="hidden sm:inline">${state.lang === 'th' ? 'ส่งออก' : 'Export'}</span>
+                  </button>
+                </div>
               </div>
 
-              <!-- Row 2: Document Tabs (Left) + Font Size, Add Textbox, Random, Variation (Right) -->
-              <div class="shrink-0 flex flex-wrap items-center justify-between gap-2.5">
-                <div class="flex items-center gap-1.5 overflow-x-auto scrollbar-thin min-w-0 flex-1 py-0.5">
-                  ${openDocs.map(d => {
-                    const isAct = d.id === activeDoc.id;
-                    return `
-                      <div data-doc-tab="${d.id}" class="group inline-flex items-center gap-1.5 pl-3 pr-2 py-1.5 rounded-xl text-xs font-medium cursor-pointer border transition-colors shrink-0 max-w-[190px] ${
-                        isAct ? 'bg-white border-[#1D1D1F] text-[#1D1D1F] shadow-sm' : 'bg-[#EAEAEF]/70 border-transparent text-[#6E6E73] hover:bg-white/80 hover:text-[#1D1D1F]'
-                      }">
-                        <i data-lucide="${d.type === 'pdf' ? 'file-text' : 'file'}" class="w-3.5 h-3.5 shrink-0 opacity-70"></i>
-                        <span class="truncate">${escHtml(d.title || 'Untitled')}</span>
-                        ${openDocs.length > 1 ? `<button type="button" data-doc-tab-close="${d.id}" class="ml-0.5 p-0.5 rounded-md opacity-50 hover:opacity-100 hover:bg-[#F2F2F7]" title="ปิดแท็บ">✕</button>` : ''}
-                      </div>
-                    `;
-                  }).join('')}
-                  <button id="studioNewTabBtn" type="button" class="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-white/80 hover:bg-white border border-[#E5E5EA] text-[#424245] text-sm font-medium shrink-0" title="${state.lang === 'th' ? 'เพิ่มเอกสารใหม่' : 'New Document'}">+</button>
-                </div>
-
-                <div class="flex flex-wrap items-center gap-2 shrink-0">
-                  <div class="relative" id="studioSizeWrap">
-                    <div class="inline-flex items-center rounded-xl bg-white border border-[#E5E5EA] px-1 py-0.5 text-xs shadow-[0_1px_2px_rgba(0,0,0,0.03)]" title="${state.lang === 'th' ? 'ขนาดตัวอักษร (10–100px)' : 'Font Size (10–100px)'}">
-                      <button id="studioSizeDecBtn" type="button" class="w-6 h-6 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245]">−</button>
-                      <div class="relative inline-flex items-center px-1 rounded-lg hover:bg-[#F5F5F7] cursor-pointer">
-                        <input id="studioSizeInput" type="number" min="10" max="100" value="${state.previewSize}" class="w-8 text-center font-mono text-xs font-medium text-[#1D1D1F] bg-transparent outline-none cursor-pointer [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
-                        <span id="studioSizeDropTrigger" class="text-[10px] text-[#8E8E93] select-none pr-0.5">px ▾</span>
-                      </div>
-                      <button id="studioSizeIncBtn" type="button" class="w-6 h-6 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245]">+</button>
+              <!-- Document tabs: underline style, same surface as the page -->
+              <div class="shrink-0 flex items-end gap-5 overflow-x-auto scrollbar-thin shadow-[inset_0_-1px_0_#E5E5EA]">
+                ${openDocs.map(d => {
+                  const isAct = d.id === activeDoc.id;
+                  return `
+                    <div data-doc-tab="${d.id}" class="group inline-flex items-center gap-1 h-11 text-sm cursor-pointer shrink-0 max-w-[220px] transition-colors ${
+                      isAct ? 'font-semibold text-[#1D1D1F] shadow-[inset_0_-2px_0_#1D1D1F]' : 'font-medium text-[#6E6E73] hover:text-[#1D1D1F]'
+                    }">
+                      <span class="truncate">${escHtml(d.title || 'Untitled')}</span>
+                      ${openDocs.length > 1 ? `<button type="button" data-doc-tab-close="${d.id}" aria-label="${state.lang === 'th' ? 'ปิดแท็บ' : 'Close tab'}" class="w-8 h-8 flex items-center justify-center rounded-lg text-[12px] text-[#8E8E93] hover:text-[#1D1D1F] hover:bg-white">✕</button>` : ''}
                     </div>
-                    <div id="studioSizeDropdown" class="hidden absolute right-0 top-10 z-50 w-28 max-h-60 overflow-y-auto scrollbar-thin p-1.5 rounded-2xl glass-pop">
-                      ${FONT_SIZE_PRESETS.map(sz => `
-                        <button type="button" data-studio-size-opt="${sz}" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors ${state.previewSize === sz ? 'bg-[#1D1D1F] text-white font-semibold' : 'text-[#1D1D1F] hover:bg-[#F5F5F7]'}">
-                          <span>${sz}px</span>
-                          ${state.previewSize === sz ? '<span class="text-[10px]">✓</span>' : ''}
-                        </button>
-                      `).join('')}
-                    </div>
-                  </div>
-                  ${!loadedPdfDoc ? `
-                    <button id="addTextboxBtn" type="button" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white border border-[#DCDCE2] hover:border-[#1D1D1F] hover:bg-[#FAFAFC] shadow-[0_1px_2px_rgba(0,0,0,0.04)] text-xs font-medium text-[#1D1D1F] transition-all">
-                      <svg class="w-4 h-4 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect x="2.5" y="3.5" width="15" height="13" rx="3" stroke-dasharray="2.5 2"/>
-                        <path d="M7.2 7.5h5.6M10 7.5v5.5"/>
-                      </svg>
-                      <span>${state.lang === 'th' ? 'เพิ่ม Textbox' : 'Add Textbox'}</span>
-                    </button>
-                  ` : ''}
-                  <button id="studioRandomSeedBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E5E5EA] hover:border-[#1D1D1F] text-[#1D1D1F] text-xs font-medium transition-colors" title="${state.lang === 'th' ? 'สุ่มลายมือใหม่ (เปลี่ยน Seed)' : 'Randomize Seed'}">
-                    <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
-                    <span>Random</span>
-                  </button>
-                  <button id="openVarModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E5E5EA] hover:border-[#1D1D1F] text-[#1D1D1F] text-xs font-medium transition-colors">
-                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
-                    <span>Variation</span>
-                  </button>
-                </div>
+                  `;
+                }).join('')}
+                <button id="studioNewTabBtn" type="button" aria-label="${state.lang === 'th' ? 'เพิ่มเอกสารใหม่' : 'New document'}" class="w-11 h-11 flex items-center justify-center rounded-xl text-[#424245] hover:bg-white text-xl leading-none shrink-0">+</button>
               </div>
             `}
 
@@ -5747,10 +5731,10 @@
               <div class="${isPaperMode ? 'hidden' : 'md:col-span-5 lg:col-span-4'} bg-white rounded-2xl border border-[#E5E5EA] flex flex-col min-h-0 overflow-hidden">
                 <div class="relative px-3 py-2.5 border-b border-[#F2F2F7] flex items-center justify-between gap-2 text-xs">
                   <div class="flex items-center gap-0.5">
-                    <button id="studioUndoBtn" type="button" class="p-1.5 rounded-lg hover:bg-[#F2F2F7] text-[#424245] disabled:opacity-30" title="${state.lang === 'th' ? 'ย้อนกลับ (Ctrl+Z)' : 'Undo (Ctrl+Z)'}"><i data-lucide="undo-2" class="w-4 h-4"></i></button>
-                    <div class="h-4 w-px bg-[#E5E5EA] mx-1"></div>
-                    <button id="fmtBulletBtn" type="button" class="p-1.5 rounded-lg hover:bg-[#F2F2F7]" title="Bullet List"><i data-lucide="list" class="w-4 h-4"></i></button>
-                    <button id="fmtNumberBtn" type="button" class="p-1.5 rounded-lg hover:bg-[#F2F2F7]" title="Numbered List"><i data-lucide="list-ordered" class="w-4 h-4"></i></button>
+                    ${isGuest ? `<button id="studioUndoBtn" type="button" class="p-1.5 rounded-lg hover:bg-[#F2F2F7] text-[#424245] disabled:opacity-30" title="${state.lang === 'th' ? 'ย้อนกลับ (Ctrl+Z)' : 'Undo (Ctrl+Z)'}"><i data-lucide="undo-2" class="w-4 h-4"></i></button>
+                    <div class="h-4 w-px bg-[#E5E5EA] mx-1"></div>` : ''}
+                    <button id="fmtBulletBtn" type="button" aria-label="Bullet list" class="p-1.5 ${isGuest ? '' : 'p-2.5'} rounded-lg hover:bg-[#F2F2F7]" title="Bullet List"><i data-lucide="list" class="w-4 h-4"></i></button>
+                    <button id="fmtNumberBtn" type="button" aria-label="Numbered list" class="p-1.5 ${isGuest ? '' : 'p-2.5'} rounded-lg hover:bg-[#F2F2F7]" title="Numbered List"><i data-lucide="list-ordered" class="w-4 h-4"></i></button>
                   </div>
 
                   <!-- Split Color & Highlight Controls (1-click uses last color, chevron opens palette) -->
@@ -5809,31 +5793,67 @@
                   data-placeholder="${state.lang === 'th' ? 'พิมพ์ข้อความที่นี่...' : 'Type here...'}"
                   class="rich-editor flex-1 p-5 text-[15px] leading-relaxed focus:outline-none overflow-y-auto text-[#1D1D1F]"
                 >${state.previewHtml}</div>
+                ${!isGuest ? `<div class="hidden lg:block shrink-0 px-5 py-2.5 border-t border-[#F2F2F7] text-[11px] text-[#6E6E73]">${state.lang === 'th' ? 'พิมพ์ทางซ้าย ลายมือจะขึ้นทางขวาทันที' : 'Type on the left — handwriting appears on the right instantly'}</div>` : ''}
               </div>
 
               <!-- RIGHT: Live Handwriting Output / A4 Paper / PDF Form Overlay -->
-              <div class="relative ${isPaperMode ? 'w-full' : 'md:col-span-7 lg:col-span-8'} bg-white rounded-2xl border border-[#E5E5EA] flex flex-col overflow-hidden min-h-0 h-full">
+              <div class="relative ${isPaperMode ? 'w-full' : 'md:col-span-7 lg:col-span-8'} ${isGuest ? 'bg-white rounded-2xl border border-[#E5E5EA]' : ''} flex flex-col overflow-hidden min-h-0 h-full">
+${isGuest ? `
                 <div class="shrink-0 px-4 py-2.5 border-b border-[#F2F2F7] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8E8E93]">
                   <div class="flex items-center gap-2">
                     <span id="varDiagText" class="font-medium text-[#1D1D1F]">${state.lang === 'th' ? 'ลายมือ' : 'Handwriting'}</span>
-                    ${loadedPdfDoc ? `<span class="px-2 py-0.5 rounded-md bg-[#F5F5F7] text-[#1D1D1F] font-medium">${loadedPdfName} · ${loadedPdfPageCount} ${state.lang === 'th' ? 'หน้า' : 'pages'}</span>` : ''}
                   </div>
-                  ${!isGuest ? `
-                    <div class="flex items-center gap-2">
-                      ${isZoomablePaper ? `
-                        <div class="inline-flex items-center rounded-lg bg-[#F5F5F7] border border-[#E5E5EA] px-0.5 py-0.5 text-xs">
-                          <button id="pdfZoomOutBtn" type="button" class="w-6 h-6 flex items-center justify-center rounded-md hover:bg-white text-[#424245] transition-colors" aria-label="Zoom out">−</button>
-                          <button id="pdfZoomResetBtn" type="button" class="px-1.5 font-mono text-[11px] font-medium text-[#1D1D1F] hover:bg-white rounded-md min-w-[44px] text-center transition-colors">${Math.round(pdfZoom * 100)}%</button>
-                          <button id="pdfZoomInBtn" type="button" class="w-6 h-6 flex items-center justify-center rounded-md hover:bg-white text-[#424245] transition-colors" aria-label="Zoom in">+</button>
-                        </div>` : ''}
-                      ${!loadedPdfDoc ? `
+                </div>
+                ` : `
+                <div class="shrink-0 pb-4">
+                  <div role="toolbar" aria-label="${state.lang === 'th' ? 'ตั้งค่าลายมือ' : 'Handwriting settings'}" class="flex flex-wrap items-center gap-1 p-1.5 bg-white rounded-2xl border border-[#E5E5EA]">
+                    <div class="inline-flex items-center gap-0.5 shrink-0">
+                      <button id="studioFontsChip" type="button" class="inline-flex items-center gap-2.5 min-h-[44px] pl-2 pr-2.5 rounded-xl hover:bg-[#F2F2F7] text-left" title="${state.lang === 'th' ? 'ไปที่คลังฟอนต์' : 'Open font library'}">
+                        <span class="w-7 h-7 rounded-lg bg-[#1D1D1F] text-white flex items-center justify-center text-sm">ก</span>
+                        <span class="flex flex-col leading-tight">
+                          <span class="hidden sm:inline text-[11px] text-[#6E6E73]">${state.lang === 'th' ? 'ชุดลายมือ' : 'Handwriting'}</span>
+                          <span class="text-[13px] font-semibold text-[#1D1D1F] whitespace-nowrap">${state.lang === 'th' ? `ใช้ ${(state.projects || []).length} ชุด` : `${(state.projects || []).length} set(s)`}</span>
+                        </span>
+                      </button>
+                      <button id="studioRandomSeedBtn" type="button" aria-label="${state.lang === 'th' ? 'สุ่มลายมือใหม่' : 'Shuffle handwriting'}" title="${state.lang === 'th' ? 'สุ่มใหม่' : 'Shuffle'}" class="w-11 h-11 flex items-center justify-center rounded-xl hover:bg-[#F2F2F7] text-[#1D1D1F]"><i data-lucide="refresh-cw" class="w-[18px] h-[18px]"></i></button>
+                    </div>
+                    <button id="openVarModalBtn" type="button" aria-label="${state.lang === 'th' ? 'ความเป็นธรรมชาติ' : 'Variation'}" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-2.5 rounded-xl hover:bg-[#F2F2F7] text-[13px] font-medium text-[#1D1D1F] shrink-0"><i data-lucide="sliders-horizontal" class="w-[18px] h-[18px]"></i><span class="hidden xl:inline">${state.lang === 'th' ? 'ความเป็นธรรมชาติ' : 'Variation'}</span></button>
+                    <span class="hidden sm:block w-px h-7 bg-[#E5E5EA] mx-1 shrink-0"></span>
+                    <div class="relative" id="studioSizeWrap">
+                    <div class="inline-flex items-center rounded-xl px-0.5 text-sm" title="${state.lang === 'th' ? 'ขนาดตัวอักษร (10–100px)' : 'Font Size (10–100px)'}">
+                      <button id="studioSizeDecBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] text-base" aria-label="ลดขนาดตัวอักษร">−</button>
+                      <div class="relative inline-flex items-center px-1 rounded-lg hover:bg-[#F5F5F7] cursor-pointer">
+                        <input id="studioSizeInput" type="number" min="10" max="100" value="${state.previewSize}" class="w-8 text-center font-mono text-xs font-medium text-[#1D1D1F] bg-transparent outline-none cursor-pointer [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
+                        <span id="studioSizeDropTrigger" class="text-[10px] text-[#8E8E93] select-none pr-0.5">px ▾</span>
+                      </div>
+                      <button id="studioSizeIncBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] text-base" aria-label="เพิ่มขนาดตัวอักษร">+</button>
+                    </div>
+                    <div id="studioSizeDropdown" class="hidden absolute left-0 top-12 z-50 w-28 max-h-60 overflow-y-auto scrollbar-thin p-1.5 rounded-2xl glass-pop">
+                      ${FONT_SIZE_PRESETS.map(sz => `
+                        <button type="button" data-studio-size-opt="${sz}" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors ${state.previewSize === sz ? 'bg-[#1D1D1F] text-white font-semibold' : 'text-[#1D1D1F] hover:bg-[#F5F5F7]'}">
+                          <span>${sz}px</span>
+                          ${state.previewSize === sz ? '<span class="text-[10px]">✓</span>' : ''}
+                        </button>
+                      `).join('')}
+                    </div>
+                  </div>
+                    <span class="hidden sm:block w-px h-7 bg-[#E5E5EA] mx-1 shrink-0"></span>
+                    ${!loadedPdfDoc ? `
                         <div class="relative" id="paperStyleWrap">
-                          <button id="paperStylePopBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E5E5EA] hover:border-[#1D1D1F] bg-[#F5F5F7] text-[#1D1D1F] text-xs font-medium transition-colors" title="${state.lang === 'th' ? 'เปลี่ยนลายกระดาษ' : 'Paper Template'}">
-                            <i data-lucide="notebook" class="w-3.5 h-3.5"></i>
-                            <span>${(PAPER_TEMPLATES.find(t => t.id === normalizePaperStyleId(state.paperStyle)) || PAPER_TEMPLATES[0])[state.lang]}</span>
-                            <span class="text-[9px] text-[#8E8E93]">▾</span>
+                          <button id="paperStylePopBtn" type="button" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-xl hover:bg-[#F2F2F7] text-[#1D1D1F] text-[13px] font-medium transition-colors" title="${state.lang === 'th' ? 'เปลี่ยนลายกระดาษ' : 'Paper Template'}">
+                            <i data-lucide="${paperIsLandscape(state.paperStyle) ? 'rectangle-horizontal' : 'notebook'}" class="w-[18px] h-[18px]"></i>
+                            <span class="hidden 2xl:inline">${(PAPER_TEMPLATES.find(t => t.id === normalizePaperStyleId(state.paperStyle)) || PAPER_TEMPLATES[0])[state.lang]}</span>
+                            <span class="hidden 2xl:inline text-[9px] text-[#8E8E93]">▾</span>
                           </button>
-                          <div id="paperStylePopover" class="hidden absolute right-0 top-9 z-50 w-64 p-3 rounded-2xl glass-pop space-y-2">
+                          <div id="paperStylePopover" class="hidden absolute left-0 top-12 z-50 w-72 p-3.5 rounded-2xl glass-pop space-y-3">
+                            <div class="text-[11px] font-medium text-[#8E8E93]">${state.lang === 'th' ? 'แนวกระดาษ' : 'Orientation'}</div>
+                            <div role="radiogroup" class="grid grid-cols-2 gap-2">
+                              ${[['portrait', state.lang === 'th' ? 'แนวตั้ง' : 'Portrait', 'w-3.5 h-[19px]'], ['landscape', state.lang === 'th' ? 'แนวนอน' : 'Landscape', 'w-[19px] h-3.5']].map(([o, lbl, box]) => {
+                                const on = (o === 'landscape') === paperIsLandscape(state.paperStyle);
+                                return `<button type="button" role="radio" aria-checked="${on}" data-pick-orient="${o}" class="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl text-[13px] font-semibold border ${on ? 'bg-[#1D1D1F] text-white border-[#1D1D1F]' : 'bg-white text-[#424245] border-[#E5E5EA] hover:border-[#1D1D1F]'}"><span class="${box} rounded-[3px] border-[1.5px] border-current"></span>${lbl}</button>`;
+                              }).join('')}
+                            </div>
+                            <div class="h-px bg-[#F2F2F7]"></div>
                             <div class="text-[11px] font-medium text-[#8E8E93]">${state.lang === 'th' ? 'รูปแบบกระดาษ' : 'Paper Template'}</div>
                             <div class="grid grid-cols-3 gap-2">
                               ${PAPER_TEMPLATES.map(pt => `
@@ -5844,19 +5864,24 @@
                               `).join('')}
                             </div>
                           </div>
-                        </div>
-                        <button id="toggleA4PreviewBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors ${state.a4PreviewMode ? 'bg-[#1D1D1F] text-white border-[#1D1D1F]' : 'bg-[#F5F5F7] text-[#1D1D1F] border-[#E5E5EA] hover:border-[#1D1D1F]'}">
-                          <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
-                          <span>${state.a4PreviewMode ? (state.lang === 'th' ? 'กลับโหมดแก้ไข' : 'Exit A4') : 'Preview A4'}</span>
-                        </button>` : ''}
-                      <button id="studioExportBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#1D1D1F] hover:bg-black text-white text-xs font-medium transition-colors">
-                        <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                        <span>Export</span>
-                      </button>
-                    </div>
-                  ` : ''}
+                        </div>` : `<span class="px-2 text-[12px] font-medium text-[#424245] truncate max-w-[220px]">${escHtml(loadedPdfName)} · ${loadedPdfPageCount} ${state.lang === 'th' ? 'หน้า' : 'pages'}</span>`}
+                    ${isZoomablePaper ? `
+                        <div class="inline-flex items-center rounded-xl text-xs">
+                          <button id="pdfZoomOutBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] transition-colors" aria-label="Zoom out">−</button>
+                          <button id="pdfZoomResetBtn" type="button" class="px-1.5 font-mono text-[11px] font-medium text-[#1D1D1F] hover:bg-[#F2F2F7] rounded-lg min-w-[52px] min-h-[44px] text-center transition-colors">${Math.round(pdfZoom * 100)}%</button>
+                          <button id="pdfZoomInBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] transition-colors" aria-label="Zoom in">+</button>
+                        </div>` : ''}
+                    <span class="flex-1 min-w-[8px]"></span>
+                    <span id="varDiagText" class="hidden 2xl:inline px-2 text-[11px] text-[#6E6E73] whitespace-nowrap"></span>
+                    ${!loadedPdfDoc ? `
+                      <button id="addTextboxBtn" type="button" aria-label="${state.lang === 'th' ? 'วาง Textbox' : 'Add Textbox'}" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-xl bg-white border border-dashed border-[#8E8E93] hover:border-[#1D1D1F] text-[13px] font-semibold text-[#1D1D1F] shrink-0 transition-colors">
+                        <svg class="w-[18px] h-[18px] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10M10 4v12M7.5 16h5"/></svg>
+                        <span class="hidden lg:inline">${state.lang === 'th' ? 'วาง Textbox' : 'Add Textbox'}</span>
+                      </button>` : ''}
+                  </div>
                 </div>
-                <div id="studioRightScroll" class="flex-1 min-h-0 ${isZoomablePaper ? 'overflow-auto' : 'overflow-y-auto overflow-x-hidden'} scrollbar-thin ${(isPaperMode || isPaginatedEdit) ? 'bg-[#EAEAEF] p-4 sm:p-6 flex flex-col items-center gap-5' : ''}">
+                `}
+                <div id="studioRightScroll" class="flex-1 min-h-0 ${isZoomablePaper ? 'overflow-auto' : 'overflow-y-auto overflow-x-hidden'} scrollbar-thin ${(isPaperMode || isPaginatedEdit) ? (isGuest ? 'bg-[#EAEAEF] p-4 sm:p-6' : 'pt-1 pb-8 px-1') + ' flex flex-col items-center gap-6' : ''}">
                   ${loadedPdfDoc ? `
                     <div id="pdfZoomSizer" class="mx-auto shrink-0" style="width:100%; max-width:794px;">
                       <div id="pdfZoomStack" class="flex flex-col items-center gap-5 origin-top-left" style="width:100%; max-width:794px; will-change:transform; transition:transform 0.16s cubic-bezier(0.22,1,0.36,1);">
@@ -5872,13 +5897,17 @@
                       </div>
                     </div>
                   ` : (isPaginatedEdit ? (state.a4PreviewMode ? `
-                    <div id="pdfZoomSizer" class="mx-auto shrink-0" style="width:100%; max-width:794px;">
-                      <div id="pdfZoomStack" class="flex flex-col items-center gap-5 origin-top-left" style="width:100%; max-width:794px; will-change:transform; transition:transform 0.16s cubic-bezier(0.22,1,0.36,1);">
-                        <div id="a4PagesStack" class="w-full flex flex-col items-center gap-5"></div>
+                    <div id="pdfZoomSizer" class="mx-auto shrink-0 overflow-hidden" style="width:100%; max-width:${a4Dims().w}px;">
+                      <div id="pdfZoomStack" class="flex flex-col items-center gap-5 origin-top-left" style="width:${a4Dims().w}px; will-change:transform; transition:transform 0.16s cubic-bezier(0.22,1,0.36,1);">
+                        <div id="a4PagesStack" class="w-full flex flex-col items-center gap-6"></div>
                       </div>
                     </div>
                   ` : `
-                    <div id="a4PagesStack" class="w-full flex flex-col items-center gap-5"></div>
+                    <div id="a4FitSizer" class="mx-auto shrink-0 overflow-hidden" style="width:100%; max-width:${a4Dims().w}px;">
+                      <div id="a4FitStack" class="origin-top-left" style="width:${a4Dims().w}px;">
+                        <div id="a4PagesStack" class="w-full flex flex-col items-center gap-6"></div>
+                      </div>
+                    </div>
                   `) : `
                     <div id="paperStage" class="relative w-full">
                       <canvas id="thaiPreviewCanvas" class="block w-full max-w-full select-none" ${isGuest ? 'oncontextmenu="return false;"' : ''}></canvas>
@@ -5906,6 +5935,32 @@
 
         let cachedA4Layout = null;
         let cachedA4PageCount = 1;
+        // Scale that fits one real-size sheet into the right column (never above 100%)
+        const computeA4Fit = () => {
+          if (loadedPdfDoc || !isPaginatedEdit) return 1;
+          const sc = document.getElementById('studioRightScroll');
+          if (!sc) return 1;
+          const cs = getComputedStyle(sc);
+          const avail = sc.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 2;
+          return Math.max(0.2, Math.min(1, avail / a4Dims().w));
+        };
+        // Visual scale of the pages = fit × user zoom (A4 preview) — used to convert pointer deltas to page px
+        const getPageScale = () => {
+          if (loadedPdfDoc) return pdfZoom || 1;
+          if (!isPaginatedEdit) return 1;
+          return computeA4Fit() * (state.a4PreviewMode ? (pdfZoom || 1) : 1);
+        };
+        const applyA4Fit = () => {
+          if (loadedPdfDoc || !isPaginatedEdit || state.a4PreviewMode) return;   // preview mode: applyPdfZoom does it
+          const stack = document.getElementById('a4FitStack');
+          const sizer = document.getElementById('a4FitSizer');
+          if (!stack || !sizer) return;
+          const s = computeA4Fit();
+          stack.style.transform = `scale(${s})`;
+          sizer.style.maxWidth = 'none';
+          sizer.style.width = Math.round(a4Dims().w * s) + 'px';
+          sizer.style.height = Math.ceil(stack.offsetHeight * s) + 'px';
+        };
         // fast=true (used while dragging/resizing a textbox): reuse the page text layout of the previous draw instead of re-laying out the whole page every frame
         const redrawPageCanvas = (pageNum, fast = false) => {
           if (loadedPdfDoc) {
@@ -6536,7 +6591,7 @@
             const positions = tb._lastLayout && tb._lastLayout.caretPositions;
             if (!positions || positions.length === 0) return 0;
             const rect = hitEl.getBoundingClientRect();
-            const scale = (loadedPdfDoc || state.a4PreviewMode) ? (pdfZoom || 1) : 1;
+            const scale = getPageScale();
             const clickX = (clientX - rect.left) / scale + 28;
             const clickY = (clientY - rect.top) / scale + 28;
             const sz = tb._renderSize || tb.fontSize || 22;
@@ -6781,7 +6836,7 @@
               const wrap = layer.querySelector(`[data-tb-wrap="${id}"]`);
               const hit = layer.querySelector(`[data-tb-hitbox="${id}"]`);
               const startX = e.clientX;
-              const scale = (loadedPdfDoc || state.a4PreviewMode) ? (pdfZoom || 1) : 1;
+              const scale = getPageScale();
               const startW = wrap ? wrap.offsetWidth : 160;
               const maxW = Math.max(80, cw - Math.round((tb.xRatio || 0.1) * cw) - 10);
               try { handle.setPointerCapture(e.pointerId); } catch (_) { noteErr(_); }
@@ -6828,7 +6883,7 @@
               const wrap = layer.querySelector(`[data-tb-wrap="${id}"]`);
               const hit = layer.querySelector(`[data-tb-hitbox="${id}"]`);
               const startX = e.clientX, startY = e.clientY;
-              const scale = (loadedPdfDoc || state.a4PreviewMode) ? (pdfZoom || 1) : 1;
+              const scale = getPageScale();
               const startFontSize = tb.fontSize || 22;
               try { handle.setPointerCapture(e.pointerId); } catch (_) { noteErr(_); }
               let curX = startX, curY = startY, rafId = 0;
@@ -7008,7 +7063,7 @@
             if (!stack) return;
             const measureCanvas = document.createElement('canvas');
             const measureCtx = measureCanvas.getContext('2d');
-            const a4W = Math.max(280, Math.min(stack.clientWidth || 794, 794));
+            const a4W = a4Dims().w;   // always the real sheet width: on-screen pages = exported pages
             cachedA4Layout = computePreviewLayout(richLines, getActiveProject(), state.variation, state.previewSize, state.previewLineHeight, state.previewSpacing, state.guides, a4W, null, measureCtx, true, state.paperStyle || 'blank');
             const maxTbPage = (state.textboxes || []).reduce((m, tb) => Math.max(m, tb.page || 1), 1);
             cachedA4PageCount = Math.max(1, cachedA4Layout.pageCount || 1, maxTbPage);
@@ -7016,7 +7071,7 @@
               stack.innerHTML = Array.from({ length: cachedA4PageCount }, (_, idx) => {
                 const pNum = idx + 1;
                 return `
-                  <div data-a4-page-stage="${pNum}" class="relative w-full max-w-[794px] bg-white shadow-md border border-[#DCDCE2] rounded-sm overflow-visible shrink-0 ${isPlacingTextbox ? 'cursor-crosshair ring-2 ring-[#1D1D1F]/25' : ''}">
+                  <div data-a4-page-stage="${pNum}" style="width:${a4Dims().w}px" class="relative bg-white shadow-md border border-[#DCDCE2] rounded-sm overflow-visible shrink-0 ${isPlacingTextbox ? 'cursor-crosshair ring-2 ring-[#1D1D1F]/25' : ''}">
                     <canvas data-a4-canvas="${pNum}" class="block w-full"></canvas>
                     <div data-tb-layer="${pNum}" class="absolute inset-0 pointer-events-none"></div>
                   </div>
@@ -7026,6 +7081,7 @@
             }
             for (let p = 1; p <= cachedA4PageCount; p++) redrawPageCanvas(p);
             renderTextboxHandles();
+            applyA4Fit();
             if (diagEl) {
               diagEl.textContent = state.a4PreviewMode
                 ? `A4 · ${cachedA4PageCount} ${state.lang === 'th' ? 'หน้า' : 'page(s)'}`
@@ -7791,9 +7847,11 @@
           const zoomInBtn = document.getElementById('pdfZoomInBtn');
 
           const applyPdfZoom = (nextZoom, instant = false, focusClientX = null, focusClientY = null, showBadge = true) => {
-            const oldZoom = pdfZoom || 1.0;
+            const fitK = loadedPdfDoc ? 1 : computeA4Fit();
+            const oldZoom = (pdfZoom || 1.0) * fitK;
             const clamped = Math.max(0.5, Math.min(2.5, Number(nextZoom.toFixed(3))));
             pdfZoom = clamped;
+            const effZoom = pdfZoom * fitK;
             if (zoomResetBtn) zoomResetBtn.textContent = `${Math.round(pdfZoom * 100)}%`;
             if (!zoomStack || !zoomSizer) return;
 
@@ -7811,15 +7869,15 @@
             zoomStack.style.transition = instant ? 'none' : 'transform 0.14s cubic-bezier(0.22,1,0.36,1)';
             const baseW = zoomStack.offsetWidth || 794;
             const baseH = zoomStack.offsetHeight || 1123;
-            zoomStack.style.transform = `scale(${pdfZoom})`;
+            zoomStack.style.transform = `scale(${effZoom})`;
             zoomSizer.style.maxWidth = 'none';
-            zoomSizer.style.width = Math.round(baseW * pdfZoom) + 'px';
-            zoomSizer.style.height = Math.round(baseH * pdfZoom) + 'px';
+            zoomSizer.style.width = Math.round(baseW * effZoom) + 'px';
+            zoomSizer.style.height = Math.round(baseH * effZoom) + 'px';
 
             if (zoomScroll && vRect && anchorX !== null && anchorY !== null) {
               const newSRect = zoomSizer.getBoundingClientRect();
-              const targetScreenX = newSRect.left + anchorX * pdfZoom;
-              const targetScreenY = newSRect.top + anchorY * pdfZoom;
+              const targetScreenX = newSRect.left + anchorX * effZoom;
+              const targetScreenY = newSRect.top + anchorY * effZoom;
               zoomScroll.scrollLeft += (targetScreenX - (vRect.left + ptrX));
               zoomScroll.scrollTop += (targetScreenY - (vRect.top + ptrY));
             }
@@ -7854,6 +7912,26 @@
             }, { passive: false });
           }
           requestAnimationFrame(() => applyPdfZoom(pdfZoom, true, null, null, false));
+          if (!loadedPdfDoc && rightScrollEl && window.ResizeObserver) {
+            let lastW = 0;
+            const ro = new ResizeObserver(() => {
+              if (!document.body.contains(rightScrollEl)) { ro.disconnect(); return; }
+              if (Math.abs(rightScrollEl.clientWidth - lastW) < 1) return;
+              lastW = rightScrollEl.clientWidth;
+              applyPdfZoom(pdfZoom, true, null, null, false);
+            });
+            ro.observe(rightScrollEl);
+          }
+        }
+        if (isPaginatedEdit && !state.a4PreviewMode && rightScrollEl && window.ResizeObserver) {
+          let lastW = 0;
+          const ro = new ResizeObserver(() => {
+            if (!document.body.contains(rightScrollEl)) { ro.disconnect(); return; }
+            if (Math.abs(rightScrollEl.clientWidth - lastW) < 1) return;
+            lastW = rightScrollEl.clientWidth;
+            applyA4Fit();
+          });
+          ro.observe(rightScrollEl);
         }
 
         // Continuous Multi-Page PDF 2-in-1 Textbox Creator (Click = Auto-width, Drag = Fixed-width, Click blank = Deselect!)
@@ -8103,15 +8181,27 @@
           paperPopBtn.addEventListener('click', (e) => { e.stopPropagation(); paperPop.classList.toggle('hidden'); });
           paperPop.querySelectorAll('[data-pick-paper]').forEach(btn => btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            state.paperStyle = btn.getAttribute('data-pick-paper') || 'blank';
+            state.paperStyle = withPaperOrientation(btn.getAttribute('data-pick-paper') || 'blank', paperIsLandscape(state.paperStyle));
             paperPop.classList.add('hidden');
             autoSaveActiveDocument(true);
             renderAll();
+          }));
+          paperPop.querySelectorAll('[data-pick-orient]').forEach(btn => btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const land = btn.getAttribute('data-pick-orient') === 'landscape';
+            if (land === paperIsLandscape(state.paperStyle)) return;
+            state.paperStyle = withPaperOrientation(state.paperStyle, land);
+            pdfZoom = 1.0;
+            autoSaveActiveDocument(true);
+            renderAll();
+            showToast(state.lang === 'th' ? (land ? 'เปลี่ยนเป็นกระดาษแนวนอนแล้ว' : 'เปลี่ยนเป็นกระดาษแนวตั้งแล้ว') : (land ? 'Landscape paper' : 'Portrait paper'));
           }));
           document.addEventListener('click', (e) => {
             if (!paperPop.contains(e.target) && !e.target.closest('#paperStyleWrap')) paperPop.classList.add('hidden');
           });
         }
+        const fontsChip = document.getElementById('studioFontsChip');
+        if (fontsChip) fontsChip.addEventListener('click', () => { state.tab = 'my-fonts'; state.librarySubView = 'list'; saveState(false); renderAll(); });
 
         // Unified Studio Export Modal (choose PDF or PNG)
         const openStudioExportModal = () => {
@@ -8156,14 +8246,14 @@
             const richLines = extractRichLinesFromEditor(editorEl);
             const expCanvas = document.createElement('canvas');
             expCanvas._forceA4 = true;
-            expCanvas._forceWidth = 794;
-            const expLayout = computePreviewLayout(richLines, getActiveProject(), state.variation, state.previewSize, state.previewLineHeight, state.previewSpacing, state.guides, 794, null, expCanvas.getContext('2d'), true);
+            const expDims = a4Dims();
+            expCanvas._forceWidth = expDims.w;
+            const expLayout = computePreviewLayout(richLines, getActiveProject(), state.variation, state.previewSize, state.previewLineHeight, state.previewSpacing, state.guides, expDims.w, null, expCanvas.getContext('2d'), true);
             const maxTbP = (state.textboxes || []).reduce((m, tb) => Math.max(m, tb.page || 1), 1);
             const totalPages = Math.max(1, expLayout.pageCount || 1, maxTbP);
-            const a4H = Math.round(794 * (297 / 210));
             for (let p = 1; p <= totalPages; p++) {
               renderVariationPreviewCanvas(expCanvas, richLines, state.previewSize, state.previewLineHeight, state.previewSpacing, expLayout, p);
-              await onPage(expCanvas, p, totalPages, 794, a4H);
+              await onPage(expCanvas, p, totalPages, expDims.w, expDims.h);
             }
             return totalPages;
           };
@@ -8606,15 +8696,19 @@
       document.getElementById('closeSidebarBtn').addEventListener('click', closeMobileSidebar);
       document.getElementById('sidebarBackdrop').addEventListener('click', closeMobileSidebar);
 
-      // ---- New-version notice: /version.json is deployed next to index.html. Never auto-reloads (unsaved strokes), just offers a button. ----
+      // ---- New-version notice (HEAD request, no extra file). Never auto-reloads (unsaved strokes), just offers a button. ----
       let updateBannerShown = false;
       async function checkForAppUpdate() {
         if (updateBannerShown || document.hidden || !/^https?:$/.test(location.protocol)) return;
         try {
-          const res = await fetch('/version.json?t=' + Date.now(), { cache: 'no-store' });
+          // No separate version file: ask the host for index.html's fingerprint (ETag / Last-Modified) with a tiny HEAD request.
+          // The first answer is remembered; when a new deploy changes it, offer a reload.
+          const res = await fetch(location.pathname || '/', { method: 'HEAD', cache: 'no-store' });
           if (!res.ok) return;
-          const v = await res.json();
-          if (!v || !v.build || v.build === LINELUX_APP_BUILD) return;
+          const tag = res.headers.get('etag') || res.headers.get('last-modified') || '';
+          if (!tag) return;
+          if (!checkForAppUpdate.first) { checkForAppUpdate.first = tag; return; }
+          if (tag === checkForAppUpdate.first) return;
           updateBannerShown = true;
           const bar = document.createElement('div');
           bar.id = 'lineluxUpdateBar';
@@ -8636,7 +8730,7 @@
         } catch (e) { noteErr(e, 'version-check'); }
       }
       function startUpdateWatcher() {
-        setTimeout(checkForAppUpdate, 20000);
+        setTimeout(checkForAppUpdate, 3000);   // remember the fingerprint of the version that is running now
         setInterval(checkForAppUpdate, 10 * 60 * 1000);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForAppUpdate(); });
       }
