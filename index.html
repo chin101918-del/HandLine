@@ -2180,7 +2180,7 @@
       // Live sync: Supabase Realtime (if enabled on the tables) + light polling fallback while the app is visible
       let cloudRealtimeChannel = null;
       let cloudRealtimeStatus = 'off';
-      const LINELUX_SYNC_BUILD = 'sync-8 · tb-2 · exp-1 · a-2 · ui-5';
+      const LINELUX_SYNC_BUILD = 'sync-8 · tb-2 · exp-1 · a-2 · ui-6';
       let cloudPollTimer = null;
       let cloudRealtimeKick = null;
       function stopCloudLiveSync() {
@@ -2581,7 +2581,14 @@
         }
       })();
 
+      // Tiny, separate copy of "where the user is" — the big localStorage snapshot can fail silently when it outgrows
+      // the 5 MB limit, and then a reload (iPad Safari reloads tabs it evicted from memory) opened an old page (e.g. Library).
+      const UI_STATE_KEY = 'linelux_ui_v1';
+      function persistUiState() {
+        try { localStorage.setItem(UI_STATE_KEY, JSON.stringify({ tab: state.tab, librarySubView: state.librarySubView || 'list', at: Date.now() })); } catch (e) { noteErr(e, 'ui-state'); }
+      }
       function persistNow(skipCloudPush = false) {
+        persistUiState();
         purgeExpiredTrash();
         const openSet = new Set(state.openDocIds || []);
         // Never persist closed empty documents
@@ -2819,7 +2826,7 @@
         const collectSegments = (node, activeHl = null, activeColor = null, out = []) => {
           if (node.nodeType === 3) {
             const txt = node.nodeValue || '';
-            if (txt) out.push({ text: txt, highlighted: Boolean(activeHl), hlColor: activeHl, textColor: activeColor });
+            if (txt) out.push({ text: txt, highlighted: Boolean(activeHl), hlColor: activeHl, textColor: activeColor, node });
             return out;
           }
           if (node.nodeType !== 1) return out;
@@ -2854,7 +2861,7 @@
           for (const child of Array.from(container.childNodes)) {
             if (child.nodeType === 3) {
               const txt = (child.nodeValue || '').replace(/\r/g, '');
-              if (txt) inlineBuf.push({ text: txt, highlighted: false, hlColor: null });
+              if (txt) inlineBuf.push({ text: txt, highlighted: false, hlColor: null, node: (txt === child.nodeValue) ? child : null });
               continue;
             }
             if (child.nodeType !== 1) continue;
@@ -2994,6 +3001,7 @@
         const pills = [];
         const markers = [];
         const caretPositions = [];
+        const charBoxes = [];   // one per typed character, in document order: { page, x, w, y, src }
         const richLines = Array.isArray(input) ? input : parseRichPreviewLines(String(input || ''));
 
         const sourceProjects = Array.isArray(extraProjects) && extraProjects.length > 0
@@ -3065,13 +3073,20 @@
           // Word-aware Thai + English segmentation so words never break awkwardly mid-word
           const lineStyledChars = [];
           for (const seg of line.segments) {
-            for (const ch of Array.from((seg.text || '').replace(/\u2026/g, '...'))) {
-              lineStyledChars.push({
-                ch,
-                highlighted: Boolean(seg.highlighted),
-                hlColor: seg.hlColor || null,
-                textColor: seg.textColor || null
-              });
+            // src = where this character lives in the editor DOM (lets the paper map a selection back to the text)
+            let srcOff = 0;
+            for (const orig of Array.from(seg.text || '')) {
+              const src = seg.node ? { node: seg.node, off: srcOff, len: orig.length } : null;
+              srcOff += orig.length;
+              for (const ch of (orig === '\u2026' ? ['.', '.', '.'] : [orig])) {
+                lineStyledChars.push({
+                  ch,
+                  highlighted: Boolean(seg.highlighted),
+                  hlColor: seg.hlColor || null,
+                  textColor: seg.textColor || null,
+                  src
+                });
+              }
             }
           }
           const fullLineText = lineStyledChars.map(c => c.ch).join('');
@@ -3179,6 +3194,7 @@
                 const wordDelta = wsInt === 0 ? 0 : (rng() * 2 - 1) * wsPct * baseSpace * wsInt;
                 const advance = Math.max(fontSize * 0.14, baseSpace + wordDelta + baseTracking);
                 items.push({ type: 'space', char: ' ', x: cursorX, y: baselineY, advance: Number(advance.toFixed(2)), wordDelta: Number(wordDelta.toFixed(2)) });
+                charBoxes.push({ page: currentPage, x: cursorX, w: advance, y: baselineY, src: sc.src || null });
                 cursorX += advance;
                 lastAdvanceGap = 0;
                 activeBase = null;
@@ -3277,6 +3293,7 @@
                   baseCp: activeBase.cp, stackAboveVowel: isToneStacked, stackAboveSaraAm: isAboveSaraAm,
                   charSpaceDelta: 0, charSpaceAfter: 0, attachedBaseIndex: activeBase.itemIdx
                 });
+                charBoxes.push({ page: currentPage, x: activeBase.xStart, w: Math.max(2, (activeBase.xCenter - activeBase.xStart) * 2), y: baselineY, src: sc.src || null });
                 caretPositions.push({ x: Number(cursorX.toFixed(2)), y: Number(baselineY.toFixed(2)), height: fontSize, page: currentPage, lineIdx });
                 continue;
               }
@@ -3378,6 +3395,7 @@
               });
 
               const chosenFontKey = selectedInst ? (selectedInst.sourceProjectId || ('inst_' + chosenIdx)) : proj.id;
+              charBoxes.push({ page: currentPage, x, w: glyphW, y: baselineY, src: sc.src || null });   // line baseline (no jitter) so a line groups cleanly
               placedSpatial.push({ x: x + glyphW * 0.5, y: baselineY, page: currentPage, cp, fontKey: chosenFontKey });
               // Anchors measured from this consonant's real strokes (right stem, head top, tail of ป ฝ ฟ ฬ)
               const anchors = measureThaiBaseAnchors(selectedInst && selectedInst.strokes, cp, x, y, minX, maxX, chCanvas, scale, guides);
@@ -3392,7 +3410,7 @@
           flushPill();
           if (lineIdx < richLines.length - 1) advanceLineBreak();
         }
-        return { items, pills, markers, caretPositions, metrics: pMetrics, pageCount: currentPage, a4PageH, totalHeight: Math.max(280, Math.round(baselineY + 32)) };
+        return { items, pills, markers, caretPositions, charBoxes, metrics: pMetrics, pageCount: currentPage, a4PageH, totalHeight: Math.max(280, Math.round(baselineY + 32)) };
       }
 
       // Draw Translucent Highlighter Overlay (multiply blend mode over ink, just like a real marker!)
@@ -5209,7 +5227,7 @@
         if (!loadedPdfDoc || !docId) return;
         pdfDocCache.delete(docId);
         pdfDocCache.set(docId, { doc: loadedPdfDoc, bytes: loadedPdfBytes, canvases: loadedPdfPageCanvases, scales: loadedPdfPageScales, count: loadedPdfPageCount, name: loadedPdfName });
-        while (pdfDocCache.size > 2) {
+        while (pdfDocCache.size > 1) {
           const [k, v] = pdfDocCache.entries().next().value;
           pdfDocCache.delete(k);
           releasePdfEntry(v);
@@ -5911,13 +5929,13 @@ ${isGuest ? `
                 </div>
                 ` : `
                 <div class="shrink-0 pb-4">
-                  <div role="toolbar" aria-label="${state.lang === 'th' ? 'ตั้งค่าลายมือ' : 'Handwriting settings'}" class="flex flex-wrap items-center gap-0.5 sm:gap-1 p-1 sm:p-1.5 bg-white rounded-2xl border border-[#E5E5EA]">
+                  <div role="toolbar" aria-label="${state.lang === 'th' ? 'ตั้งค่าลายมือ' : 'Handwriting settings'}" class="flex flex-wrap md:flex-nowrap md:overflow-x-auto scrollbar-thin items-center gap-0.5 sm:gap-1 p-1 sm:p-1.5 bg-white rounded-2xl border border-[#E5E5EA]">
                     <div class="inline-flex items-center gap-0.5 shrink-0">
                       <button id="studioFontsChip" type="button" class="inline-flex items-center gap-2.5 min-h-[44px] pl-2 pr-2.5 rounded-xl hover:bg-[#F2F2F7] text-left" aria-haspopup="dialog" title="${state.lang === 'th' ? 'เลือกลายมือที่ใช้ในเอกสารนี้' : 'Choose handwriting for this document'}">
                         <span class="w-7 h-7 rounded-lg bg-[#1D1D1F] text-white flex items-center justify-center text-sm">ก</span>
                         <span class="flex flex-col leading-tight">
                           <span class="hidden 2xl:inline text-[11px] text-[#6E6E73]">${state.lang === 'th' ? 'ชุดลายมือ' : 'Handwriting'}</span>
-                          <span class="text-[13px] font-semibold text-[#1D1D1F] whitespace-nowrap">${(() => { const n = getDocFontProjects().length, all = (state.projects || []).length; return state.lang === 'th' ? (n === all ? `ลายมือ ${all} ชุด` : `ลายมือ ${n}/${all}`) : (n === all ? `${all} sets` : `${n}/${all} sets`); })()}</span>
+                          <span class="text-[13px] font-semibold text-[#1D1D1F] whitespace-nowrap">${(() => { const n = getDocFontProjects().length, all = (state.projects || []).length; return state.lang === 'th' ? (n === all ? `${all} ชุด` : `${n}/${all} ชุด`) : (n === all ? `${all} sets` : `${n}/${all} sets`); })()}</span>
                         </span>
                       </button>
                       <button id="studioRandomSeedBtn" type="button" aria-label="${state.lang === 'th' ? 'สุ่มลายมือใหม่' : 'Shuffle handwriting'}" title="${state.lang === 'th' ? 'สุ่มใหม่' : 'Shuffle'}" class="w-11 h-11 flex items-center justify-center rounded-xl hover:bg-[#F2F2F7] text-[#1D1D1F]"><i data-lucide="refresh-cw" class="w-[18px] h-[18px]"></i></button>
@@ -5970,12 +5988,7 @@ ${isGuest ? `
                             </div>
                           </div>
                         </div>` : `<span class="px-2 text-[12px] font-medium text-[#424245] truncate max-w-[220px]">${escHtml(loadedPdfName)} · ${loadedPdfPageCount} ${state.lang === 'th' ? 'หน้า' : 'pages'}</span>`}
-                    ${isZoomablePaper ? `
-                        <div class="inline-flex items-center rounded-xl text-xs">
-                          <button id="pdfZoomOutBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] transition-colors" aria-label="Zoom out">−</button>
-                          <button id="pdfZoomResetBtn" type="button" class="px-1.5 font-mono text-[11px] font-medium text-[#1D1D1F] hover:bg-[#F2F2F7] rounded-lg min-w-[52px] min-h-[44px] text-center transition-colors">${Math.round(pdfZoom * 100)}%</button>
-                          <button id="pdfZoomInBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] transition-colors" aria-label="Zoom in">+</button>
-                        </div>` : ''}
+
                     <span class="flex-1 min-w-[8px]"></span>
                     <span id="varDiagText" class="hidden 2xl:inline px-2 text-[11px] text-[#6E6E73] whitespace-nowrap"></span>
                     ${!loadedPdfDoc ? `
@@ -5986,7 +5999,15 @@ ${isGuest ? `
                   </div>
                 </div>
                 `}
-                <div id="studioRightScroll" class="${isGuest ? 'flex-1 min-h-0' : 'md:flex-1 md:min-h-0'} ${isZoomablePaper ? (isGuest ? 'overflow-auto' : 'overflow-x-auto md:overflow-auto') : (isGuest ? 'overflow-y-auto' : 'md:overflow-y-auto') + ' overflow-x-hidden'} scrollbar-thin ${(isPaperMode || isPaginatedEdit) ? (isGuest ? 'bg-[#EAEAEF] p-4 sm:p-6' : 'pt-1 pb-8 px-1') + ' flex flex-col items-center gap-6' : ''}">
+                ${!isGuest ? `<div class="fixed md:absolute z-30 right-3 bottom-[calc(14px+env(safe-area-inset-bottom))] md:bottom-4 md:right-4">
+                  ${isZoomablePaper ? `
+                        <div class="inline-flex items-center rounded-full bg-white/95 backdrop-blur border border-[#E5E5EA] shadow-[0_4px_16px_rgba(0,0,0,0.08)] text-xs">
+                          <button id="pdfZoomOutBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] transition-colors" aria-label="Zoom out">−</button>
+                          <button id="pdfZoomResetBtn" type="button" class="px-1.5 font-mono text-[11px] font-medium text-[#1D1D1F] hover:bg-[#F2F2F7] rounded-lg min-w-[52px] min-h-[44px] text-center transition-colors">${Math.round(pdfZoom * 100)}%</button>
+                          <button id="pdfZoomInBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] transition-colors" aria-label="Zoom in">+</button>
+                        </div>` : ''}
+                </div>` : ''}
+                <div id="studioRightScroll" class="${isGuest ? 'flex-1 min-h-0' : 'md:flex-1 md:min-h-0'} ${isZoomablePaper ? (isGuest ? 'overflow-auto' : 'overflow-x-auto md:overflow-auto') : (isGuest ? 'overflow-y-auto' : 'md:overflow-y-auto') + ' overflow-x-hidden'} scrollbar-thin ${(isPaperMode || isPaginatedEdit) ? (isGuest ? 'bg-[#EAEAEF] p-4 sm:p-6 flex flex-col items-center gap-6' : 'pt-1 pb-8 px-1 flex flex-col items-start gap-6') : ''}">
                   ${loadedPdfDoc ? `
                     <div id="pdfZoomSizer" class="mx-auto shrink-0" style="width:100%; max-width:794px;">
                       <div id="pdfZoomStack" class="flex flex-col items-center gap-5 origin-top-left" style="width:100%; max-width:794px; will-change:transform; transition:transform 0.16s cubic-bezier(0.22,1,0.36,1);">
@@ -7652,6 +7673,185 @@ ${isGuest ? `
           pushHistorySnapshot();
         };
 
+        // ===== Select text directly on the paper → change its color / highlight (works in Paper and Split view) =====
+        // Mouse / Apple Pencil: drag to select. Finger: press and hold, then drag (a quick swipe still scrolls).
+        (() => {
+          const stack = document.getElementById('a4PagesStack');
+          if (!stack || loadedPdfDoc || isGuest) return;
+          const old = document.getElementById('paperSelBar'); if (old) old.remove();
+          let selA = -1, selB = -1, selecting = false, pressTimer = 0, startPt = null, hadTbUi = false, moved = false;
+          const boxes = () => (cachedA4Layout && Array.isArray(cachedA4Layout.charBoxes)) ? cachedA4Layout.charBoxes : [];
+          const fs = () => state.previewSize || 28;
+          const pageInfo = (target) => {
+            const stage = target && target.closest ? target.closest('[data-a4-page-stage]') : null;
+            return stage ? { stage, page: Number(stage.getAttribute('data-a4-page-stage')) } : null;
+          };
+          const toLayout = (stage, cx, cy) => {
+            const r = stage.getBoundingClientRect(), d = a4Dims();
+            return { x: (cx - r.left) / Math.max(1, r.width) * d.w, y: (cy - r.top) / Math.max(1, r.height) * d.h };
+          };
+          const nearestBox = (page, lx, ly) => {
+            const bx = boxes();
+            let bestLine = Infinity, lineY = null;
+            for (const b of bx) { if (b.page !== page) continue; const dy = Math.abs((b.y - fs() * 0.35) - ly); if (dy < bestLine) { bestLine = dy; lineY = b.y; } }
+            if (lineY === null) return -1;
+            let best = -1, bestD = Infinity;
+            bx.forEach((b, i) => { if (b.page !== page || b.y !== lineY) return; const d = Math.abs((b.x + b.w / 2) - lx); if (d < bestD) { bestD = d; best = i; } });
+            return best;
+          };
+          const ensureLayer = (stage) => {
+            let l = stage.querySelector('[data-text-sel]');
+            if (!l) {
+              l = document.createElement('div');
+              l.setAttribute('data-text-sel', '1');
+              l.className = 'absolute inset-0 pointer-events-none';
+              const tbLayer = stage.querySelector('[data-tb-layer]');
+              stage.insertBefore(l, tbLayer || null);
+            }
+            return l;
+          };
+          const hideBar = () => { const b = document.getElementById('paperSelBar'); if (b) b.remove(); };
+          const clearSel = () => {
+            selA = selB = -1; selecting = false;
+            stack.querySelectorAll('[data-text-sel]').forEach(l => { l.innerHTML = ''; });
+            hideBar();
+          };
+          const drawSel = () => {
+            stack.querySelectorAll('[data-text-sel]').forEach(l => { l.innerHTML = ''; });
+            if (selA < 0 || selB < 0) return;
+            const bx = boxes(), a = Math.min(selA, selB), b = Math.max(selA, selB);
+            const rows = new Map();
+            for (let i = a; i <= b; i++) {
+              const c = bx[i]; if (!c) continue;
+              const k = c.page + '|' + c.y;
+              const r = rows.get(k) || { page: c.page, y: c.y, x1: Infinity, x2: -Infinity };
+              r.x1 = Math.min(r.x1, c.x); r.x2 = Math.max(r.x2, c.x + c.w);
+              rows.set(k, r);
+            }
+            rows.forEach(r => {
+              const stage = stack.querySelector(`[data-a4-page-stage="${r.page}"]`);
+              if (!stage) return;
+              const el = document.createElement('div');
+              el.className = 'absolute rounded-[4px]';
+              el.setAttribute('data-sel-rect', '1');
+              el.style.cssText = `left:${Math.round(r.x1 - 2)}px; top:${Math.round(r.y - fs() * 0.95)}px; width:${Math.round(r.x2 - r.x1 + 4)}px; height:${Math.round(fs() * 1.25)}px; background:rgba(0,122,255,0.20);`;
+              ensureLayer(stage).appendChild(el);
+            });
+          };
+          const selRange = () => {
+            const bx = boxes();
+            let a = Math.min(selA, selB), b = Math.max(selA, selB);
+            while (a <= b && !(bx[a] && bx[a].src)) a++;
+            while (b >= a && !(bx[b] && bx[b].src)) b--;
+            if (a > b) return null;
+            const s0 = bx[a].src, s1 = bx[b].src;
+            if (!editorEl.contains(s0.node) || !editorEl.contains(s1.node)) return null;
+            const r = document.createRange();
+            r.setStart(s0.node, s0.off);
+            r.setEnd(s1.node, Math.min(s1.node.length, s1.off + s1.len));
+            return r.collapsed ? null : r;
+          };
+          const applyOnPaper = (fn) => {
+            const r = selRange();
+            if (!r) { clearSel(); return; }
+            savedEditorRange = r;
+            fn(r);
+            try { window.getSelection().removeAllRanges(); } catch (e) { noteErr(e, 'paper-sel'); }
+            savedEditorRange = null;
+            clearSel();
+          };
+          const showBar = () => {
+            hideBar();
+            const rects = Array.from(stack.querySelectorAll('[data-sel-rect]'));
+            if (!rects.length) return;
+            const first = rects[0].getBoundingClientRect(), last = rects[rects.length - 1].getBoundingClientRect();
+            const bar = document.createElement('div');
+            bar.id = 'paperSelBar';
+            bar.setAttribute('role', 'toolbar');
+            bar.setAttribute('aria-label', state.lang === 'th' ? 'สีของข้อความที่เลือก' : 'Selected text style');
+            bar.style.cssText = 'position:fixed;z-index:80;display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:16px;background:#FFFFFF;border:1px solid #E5E5EA;box-shadow:0 10px 30px rgba(0,0,0,.14);max-width:calc(100vw - 16px)';
+            const sw = (hex, kind, label) => `<button type="button" data-psel-${kind}="${hex}" aria-label="${label}" style="width:32px;height:32px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:${hex};flex-shrink:0;${kind === 'tc' ? 'display:flex;align-items:center;justify-content:center;background:#fff;color:' + hex + ';font-weight:700;font-size:15px' : ''}">${kind === 'tc' ? 'A' : ''}</button>`;
+            bar.innerHTML = `
+              <div style="display:flex;gap:6px;overflow-x:auto">${PALETTE_TEXT_COLORS.map(c => sw(c.hex, 'tc', (state.lang === 'th' ? 'สีตัวอักษร ' : 'Text color ') + c.name)).join('')}</div>
+              <div style="display:flex;gap:6px;overflow-x:auto;align-items:center">${PALETTE_HL_COLORS.map(c => sw(c.hex, 'hl', (state.lang === 'th' ? 'ไฮไลต์ ' : 'Highlight ') + c.name)).join('')}
+                <button type="button" data-psel-clear="1" aria-label="${state.lang === 'th' ? 'ลบไฮไลต์' : 'Remove highlight'}" style="height:32px;padding:0 10px;border-radius:999px;border:1px solid #E5E5EA;background:#fff;font-size:12px;color:#424245;white-space:nowrap;flex-shrink:0">${state.lang === 'th' ? 'ลบไฮไลต์' : 'Clear'}</button>
+              </div>`;
+            document.body.appendChild(bar);
+            const vw = window.innerWidth, vh = window.innerHeight, bw = bar.offsetWidth, bh = bar.offsetHeight;
+            let top = first.top - bh - 10;
+            if (top < 8) top = Math.min(vh - bh - 8, last.bottom + 10);
+            const left = Math.max(8, Math.min(vw - bw - 8, first.left));
+            bar.style.left = Math.round(left) + 'px';
+            bar.style.top = Math.round(Math.max(8, top)) + 'px';
+            bar.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); });
+            bar.querySelectorAll('[data-psel-tc]').forEach(b => b.addEventListener('click', () => applyOnPaper(() => applyTextColorSelection(b.getAttribute('data-psel-tc')))));
+            bar.querySelectorAll('[data-psel-hl]').forEach(b => b.addEventListener('click', () => applyOnPaper(() => applyHighlightSelection(b.getAttribute('data-psel-hl'), true))));
+            const clr = bar.querySelector('[data-psel-clear]');
+            if (clr) clr.addEventListener('click', () => applyOnPaper((r) => {
+              const anc = r.commonAncestorContainer;
+              const inMark = (anc.nodeType === 1 ? anc : anc.parentElement)?.closest('mark.pill-hl');
+              if (inMark || r.cloneContents().querySelector('mark.pill-hl')) applyHighlightSelection(null, false);
+            }));
+          };
+          const startAt = (info, cx, cy) => {
+            const p = toLayout(info.stage, cx, cy);
+            const i = nearestBox(info.page, p.x, p.y);
+            if (i < 0) return false;
+            selecting = true; selA = selB = i; moved = false;
+            hideBar(); drawSel();
+            return true;
+          };
+          stack.addEventListener('pointerdown', () => { hadTbUi = Boolean(selectedTextboxId || activeEditingTextboxId); }, true);
+          stack.addEventListener('pointerdown', (e) => {
+            if (isPlacingTextbox || hadTbUi || window.__lineluxPinching) return;
+            if (e.target && e.target.closest && e.target.closest('[data-tb-wrap]')) return;
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            const info = pageInfo(e.target);
+            if (!info) return;
+            if (selA >= 0) clearSel();
+            startPt = { x: e.clientX, y: e.clientY, id: e.pointerId, info };
+            if (e.pointerType === 'touch') {
+              clearTimeout(pressTimer);
+              pressTimer = setTimeout(() => { if (startPt && startAt(startPt.info, startPt.x, startPt.y) && navigator.vibrate) navigator.vibrate(8); }, 380);
+            } else {
+              if (startAt(info, e.clientX, e.clientY)) e.preventDefault();
+            }
+          });
+          window.addEventListener('pointermove', (e) => {
+            if (!startPt || e.pointerId !== startPt.id) return;
+            if (!selecting) {
+              if (Math.hypot(e.clientX - startPt.x, e.clientY - startPt.y) > 8) { clearTimeout(pressTimer); startPt = null; }   // it is a scroll
+              return;
+            }
+            const info = pageInfo(document.elementFromPoint(e.clientX, e.clientY)) || startPt.info;
+            const p = toLayout(info.stage, e.clientX, e.clientY);
+            const i = nearestBox(info.page, p.x, p.y);
+            if (i >= 0 && i !== selB) { selB = i; moved = true; drawSel(); }
+          });
+          const endSel = () => {
+            clearTimeout(pressTimer);
+            const was = selecting;
+            startPt = null; selecting = false;
+            if (!was) return;
+            if (selA >= 0 && (moved || selA !== selB)) showBar();
+            else if (selA >= 0) { showBar(); }   // a single character can be styled too
+          };
+          window.addEventListener('pointerup', endSel);
+          window.addEventListener('pointercancel', () => { clearTimeout(pressTimer); if (selecting) endSel(); startPt = null; });
+          // while selecting with a finger the paper must not scroll
+          stack.addEventListener('touchmove', (e) => { if (selecting && e.touches.length === 1) e.preventDefault(); }, { passive: false });
+          stack.addEventListener('touchstart', (e) => { if (e.touches.length > 1) { clearTimeout(pressTimer); startPt = null; } }, { passive: true });
+          const sc = document.getElementById('studioRightScroll');
+          if (sc) sc.addEventListener('scroll', () => { if (!selecting) hideBar(); }, { passive: true });
+          document.addEventListener('pointerdown', (e) => {
+            if (selA < 0) return;
+            if (e.target && e.target.closest && (e.target.closest('#paperSelBar') || e.target.closest('#a4PagesStack'))) return;
+            clearSel();
+          });
+          // stop the browser's own text-selection / callout on long press over the paper
+          stack.style.webkitUserSelect = 'none'; stack.style.userSelect = 'none'; stack.style.webkitTouchCallout = 'none';
+        })();
+
         // Split Toolbar Color & Highlight Handlers (prevent mousedown from clearing selection!)
         const tcPop = document.getElementById('textColorPopover');
         const hlPop = document.getElementById('hlColorPopover');
@@ -8915,6 +9115,8 @@ ${isGuest ? `
       }
 
       function renderAll() {
+        persistUiState();
+        { const b = document.getElementById('paperSelBar'); if (b) b.remove(); }
         if (state.debugMarks) delete state.debugMarks;
         document.body.classList.toggle('studio-no-select', isStudioWritingView());
         const stuckPop = document.getElementById('selectionPopup');
@@ -9024,6 +9226,13 @@ ${isGuest ? `
       async function bootstrapApp() {
         // 1. Restore from IndexedDB first (authoritative local store — never resurrects trashed/deleted items!)
         const idb = await loadFromIndexedDB();
+        try {
+          const ui = JSON.parse(localStorage.getItem(UI_STATE_KEY) || 'null');
+          if (ui && ['dashboard', 'my-fonts', 'preview', 'settings', 'login'].includes(ui.tab)) {
+            state.tab = ui.tab;
+            state.librarySubView = ui.librarySubView || 'list';
+          }
+        } catch (e) { noteErr(e, 'ui-state-load'); }
         if (idb.meta) {
           if (idb.meta.variation) state.variation = { ...state.variation, ...idb.meta.variation };
           if (idb.meta.inputMode) state.inputMode = idb.meta.inputMode;
