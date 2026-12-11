@@ -2180,7 +2180,7 @@
       // Live sync: Supabase Realtime (if enabled on the tables) + light polling fallback while the app is visible
       let cloudRealtimeChannel = null;
       let cloudRealtimeStatus = 'off';
-      const LINELUX_SYNC_BUILD = 'sync-8 · tb-2 · exp-1 · a-2 · ui-3';
+      const LINELUX_SYNC_BUILD = 'sync-8 · tb-2 · exp-1 · a-2 · ui-5';
       let cloudPollTimer = null;
       let cloudRealtimeKick = null;
       function stopCloudLiveSync() {
@@ -3495,7 +3495,7 @@
         const ctx = canvas.getContext('2d');
         if (!ctx) return null;
         const proj = getActiveProject();
-        const zoomDprBoost = ((loadedPdfDoc || state.a4PreviewMode) && pdfZoom > 1) ? Math.min(2.5, pdfZoom) : 1;
+        const zoomDprBoost = ((loadedPdfDoc || ((state.a4PreviewMode || canvas._forceA4) && !canvas._forceWidth)) && pdfZoom > 1) ? Math.min(2.5, pdfZoom) : 1;
         const dpr = Math.min(4, (window.devicePixelRatio || 1) * zoomDprBoost);
         const isA4 = Boolean(state.a4PreviewMode || canvas._forceA4);
         const parentW = canvas.parentElement ? canvas.parentElement.clientWidth : 0;
@@ -5192,17 +5192,74 @@
         if (ov) ov.classList.add('hidden');
       }
 
+      // Opening a PDF used to render EVERY page before showing anything. Now: the first pages are drawn while the
+      // loader is up, the rest are drawn in the background (and on demand for export). Recently opened PDFs stay
+      // in memory, so switching tabs back to one is instant.
+      const PDF_FIRST_PAGES = 2;
+      let pdfLoadToken = 0;
+      const pdfDocCache = new Map();   // docId -> { doc, bytes, canvases, scales, count, name }
+      let loadedPdfDocId = null;       // which document the PDF currently in memory belongs to
+      function releasePdfEntry(v) {
+        try {
+          Object.values(v.canvases || {}).forEach(c => { if (c) { c.width = 0; c.height = 0; } });   // free GPU memory now (iPad)
+          if (v.doc && typeof v.doc.destroy === 'function') v.doc.destroy();
+        } catch (e) { noteErr(e, 'pdf-release'); }
+      }
+      function stashLoadedPdf(docId) {
+        if (!loadedPdfDoc || !docId) return;
+        pdfDocCache.delete(docId);
+        pdfDocCache.set(docId, { doc: loadedPdfDoc, bytes: loadedPdfBytes, canvases: loadedPdfPageCanvases, scales: loadedPdfPageScales, count: loadedPdfPageCount, name: loadedPdfName });
+        while (pdfDocCache.size > 2) {
+          const [k, v] = pdfDocCache.entries().next().value;
+          pdfDocCache.delete(k);
+          releasePdfEntry(v);
+        }
+      }
+      function restoreCachedPdf(docId) {
+        const v = pdfDocCache.get(docId);
+        if (!v) return false;
+        pdfDocCache.delete(docId);
+        loadedPdfDoc = v.doc; loadedPdfBytes = v.bytes; loadedPdfPageCanvases = v.canvases || {}; loadedPdfPageScales = v.scales || {};
+        loadedPdfPageCount = v.count; loadedPdfName = v.name; loadedPdfPageNum = 1;
+        loadedPdfBgCanvas = loadedPdfPageCanvases[1] || null;
+        loadedPdfDocId = docId;
+        renderRemainingPdfPagesInBackground();
+        return true;
+      }
+      // White stand-in (same proportions as page 1) for pages that are not drawn yet
+      function pdfPlaceholderCanvas() {
+        const ref = loadedPdfPageCanvases[1];
+        const c = document.createElement('canvas');
+        c.width = 20;
+        c.height = ref ? Math.max(1, Math.round(20 * ref.height / Math.max(1, ref.width))) : 28;
+        const x = c.getContext('2d'); x.fillStyle = '#FFFFFF'; x.fillRect(0, 0, c.width, c.height);
+        return c;
+      }
+      async function renderRemainingPdfPagesInBackground() {
+        const token = ++pdfLoadToken;
+        const docAtStart = loadedPdfDoc;
+        for (let p = 1; p <= loadedPdfPageCount; p++) {
+          if (token !== pdfLoadToken || loadedPdfDoc !== docAtStart) return;
+          if (loadedPdfPageCanvases[p]) continue;
+          await new Promise(r => setTimeout(r, 30));   // keep the UI responsive between pages
+          if (token !== pdfLoadToken || loadedPdfDoc !== docAtStart) return;
+          try { await renderPdfPageToCanvas(p, 1.8); } catch (e) { noteErr(e, 'pdf-bg-page'); continue; }
+          if (typeof window.__lineluxPdfPageReady === 'function') window.__lineluxPdfPageReady(p);
+        }
+      }
       async function renderAllLoadedPdfPages(onProgress = null, targetScale = 1.8) {
         if (targetScale <= 1.85) {
           loadedPdfPageCanvases = {};
           loadedPdfPageScales = {};
         }
         if (!loadedPdfDoc) return;
-        for (let p = 1; p <= loadedPdfPageCount; p++) {
-          if (typeof onProgress === 'function') onProgress(p, loadedPdfPageCount);
+        const first = Math.min(PDF_FIRST_PAGES, loadedPdfPageCount);
+        for (let p = 1; p <= first; p++) {
+          if (typeof onProgress === 'function') onProgress(p, first);
           await renderPdfPageToCanvas(p, targetScale);
         }
-        if (typeof onProgress === 'function') onProgress(loadedPdfPageCount, loadedPdfPageCount, true);
+        if (typeof onProgress === 'function') onProgress(first, first, true);
+        renderRemainingPdfPagesInBackground();
       }
 
       function makeThumbFromCanvas(srcCanvas) {
@@ -5302,6 +5359,7 @@
         );
         try {
           autoSaveActiveDocument(true);
+          if (loadedPdfDoc && state.activeDocumentId) stashLoadedPdf(state.activeDocumentId);
           window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
           const buf = await file.arrayBuffer();
           loadedPdfBytes = new Uint8Array(buf);
@@ -5340,6 +5398,7 @@
             createdAt: now,
             updatedAt: now
           };
+          loadedPdfDocId = pdfDocRec.id;
           await savePdfBlobToIDB(pdfDocRec.id, loadedPdfBytes);
           state.documents = [pdfDocRec, ...(state.documents || [])];
           state.openDocIds = [...(state.openDocIds || []), pdfDocRec.id];
@@ -5430,7 +5489,9 @@
       async function openDocumentInStudio(docId) {
         if (state.activeDocumentId && state.activeDocumentId !== docId) {
           autoSaveActiveDocument(true);
+          if (loadedPdfDoc) stashLoadedPdf(state.activeDocumentId);
         }
+        pdfZoom = 1.0;
         const doc = (state.documents || []).find(d => d.id === docId);
         if (!doc) return;
         state.activeDocumentId = doc.id;
@@ -5444,7 +5505,9 @@
         state.docFontIds = Array.isArray(doc.fontIds) ? doc.fontIds.slice() : null;
         studioUndoStack = []; studioRedoStack = []; lastHistorySnapKey = '';
 
-        if ((doc.type === 'pdf' || doc.pdfName) && window.pdfjsLib) {
+        if ((doc.type === 'pdf' || doc.pdfName) && window.pdfjsLib && ((loadedPdfDoc && loadedPdfDocId === doc.id) || restoreCachedPdf(doc.id))) {
+          // already in memory → no reload
+        } else if ((doc.type === 'pdf' || doc.pdfName) && window.pdfjsLib) {
           try {
             let rawBytes = doc.pdfBytes;
             if (!rawBytes) {
@@ -5465,6 +5528,7 @@
             loadedPdfBytes = u8;
             loadedPdfDoc = await window.pdfjsLib.getDocument({ data: u8.slice() }).promise;
             loadedPdfName = doc.pdfName || doc.title || 'document.pdf';
+            loadedPdfDocId = doc.id;
             loadedPdfPageNum = 1;
             pdfZoom = 1.0;
             loadedPdfPageCount = loadedPdfDoc.numPages;
@@ -5570,7 +5634,8 @@
         try {
           const prevScroller = document.getElementById('studioRightScroll');
           if (prevScroller && state.activeDocumentId) {
-            studioScrollMemo = { doc: state.activeDocumentId, top: prevScroller.scrollTop, left: prevScroller.scrollLeft, paper: Boolean(state.a4PreviewMode) };
+            const mainEl0 = document.getElementById('mainContent');
+            studioScrollMemo = { doc: state.activeDocumentId, top: prevScroller.scrollTop, left: prevScroller.scrollLeft, mainTop: mainEl0 ? mainEl0.scrollTop : 0, paper: Boolean(state.a4PreviewMode) };
           }
         } catch (e) { noteErr(e, 'scroll-memo'); }
         if (!state.previewHtml && state.previewText) {
@@ -5590,13 +5655,13 @@
         const activeDoc = ensureActiveStudioDocument();
         const isPaperMode = !isGuest && Boolean(state.a4PreviewMode || loadedPdfDoc);
         const isPaginatedEdit = !isGuest && !loadedPdfDoc;
-        const isZoomablePaper = !isGuest && Boolean(loadedPdfDoc || state.a4PreviewMode);
+        const isZoomablePaper = !isGuest;   // pinch / buttons zoom on every paper (edit, A4 preview, PDF)
         const openDocs = (state.openDocIds || [])
           .map(id => (state.documents || []).find(d => d.id === id))
           .filter(Boolean);
 
         main.innerHTML = `
-          <div class="w-full ${isGuest ? 'min-h-[calc(100dvh-3rem)] flex flex-col gap-4 pb-8' : 'h-[calc(100dvh-4.25rem)] lg:h-[calc(100dvh-3.5rem)] flex flex-col gap-3 overflow-hidden'}">
+          <div class="w-full ${isGuest ? 'min-h-[calc(100dvh-3rem)] flex flex-col gap-4 pb-8' : 'md:h-[calc(100dvh-4.25rem)] lg:h-[calc(100dvh-3.5rem)] flex flex-col gap-3 md:overflow-hidden pb-6 md:pb-0'}">
             <!-- Offline Warning Banner -->
             <div id="offlineWarnBanner" class="${(!isGuest && isOfflineNow) ? '' : 'hidden'} shrink-0 flex items-center justify-between gap-2 px-4 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium">
               <span>⚠️ ${state.lang === 'th' ? 'ตอนนี้เน็ตหลุด ยังไม่ได้บันทึกข้อมูลขึ้นคลาวด์ (ข้อมูลชั่วคราวอยู่ในเครื่อง)' : 'You are offline — changes are not synced to cloud yet.'}</span>
@@ -5766,9 +5831,9 @@
             `}
 
             <!-- Split View (or Full A4 / PDF Paper View) — Framed Monochrome Showcase on Landing Page -->
-            <div id="landingPlaygroundGrid" class="${isGuest ? '-mt-2 relative z-10 peek-bounce min-h-[64dvh] lg:min-h-[70dvh] max-w-[1440px] w-[calc(100%-2rem)] sm:w-[calc(100%-3rem)] mx-auto rounded-[2rem] bg-[#ECECEF]/85 p-3 sm:p-4 lg:p-5 border border-[#E2E2E7] shadow-[0_24px_64px_rgba(0,0,0,0.08)]' : 'flex-1 min-h-0'} grid grid-cols-1 ${isPaperMode ? '' : 'md:grid-cols-12'} gap-4 items-stretch">
+            <div id="landingPlaygroundGrid" class="${isGuest ? '-mt-2 relative z-10 peek-bounce min-h-[64dvh] lg:min-h-[70dvh] max-w-[1440px] w-[calc(100%-2rem)] sm:w-[calc(100%-3rem)] mx-auto rounded-[2rem] bg-[#ECECEF]/85 p-3 sm:p-4 lg:p-5 border border-[#E2E2E7] shadow-[0_24px_64px_rgba(0,0,0,0.08)]' : 'md:flex-1 md:min-h-0'} grid grid-cols-1 ${isPaperMode ? '' : (isGuest ? 'md:grid-cols-12' : 'lg:grid-cols-12 md:grid-rows-[minmax(170px,32%)_minmax(0,1fr)] lg:grid-rows-1')} gap-4 items-stretch">
               <!-- LEFT: Compact Rich Editor with Compact Color Popovers -->
-              <div class="${isPaperMode ? 'hidden' : 'md:col-span-5 lg:col-span-4'} bg-white rounded-2xl border border-[#E5E5EA] flex flex-col min-h-0 overflow-hidden">
+              <div class="${isPaperMode ? 'hidden' : (isGuest ? 'md:col-span-5 lg:col-span-4' : 'lg:col-span-4 min-h-[200px] max-h-[42dvh] md:max-h-none')} bg-white rounded-2xl border border-[#E5E5EA] flex flex-col min-h-0 overflow-hidden">
                 <div class="relative px-3 py-2.5 border-b border-[#F2F2F7] flex items-center justify-between gap-2 text-xs">
                   <div class="flex items-center gap-0.5">
                     ${isGuest ? `<button id="studioUndoBtn" type="button" class="p-1.5 rounded-lg hover:bg-[#F2F2F7] text-[#424245] disabled:opacity-30" title="${state.lang === 'th' ? 'ย้อนกลับ (Ctrl+Z)' : 'Undo (Ctrl+Z)'}"><i data-lucide="undo-2" class="w-4 h-4"></i></button>
@@ -5837,7 +5902,7 @@
               </div>
 
               <!-- RIGHT: Live Handwriting Output / A4 Paper / PDF Form Overlay -->
-              <div class="relative ${isPaperMode ? 'w-full' : 'md:col-span-7 lg:col-span-8'} ${isGuest ? 'bg-white rounded-2xl border border-[#E5E5EA]' : ''} flex flex-col overflow-hidden min-h-0 h-full">
+              <div class="relative ${isPaperMode ? 'w-full' : (isGuest ? 'md:col-span-7 lg:col-span-8' : 'lg:col-span-8')} ${isGuest ? 'bg-white rounded-2xl border border-[#E5E5EA] overflow-hidden min-h-0 h-full' : 'md:overflow-hidden md:min-h-0 md:h-full'} flex flex-col">
 ${isGuest ? `
                 <div class="shrink-0 px-4 py-2.5 border-b border-[#F2F2F7] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8E8E93]">
                   <div class="flex items-center gap-2">
@@ -5846,19 +5911,19 @@ ${isGuest ? `
                 </div>
                 ` : `
                 <div class="shrink-0 pb-4">
-                  <div role="toolbar" aria-label="${state.lang === 'th' ? 'ตั้งค่าลายมือ' : 'Handwriting settings'}" class="flex flex-wrap items-center gap-1 p-1.5 bg-white rounded-2xl border border-[#E5E5EA]">
+                  <div role="toolbar" aria-label="${state.lang === 'th' ? 'ตั้งค่าลายมือ' : 'Handwriting settings'}" class="flex flex-wrap items-center gap-0.5 sm:gap-1 p-1 sm:p-1.5 bg-white rounded-2xl border border-[#E5E5EA]">
                     <div class="inline-flex items-center gap-0.5 shrink-0">
                       <button id="studioFontsChip" type="button" class="inline-flex items-center gap-2.5 min-h-[44px] pl-2 pr-2.5 rounded-xl hover:bg-[#F2F2F7] text-left" aria-haspopup="dialog" title="${state.lang === 'th' ? 'เลือกลายมือที่ใช้ในเอกสารนี้' : 'Choose handwriting for this document'}">
                         <span class="w-7 h-7 rounded-lg bg-[#1D1D1F] text-white flex items-center justify-center text-sm">ก</span>
                         <span class="flex flex-col leading-tight">
-                          <span class="hidden sm:inline text-[11px] text-[#6E6E73]">${state.lang === 'th' ? 'ชุดลายมือ' : 'Handwriting'}</span>
-                          <span class="text-[13px] font-semibold text-[#1D1D1F] whitespace-nowrap">${(() => { const n = getDocFontProjects().length, all = (state.projects || []).length; return state.lang === 'th' ? (n === all ? `ใช้ทั้งหมด ${all} ชุด` : `ใช้ ${n} จาก ${all} ชุด`) : (n === all ? `All ${all} sets` : `${n} of ${all} sets`); })()}</span>
+                          <span class="hidden 2xl:inline text-[11px] text-[#6E6E73]">${state.lang === 'th' ? 'ชุดลายมือ' : 'Handwriting'}</span>
+                          <span class="text-[13px] font-semibold text-[#1D1D1F] whitespace-nowrap">${(() => { const n = getDocFontProjects().length, all = (state.projects || []).length; return state.lang === 'th' ? (n === all ? `ลายมือ ${all} ชุด` : `ลายมือ ${n}/${all}`) : (n === all ? `${all} sets` : `${n}/${all} sets`); })()}</span>
                         </span>
                       </button>
                       <button id="studioRandomSeedBtn" type="button" aria-label="${state.lang === 'th' ? 'สุ่มลายมือใหม่' : 'Shuffle handwriting'}" title="${state.lang === 'th' ? 'สุ่มใหม่' : 'Shuffle'}" class="w-11 h-11 flex items-center justify-center rounded-xl hover:bg-[#F2F2F7] text-[#1D1D1F]"><i data-lucide="refresh-cw" class="w-[18px] h-[18px]"></i></button>
                     </div>
                     <button id="openVarModalBtn" type="button" aria-label="${state.lang === 'th' ? 'ความเป็นธรรมชาติ' : 'Variation'}" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-2.5 rounded-xl hover:bg-[#F2F2F7] text-[13px] font-medium text-[#1D1D1F] shrink-0"><i data-lucide="sliders-horizontal" class="w-[18px] h-[18px]"></i><span class="hidden xl:inline">${state.lang === 'th' ? 'ความเป็นธรรมชาติ' : 'Variation'}</span></button>
-                    <span class="hidden sm:block w-px h-7 bg-[#E5E5EA] mx-1 shrink-0"></span>
+                    <span class="hidden xl:block w-px h-7 bg-[#E5E5EA] mx-0.5 shrink-0"></span>
                     <div class="relative" id="studioSizeWrap">
                     <div class="inline-flex items-center rounded-xl px-0.5 text-sm" title="${state.lang === 'th' ? 'ขนาดตัวอักษร (10–100px)' : 'Font Size (10–100px)'}">
                       <button id="studioSizeDecBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] text-base" aria-label="ลดขนาดตัวอักษร">−</button>
@@ -5877,7 +5942,7 @@ ${isGuest ? `
                       `).join('')}
                     </div>
                   </div>
-                    <span class="hidden sm:block w-px h-7 bg-[#E5E5EA] mx-1 shrink-0"></span>
+                    <span class="hidden xl:block w-px h-7 bg-[#E5E5EA] mx-0.5 shrink-0"></span>
                     ${!loadedPdfDoc ? `
                         <div class="relative" id="paperStyleWrap">
                           <button id="paperStylePopBtn" type="button" aria-haspopup="dialog" aria-label="${state.lang === 'th' ? 'เลือกกระดาษ: ' : 'Paper: '}${(PAPER_TEMPLATES.find(t => t.id === normalizePaperStyleId(state.paperStyle)) || PAPER_TEMPLATES[0])[state.lang]} · ${paperIsLandscape(state.paperStyle) ? (state.lang === 'th' ? 'แนวนอน' : 'landscape') : (state.lang === 'th' ? 'แนวตั้ง' : 'portrait')}" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-xl hover:bg-[#F2F2F7] text-[#1D1D1F] text-[13px] font-medium transition-colors" title="${state.lang === 'th' ? 'เปลี่ยนลายกระดาษ' : 'Paper Template'}">
@@ -5916,12 +5981,12 @@ ${isGuest ? `
                     ${!loadedPdfDoc ? `
                       <button id="addTextboxBtn" type="button" aria-label="${state.lang === 'th' ? 'วาง Textbox' : 'Add Textbox'}" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-xl bg-white border border-dashed border-[#8E8E93] hover:border-[#1D1D1F] text-[13px] font-semibold text-[#1D1D1F] shrink-0 transition-colors">
                         <svg class="w-[18px] h-[18px] shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10M10 4v12M7.5 16h5"/></svg>
-                        <span class="hidden lg:inline">${state.lang === 'th' ? 'วาง Textbox' : 'Add Textbox'}</span>
+                        <span class="hidden 2xl:inline">${state.lang === 'th' ? 'วาง Textbox' : 'Add Textbox'}</span>
                       </button>` : ''}
                   </div>
                 </div>
                 `}
-                <div id="studioRightScroll" class="flex-1 min-h-0 ${isZoomablePaper ? 'overflow-auto' : 'overflow-y-auto overflow-x-hidden'} scrollbar-thin ${(isPaperMode || isPaginatedEdit) ? (isGuest ? 'bg-[#EAEAEF] p-4 sm:p-6' : 'pt-1 pb-8 px-1') + ' flex flex-col items-center gap-6' : ''}">
+                <div id="studioRightScroll" class="${isGuest ? 'flex-1 min-h-0' : 'md:flex-1 md:min-h-0'} ${isZoomablePaper ? (isGuest ? 'overflow-auto' : 'overflow-x-auto md:overflow-auto') : (isGuest ? 'overflow-y-auto' : 'md:overflow-y-auto') + ' overflow-x-hidden'} scrollbar-thin ${(isPaperMode || isPaginatedEdit) ? (isGuest ? 'bg-[#EAEAEF] p-4 sm:p-6' : 'pt-1 pb-8 px-1') + ' flex flex-col items-center gap-6' : ''}">
                   ${loadedPdfDoc ? `
                     <div id="pdfZoomSizer" class="mx-auto shrink-0" style="width:100%; max-width:794px;">
                       <div id="pdfZoomStack" class="flex flex-col items-center gap-5 origin-top-left" style="width:100%; max-width:794px; will-change:transform; transition:transform 0.16s cubic-bezier(0.22,1,0.36,1);">
@@ -5943,8 +6008,8 @@ ${isGuest ? `
                       </div>
                     </div>
                   ` : `
-                    <div id="a4FitSizer" class="mx-auto shrink-0 overflow-hidden" style="width:100%; max-width:${a4Dims().w}px;">
-                      <div id="a4FitStack" class="origin-top-left" style="width:${a4Dims().w}px;">
+                    <div id="pdfZoomSizer" class="mx-auto shrink-0 overflow-hidden" style="width:100%; max-width:${a4Dims().w}px;">
+                      <div id="pdfZoomStack" class="flex flex-col items-center gap-5 origin-top-left" style="width:${a4Dims().w}px; will-change:transform;">
                         <div id="a4PagesStack" class="w-full flex flex-col items-center gap-6"></div>
                       </div>
                     </div>
@@ -5979,12 +6044,17 @@ ${isGuest ? `
             if (!sc) return;
             sc.scrollTop = Math.min(memo.top, Math.max(0, sc.scrollHeight - sc.clientHeight));
             sc.scrollLeft = memo.left;
+            const mainEl1 = document.getElementById('mainContent');
+            if (mainEl1 && memo.mainTop) mainEl1.scrollTop = Math.min(memo.mainTop, Math.max(0, mainEl1.scrollHeight - mainEl1.clientHeight));
           };
           requestAnimationFrame(() => { restore(); requestAnimationFrame(restore); });
         }
 
         let cachedA4Layout = null;
         let cachedA4PageCount = 1;
+        window.__lineluxPdfPageReady = loadedPdfDoc ? (p) => {
+          if (main.querySelector(`[data-pdf-canvas="${p}"]`)) { redrawPageCanvas(p); }
+        } : null;
         // Scale that fits one real-size sheet into the right column (never above 100%)
         const computeA4Fit = () => {
           if (loadedPdfDoc || !isPaginatedEdit) return 1;
@@ -5998,26 +6068,17 @@ ${isGuest ? `
         const getPageScale = () => {
           if (loadedPdfDoc) return pdfZoom || 1;
           if (!isPaginatedEdit) return 1;
-          return computeA4Fit() * (state.a4PreviewMode ? (pdfZoom || 1) : 1);
+          return computeA4Fit() * (pdfZoom || 1);
         };
-        const applyA4Fit = () => {
-          if (loadedPdfDoc || !isPaginatedEdit || state.a4PreviewMode) return;   // preview mode: applyPdfZoom does it
-          const stack = document.getElementById('a4FitStack');
-          const sizer = document.getElementById('a4FitSizer');
-          if (!stack || !sizer) return;
-          const s = computeA4Fit();
-          stack.style.transform = `scale(${s})`;
-          sizer.style.maxWidth = 'none';
-          sizer.style.width = Math.round(a4Dims().w * s) + 'px';
-          sizer.style.height = Math.ceil(stack.offsetHeight * s) + 'px';
-        };
+        let applyZoomRef = null;   // set by the zoom block below (keeps fit × zoom after re-layouts)
+        const applyA4Fit = () => { if (applyZoomRef) applyZoomRef(pdfZoom, true, null, null, false); };
         // fast=true (used while dragging/resizing a textbox): reuse the page text layout of the previous draw instead of re-laying out the whole page every frame
         const redrawPageCanvas = (pageNum, fast = false) => {
           if (loadedPdfDoc) {
             const cv = main.querySelector(`[data-pdf-canvas="${pageNum}"]`);
             if (!cv) return;
             cv._pdfPageNum = pageNum;
-            cv._pdfBgCanvas = loadedPdfPageCanvases[pageNum] || null;
+            cv._pdfBgCanvas = loadedPdfPageCanvases[pageNum] || pdfPlaceholderCanvas();
             renderVariationPreviewCanvas(cv, [], state.previewSize, state.previewLineHeight, state.previewSpacing, null, pageNum);
           } else if (isPaginatedEdit) {
             const cv = main.querySelector(`[data-a4-canvas="${pageNum}"]`);
@@ -6749,6 +6810,7 @@ ${isGuest ? `
                 let pendX = startX, pendY = startY, rafId = 0, lastSnapHtml = '';
                 const applyMove = () => {
                   rafId = 0;
+                  if (window.__lineluxPinching) return;
                   const dx = pendX - startX, dy = pendY - startY;
                   if (!moved && Math.hypot(dx, dy) < dragThreshold) return;
                   moved = true;
@@ -7458,13 +7520,13 @@ ${isGuest ? `
         if (szDecBtn) szDecBtn.addEventListener('click', () => { applyStudioFontSize(state.previewSize - 2); syncSizeDropActive(); });
         if (szIncBtn) szIncBtn.addEventListener('click', () => { applyStudioFontSize(state.previewSize + 2); syncSizeDropActive(); });
         if (szInput) {
-          szInput.addEventListener('click', (e) => { e.stopPropagation(); if (szDrop) szDrop.classList.remove('hidden'); });
-          szInput.addEventListener('focus', () => { if (szDrop) szDrop.classList.remove('hidden'); });
+          szInput.addEventListener('click', (e) => { e.stopPropagation(); if (szDrop) { szDrop.classList.remove('hidden'); if (!isGuest) placeFloating(document.getElementById('studioSizeWrap'), szDrop); } });
+          szInput.addEventListener('focus', () => { if (szDrop) { szDrop.classList.remove('hidden'); if (!isGuest) placeFloating(document.getElementById('studioSizeWrap'), szDrop); } });
           szInput.addEventListener('change', () => { applyStudioFontSize(szInput.value); syncSizeDropActive(); if (szDrop) szDrop.classList.add('hidden'); });
           szInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { applyStudioFontSize(szInput.value); syncSizeDropActive(); if (szDrop) szDrop.classList.add('hidden'); szInput.blur(); } });
         }
         if (szDropTrigger) {
-          szDropTrigger.addEventListener('click', (e) => { e.stopPropagation(); if (szDrop) szDrop.classList.toggle('hidden'); });
+          szDropTrigger.addEventListener('click', (e) => { e.stopPropagation(); if (szDrop) { szDrop.classList.toggle('hidden'); if (!isGuest && !szDrop.classList.contains('hidden')) placeFloating(document.getElementById('studioSizeWrap'), szDrop); } });
         }
         if (szDrop) {
           szDrop.querySelectorAll('[data-studio-size-opt]').forEach(opt => opt.addEventListener('click', (e) => {
@@ -7909,7 +7971,7 @@ ${isGuest ? `
           const applyPdfZoom = (nextZoom, instant = false, focusClientX = null, focusClientY = null, showBadge = true) => {
             const fitK = loadedPdfDoc ? 1 : computeA4Fit();
             const oldZoom = (pdfZoom || 1.0) * fitK;
-            const clamped = Math.max(0.5, Math.min(2.5, Number(nextZoom.toFixed(3))));
+            const clamped = Math.max(0.5, Math.min(4, Number(nextZoom.toFixed(3))));
             pdfZoom = clamped;
             const effZoom = pdfZoom * fitK;
             if (zoomResetBtn) zoomResetBtn.textContent = `${Math.round(pdfZoom * 100)}%`;
@@ -7947,14 +8009,22 @@ ${isGuest ? `
             clearTimeout(window.__lineluxPdfCrispTimer);
             if (pdfZoom > 1.05) {
               window.__lineluxPdfCrispTimer = setTimeout(async () => {
+                const visiblePages = (sel, attr) => {
+                  const vr = zoomScroll ? zoomScroll.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+                  const top = Math.max(0, vr.top), bottom = Math.min(window.innerHeight, vr.bottom);
+                  return Array.from(main.querySelectorAll(sel)).filter(el => {
+                    const r = el.getBoundingClientRect();
+                    return r.bottom > top - 200 && r.top < bottom + 200;
+                  }).map(el => Number(el.getAttribute(attr)));
+                };
                 if (loadedPdfDoc) {
                   const crispScale = Math.min(4.0, 1.8 * Math.max(1, pdfZoom));
-                  for (let p = 1; p <= loadedPdfPageCount; p++) {
+                  for (const p of visiblePages('[data-pdf-page-stage]', 'data-pdf-page-stage')) {
                     await renderPdfPageToCanvas(p, crispScale);
                     redrawPageCanvas(p);
                   }
-                } else if (state.a4PreviewMode) {
-                  for (let p = 1; p <= cachedA4PageCount; p++) redrawPageCanvas(p);
+                } else {
+                  for (const p of visiblePages('[data-a4-page-stage]', 'data-a4-page-stage')) redrawPageCanvas(p);
                 }
               }, 180);
             }
@@ -7971,6 +8041,47 @@ ${isGuest ? `
               applyPdfZoom(pdfZoom * factor, true, e.clientX, e.clientY, true);
             }, { passive: false });
           }
+          applyZoomRef = applyPdfZoom;
+          if (zoomScroll && !zoomScroll.__pinchBound) {
+            zoomScroll.__pinchBound = true;
+            zoomScroll.style.touchAction = 'pan-x pan-y';   // the browser must not zoom the whole page
+            let pinch = null, pinchRaf = 0, pendingZ = pdfZoom, pendingMid = null;
+            const tDist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+            const tMid = (t) => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
+            const pageScroller = document.getElementById('mainContent');
+            zoomScroll.addEventListener('touchstart', (e) => {
+              if (e.touches.length !== 2) return;
+              e.preventDefault();
+              window.__lineluxPinching = true;
+              pinch = { d: Math.max(10, tDist(e.touches)), z: pdfZoom, m: tMid(e.touches) };
+            }, { passive: false });
+            zoomScroll.addEventListener('touchmove', (e) => {
+              if (!pinch || e.touches.length !== 2) return;
+              e.preventDefault();
+              const m = tMid(e.touches);
+              const dx = m.x - pinch.m.x, dy = m.y - pinch.m.y;
+              pinch.m = m;
+              // two-finger pan: the paper box scrolls; on phones the page itself scrolls vertically
+              zoomScroll.scrollLeft -= dx;
+              if (zoomScroll.scrollHeight > zoomScroll.clientHeight + 1) zoomScroll.scrollTop -= dy;
+              else if (pageScroller) pageScroller.scrollTop -= dy;
+              pendingZ = pinch.z * (tDist(e.touches) / pinch.d);
+              pendingMid = m;
+              if (!pinchRaf) pinchRaf = requestAnimationFrame(() => {
+                pinchRaf = 0;
+                applyPdfZoom(pendingZ, true, pendingMid.x, pendingMid.y, true);
+              });
+            }, { passive: false });
+            const endPinch = (e) => {
+              if (!pinch || (e.touches && e.touches.length >= 2)) return;
+              pinch = null;
+              setTimeout(() => { window.__lineluxPinching = false; }, 60);
+            };
+            zoomScroll.addEventListener('touchend', endPinch);
+            zoomScroll.addEventListener('touchcancel', endPinch);
+            // Safari's own pinch gesture would zoom the whole web page: block it inside the paper area
+            ['gesturestart', 'gesturechange'].forEach(t => zoomScroll.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
+          }
           requestAnimationFrame(() => applyPdfZoom(pdfZoom, true, null, null, false));
           if (!loadedPdfDoc && rightScrollEl && window.ResizeObserver) {
             let lastW = 0;
@@ -7982,16 +8093,6 @@ ${isGuest ? `
             });
             ro.observe(rightScrollEl);
           }
-        }
-        if (isPaginatedEdit && !state.a4PreviewMode && rightScrollEl && window.ResizeObserver) {
-          let lastW = 0;
-          const ro = new ResizeObserver(() => {
-            if (!document.body.contains(rightScrollEl)) { ro.disconnect(); return; }
-            if (Math.abs(rightScrollEl.clientWidth - lastW) < 1) return;
-            lastW = rightScrollEl.clientWidth;
-            applyA4Fit();
-          });
-          ro.observe(rightScrollEl);
         }
 
         // Continuous Multi-Page PDF 2-in-1 Textbox Creator (Click = Auto-width, Drag = Fixed-width, Click blank = Deselect!)
@@ -8238,7 +8339,7 @@ ${isGuest ? `
         const paperPopBtn = document.getElementById('paperStylePopBtn');
         const paperPop = document.getElementById('paperStylePopover');
         if (paperPopBtn && paperPop) {
-          paperPopBtn.addEventListener('click', (e) => { e.stopPropagation(); paperPop.classList.toggle('hidden'); });
+          paperPopBtn.addEventListener('click', (e) => { e.stopPropagation(); paperPop.classList.toggle('hidden'); if (!paperPop.classList.contains('hidden')) placeFloating(paperPopBtn, paperPop); });
           paperPop.querySelectorAll('[data-pick-paper]').forEach(btn => btn.addEventListener('click', (e) => {
             e.stopPropagation();
             state.paperStyle = withPaperOrientation(btn.getAttribute('data-pick-paper') || 'blank', paperIsLandscape(state.paperStyle));
@@ -8296,6 +8397,7 @@ ${isGuest ? `
               for (let p = 1; p <= loadedPdfPageCount; p++) {
                 const cv = main.querySelector(`[data-pdf-canvas="${p}"]`);
                 if (!cv) continue;
+                if (!loadedPdfPageCanvases[p]) { await renderPdfPageToCanvas(p, 1.8); redrawPageCanvas(p); }
                 const cssW = parseFloat(cv.style.width) || 794;
                 const cssH = parseFloat(cv.style.height) || Math.round(cssW * (297 / 210));
                 await onPage(cv, p, loadedPdfPageCount, cssW, cssH);
@@ -8393,6 +8495,39 @@ ${isGuest ? `
 
 
       // Choose which handwriting sets this document uses (saved per document, synced when the DB column exists)
+      // Show a dropdown/popover under its button, clamped inside the visible screen (iPad: never cut off on the right)
+      function placeFloating(anchor, pop) {
+        if (!anchor || !pop) return;
+        pop.style.position = 'fixed';
+        pop.style.right = 'auto';
+        pop.style.bottom = 'auto';
+        pop.style.zIndex = '70';
+        const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+        const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+        pop.style.maxWidth = (vw - 16) + 'px';
+        pop.style.left = '0px'; pop.style.top = '0px';
+        const r = anchor.getBoundingClientRect();
+        const pw = pop.offsetWidth, ph = pop.offsetHeight;
+        const left = Math.max(8, Math.min(vw - pw - 8, r.left));
+        let top = r.bottom + 8;
+        if (top + ph > vh - 8 && r.top - ph - 8 > 8) top = r.top - ph - 8;   // not enough room below → open upward
+        pop.style.left = Math.round(left) + 'px';
+        pop.style.top = Math.round(Math.max(8, top)) + 'px';
+        pop.style.maxHeight = (vh - 16) + 'px';
+        pop.style.overflowY = 'auto';
+        window.__lineluxFloatOpenedAt = Date.now();
+      }
+      if (!window.__lineluxFloatCloseBound) {
+        window.__lineluxFloatCloseBound = true;
+        const hideFloating = () => (Date.now() - (window.__lineluxFloatOpenedAt || 0) < 500) ? null : ['paperStylePopover', 'studioSizeDropdown'].forEach(id => { const el = document.getElementById(id); if (el && el.style.position === 'fixed') el.classList.add('hidden'); });
+        window.addEventListener('resize', hideFloating);
+        document.addEventListener('scroll', (e) => {
+          const t = e.target;
+          if (t && t.closest && t.closest('#paperStylePopover, #studioSizeDropdown')) return;
+          hideFloating();
+        }, true);
+      }
+
       function openDocFontsModal() {
         const overlay = document.getElementById('modalOverlay');
         const card = document.getElementById('modalCard');
@@ -8975,6 +9110,7 @@ ${isGuest ? `
                 loadedPdfBytes = u8;
                 loadedPdfDoc = await window.pdfjsLib.getDocument({ data: u8.slice() }).promise;
                 loadedPdfName = act.pdfName || act.title || 'document.pdf';
+                loadedPdfDocId = act.id;
                 loadedPdfPageNum = 1;
                 pdfZoom = 1.0;
                 loadedPdfPageCount = loadedPdfDoc.numPages;
