@@ -954,6 +954,7 @@
         previewMode: 'editor_simulated',
         a4PreviewMode: false,
         paperStyle: 'blank',
+        docFontIds: null,
         mixProjectIds: [],
         customLoadedFontFamily: null,
         customLoadedFontName: null,
@@ -1142,7 +1143,9 @@
         return hashStr(JSON.stringify([
           inTrash ? 1 : 0, d.title || '', d.previewHtml || '',
           Array.isArray(d.textboxes) ? d.textboxes.map(cleanTextboxForPersist) : [],
-          d.pdfName || '', Boolean(d.a4PreviewMode), d.paperStyle || 'blank', Number(d.previewSize) || 28
+          d.pdfName || '', Boolean(d.a4PreviewMode), d.paperStyle || 'blank', Number(d.previewSize) || 28,
+          // appended only when set, so documents without a choice keep their old hash (no mass re-upload)
+          ...((Array.isArray(d.fontIds) && d.fontIds.length) ? [d.fontIds.slice().sort().join(',')] : [])
         ]));
       }
 
@@ -1576,6 +1579,7 @@
           is_a4_mode: Boolean(doc.a4PreviewMode),
           paper_style: doc.paperStyle || 'blank',
           preview_size: Number(doc.previewSize) || 28,
+          ...(docFontIdsColumn === true ? { font_ids: (Array.isArray(doc.fontIds) && doc.fontIds.length) ? doc.fontIds : null } : {}),
           pdf_storage_path: pdfStoragePath,
           deleted_at: deletedAt,
           updated_at: nowIso
@@ -1635,7 +1639,8 @@
       async function fetchCloudRowsByIds(table, ids) {
         const out = [];
         for (let i = 0; i < ids.length; i += 40) {
-          const { data, error } = await supabaseClient.from(table).select(CLOUD_ROW_COLUMNS[table] || '*').eq('user_id', currentUser.id).in('id', ids.slice(i, i + 40));
+          const cols = (CLOUD_ROW_COLUMNS[table] || '*') + ((table === 'studio_documents' && docFontIdsColumn === true) ? ',font_ids' : '');
+          const { data, error } = await supabaseClient.from(table).select(cols).eq('user_id', currentUser.id).in('id', ids.slice(i, i + 40));
           if (error) return { rows: out, error };
           if (Array.isArray(data)) out.push(...data);
         }
@@ -1881,6 +1886,7 @@
               textboxes: Array.isArray(dr.textboxes) ? dr.textboxes : [],
               a4PreviewMode: Boolean(dr.is_a4_mode),
               paperStyle: dr.paper_style || (L && L.paperStyle) || 'blank',
+              fontIds: ('font_ids' in dr) ? (Array.isArray(dr.font_ids) ? dr.font_ids : null) : ((L && L.fontIds) || null),
               pdfName: dr.pdf_name || '',
               pdfStoragePath: dr.pdf_storage_path || (L && L.pdfStoragePath) || '',
               pdfPageCount: (samePdf && L && L.pdfPageCount) || 0,
@@ -1973,9 +1979,23 @@
             state.textboxes = JSON.parse(JSON.stringify(act.textboxes || []));
             state.a4PreviewMode = Boolean(act.a4PreviewMode || act.type === 'pdf');
             state.paperStyle = act.paperStyle || 'blank';
+          state.docFontIds = Array.isArray(act.fontIds) ? act.fontIds.slice() : null;
+            state.docFontIds = Array.isArray(act.fontIds) ? act.fontIds.slice() : null;
           }
         }
         renderAll();
+      }
+
+      // Optional column studio_documents.font_ids (linelux_fonts_per_doc.sql). Until it exists, the choice stays on this device.
+      let docFontIdsColumn = null;
+      async function probeDocFontIdsColumn() {
+        if (docFontIdsColumn !== null || !supabaseClient || !currentUser) return docFontIdsColumn;
+        try {
+          const { error } = await supabaseClient.from('studio_documents').select('font_ids').limit(1);
+          if (!error) docFontIdsColumn = true;
+          else if (error.code === '42703' || error.code === 'PGRST204' || /font_ids/i.test(String(error.message || ''))) docFontIdsColumn = false;
+        } catch (e) { noteErr(e, 'probe font_ids'); }
+        return docFontIdsColumn;
       }
 
       async function doCloudSync({ silent = true } = {}) {
@@ -1986,6 +2006,7 @@
           // Guard: without a valid session RLS returns 0 rows (no error) — that must never be read as "everything was deleted"
           const { data: sessData } = await supabaseClient.auth.getSession();
           const sessUser = sessData && sessData.session && sessData.session.user;
+          if (sessUser && currentUser && sessUser.id === currentUser.id) await probeDocFontIdsColumn();
           if (!sessUser || !currentUser || sessUser.id !== currentUser.id) {
             lastCloudSyncError = state.lang === 'th' ? 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' : 'Session expired — please sign in again';
             if (!silent) showToast(lastCloudSyncError);
@@ -2159,7 +2180,7 @@
       // Live sync: Supabase Realtime (if enabled on the tables) + light polling fallback while the app is visible
       let cloudRealtimeChannel = null;
       let cloudRealtimeStatus = 'off';
-      const LINELUX_SYNC_BUILD = 'sync-8 · tb-2 · exp-1 · a-2 · ui-2';
+      const LINELUX_SYNC_BUILD = 'sync-8 · tb-2 · exp-1 · a-2 · ui-3';
       let cloudPollTimer = null;
       let cloudRealtimeKick = null;
       function stopCloudLiveSync() {
@@ -2702,10 +2723,18 @@
         return [];
       }
 
+      // Handwriting sets used by the open document: null/empty = all sets in the library
+      function getDocFontProjects() {
+        const all = (state.projects || []).slice();
+        const ids = Array.isArray(state.docFontIds) ? state.docFontIds : null;
+        if (!ids || ids.length === 0) return all;
+        const picked = all.filter(p => ids.includes(p.id));
+        return picked.length ? picked : all;   // every chosen set was deleted → fall back to all
+      }
       function getPreviewSourceProjects(_primaryProj) {
-        // Guests (not logged in) use ONLY the 5 embedded LineLux Demo Fonts; logged-in users get Full Access to their own fonts!
+        // Guests (not logged in) use ONLY the 5 embedded LineLux Demo Fonts; logged-in users use the sets chosen for this document
         if (!currentUser) return DEMO_PROJECTS.slice();
-        return state.projects.slice();
+        return getDocFontProjects();
       }
 
       function collectVariationInstances(cp, sourceProjects) {
@@ -5242,6 +5271,7 @@
           textboxes: [],
           a4PreviewMode: false,
           paperStyle: state.paperStyle || 'blank',
+          fontIds: null,
           pdfName: '',
           pdfPageCount: 0,
           pdfBytes: null,
@@ -5411,6 +5441,7 @@
         state.textboxes = JSON.parse(JSON.stringify(doc.textboxes || []));
         state.a4PreviewMode = Boolean(doc.a4PreviewMode || doc.type === 'pdf');
         state.paperStyle = doc.paperStyle || 'blank';
+        state.docFontIds = Array.isArray(doc.fontIds) ? doc.fontIds.slice() : null;
         studioUndoStack = []; studioRedoStack = []; lastHistorySnapKey = '';
 
         if ((doc.type === 'pdf' || doc.pdfName) && window.pdfjsLib) {
@@ -5475,6 +5506,7 @@
         doc.textboxes = JSON.parse(JSON.stringify((state.textboxes || []).map(cleanTextboxForPersist)));
         doc.a4PreviewMode = Boolean(state.a4PreviewMode);
         doc.paperStyle = state.paperStyle || 'blank';
+        doc.fontIds = (Array.isArray(state.docFontIds) && state.docFontIds.length) ? state.docFontIds.slice() : null;
         doc.updatedAt = new Date().toISOString();
         if (isPdf && loadedPdfPageCanvases[1] && !doc.thumbDataUrl) {
           doc.thumbDataUrl = makeThumbFromCanvas(loadedPdfPageCanvases[1]);
@@ -5532,7 +5564,15 @@
         });
       }
 
+      // Keep the paper's scroll position when the studio re-renders (tapping a tab, changing size, cloud refresh…)
+      let studioScrollMemo = null;
       function renderPreview(main) {
+        try {
+          const prevScroller = document.getElementById('studioRightScroll');
+          if (prevScroller && state.activeDocumentId) {
+            studioScrollMemo = { doc: state.activeDocumentId, top: prevScroller.scrollTop, left: prevScroller.scrollLeft, paper: Boolean(state.a4PreviewMode) };
+          }
+        } catch (e) { noteErr(e, 'scroll-memo'); }
         if (!state.previewHtml && state.previewText) {
           state.previewHtml = renderRichTtfHtml(state.previewText, state.previewHighlightColor);
         }
@@ -5808,11 +5848,11 @@ ${isGuest ? `
                 <div class="shrink-0 pb-4">
                   <div role="toolbar" aria-label="${state.lang === 'th' ? 'ตั้งค่าลายมือ' : 'Handwriting settings'}" class="flex flex-wrap items-center gap-1 p-1.5 bg-white rounded-2xl border border-[#E5E5EA]">
                     <div class="inline-flex items-center gap-0.5 shrink-0">
-                      <button id="studioFontsChip" type="button" class="inline-flex items-center gap-2.5 min-h-[44px] pl-2 pr-2.5 rounded-xl hover:bg-[#F2F2F7] text-left" title="${state.lang === 'th' ? 'ไปที่คลังฟอนต์' : 'Open font library'}">
+                      <button id="studioFontsChip" type="button" class="inline-flex items-center gap-2.5 min-h-[44px] pl-2 pr-2.5 rounded-xl hover:bg-[#F2F2F7] text-left" aria-haspopup="dialog" title="${state.lang === 'th' ? 'เลือกลายมือที่ใช้ในเอกสารนี้' : 'Choose handwriting for this document'}">
                         <span class="w-7 h-7 rounded-lg bg-[#1D1D1F] text-white flex items-center justify-center text-sm">ก</span>
                         <span class="flex flex-col leading-tight">
                           <span class="hidden sm:inline text-[11px] text-[#6E6E73]">${state.lang === 'th' ? 'ชุดลายมือ' : 'Handwriting'}</span>
-                          <span class="text-[13px] font-semibold text-[#1D1D1F] whitespace-nowrap">${state.lang === 'th' ? `ใช้ ${(state.projects || []).length} ชุด` : `${(state.projects || []).length} set(s)`}</span>
+                          <span class="text-[13px] font-semibold text-[#1D1D1F] whitespace-nowrap">${(() => { const n = getDocFontProjects().length, all = (state.projects || []).length; return state.lang === 'th' ? (n === all ? `ใช้ทั้งหมด ${all} ชุด` : `ใช้ ${n} จาก ${all} ชุด`) : (n === all ? `All ${all} sets` : `${n} of ${all} sets`); })()}</span>
                         </span>
                       </button>
                       <button id="studioRandomSeedBtn" type="button" aria-label="${state.lang === 'th' ? 'สุ่มลายมือใหม่' : 'Shuffle handwriting'}" title="${state.lang === 'th' ? 'สุ่มใหม่' : 'Shuffle'}" class="w-11 h-11 flex items-center justify-center rounded-xl hover:bg-[#F2F2F7] text-[#1D1D1F]"><i data-lucide="refresh-cw" class="w-[18px] h-[18px]"></i></button>
@@ -5840,8 +5880,8 @@ ${isGuest ? `
                     <span class="hidden sm:block w-px h-7 bg-[#E5E5EA] mx-1 shrink-0"></span>
                     ${!loadedPdfDoc ? `
                         <div class="relative" id="paperStyleWrap">
-                          <button id="paperStylePopBtn" type="button" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-xl hover:bg-[#F2F2F7] text-[#1D1D1F] text-[13px] font-medium transition-colors" title="${state.lang === 'th' ? 'เปลี่ยนลายกระดาษ' : 'Paper Template'}">
-                            <i data-lucide="${paperIsLandscape(state.paperStyle) ? 'rectangle-horizontal' : 'notebook'}" class="w-[18px] h-[18px]"></i>
+                          <button id="paperStylePopBtn" type="button" aria-haspopup="dialog" aria-label="${state.lang === 'th' ? 'เลือกกระดาษ: ' : 'Paper: '}${(PAPER_TEMPLATES.find(t => t.id === normalizePaperStyleId(state.paperStyle)) || PAPER_TEMPLATES[0])[state.lang]} · ${paperIsLandscape(state.paperStyle) ? (state.lang === 'th' ? 'แนวนอน' : 'landscape') : (state.lang === 'th' ? 'แนวตั้ง' : 'portrait')}" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-xl hover:bg-[#F2F2F7] text-[#1D1D1F] text-[13px] font-medium transition-colors" title="${state.lang === 'th' ? 'เปลี่ยนลายกระดาษ' : 'Paper Template'}">
+                            <span aria-hidden="true" class="block rounded-[3px] border border-[#8E8E93] shrink-0 ${paperIsLandscape(state.paperStyle) ? 'w-[26px] h-[19px]' : 'w-[19px] h-[26px]'}" style="${getPaperPreviewCss(state.paperStyle).replace(/11px/g, '5px').replace(/12px/g, '6px')}"></span>
                             <span class="hidden 2xl:inline">${(PAPER_TEMPLATES.find(t => t.id === normalizePaperStyleId(state.paperStyle)) || PAPER_TEMPLATES[0])[state.lang]}</span>
                             <span class="hidden 2xl:inline text-[9px] text-[#8E8E93]">▾</span>
                           </button>
@@ -5919,7 +5959,7 @@ ${isGuest ? `
                 <!-- Bottom-Left Floating Page Indicator (appears ONLY while scrolling or zooming) -->
                 ${!isGuest ? '<div id="studioPageIndicator" class="pointer-events-none absolute bottom-4 left-4 z-30 px-3 py-1 rounded-full bg-[#1D1D1F]/80 backdrop-blur-md text-white text-[11px] font-medium shadow-sm opacity-0 transition-opacity duration-300"></div>' : ''}
                 <!-- Single Docked Contextual Textbox Bar + Hidden IME Input (Single Source of Truth) -->
-                ${!isGuest ? '<div id="tbFloatingDock" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-40"></div><textarea id="tbHiddenImeInput" aria-label="Textbox input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" class="fixed -left-[9999px] top-0 w-px h-px opacity-0 pointer-events-none"></textarea>' : ''}
+                ${!isGuest ? '<div id="tbFloatingDock" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-40"></div><textarea id="tbHiddenImeInput" aria-label="Textbox input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="font-size:16px" class="fixed -left-[9999px] top-0 w-px h-px opacity-0 pointer-events-none"></textarea>' : ''}
               </div>
             </div>
             ${isGuest ? `
@@ -5932,6 +5972,16 @@ ${isGuest ? `
 
         const editorEl = document.getElementById('richPreviewEditor');
         const overlayLayer = document.getElementById('textboxOverlayLayer');
+        if (studioScrollMemo && studioScrollMemo.doc === state.activeDocumentId && studioScrollMemo.paper === Boolean(state.a4PreviewMode)) {
+          const memo = studioScrollMemo;
+          const restore = () => {
+            const sc = document.getElementById('studioRightScroll');
+            if (!sc) return;
+            sc.scrollTop = Math.min(memo.top, Math.max(0, sc.scrollHeight - sc.clientHeight));
+            sc.scrollLeft = memo.left;
+          };
+          requestAnimationFrame(() => { restore(); requestAnimationFrame(restore); });
+        }
 
         let cachedA4Layout = null;
         let cachedA4PageCount = 1;
@@ -6066,6 +6116,16 @@ ${isGuest ? `
           ensureTbStyleModel(tb);
           pushTbUndo(tb);
           imeInputEl.value = tb.text || '';
+          // Park the hidden input where the textbox is: iPad Safari scrolls the page to whatever input gets focus,
+          // so an input pinned at the top of the screen made the paper jump to page 1 on every tap.
+          try {
+            const hb = main.querySelector(`[data-tb-hitbox="${tb.id}"]`);
+            if (hb) {
+              const r = hb.getBoundingClientRect();
+              imeInputEl.style.left = Math.round(Math.max(0, Math.min(window.innerWidth - 4, r.left))) + 'px';
+              imeInputEl.style.top = Math.round(Math.max(0, Math.min(window.innerHeight - 4, r.top))) + 'px';
+            }
+          } catch (e) { noteErr(e, 'ime-park'); }
           const totalCp = Array.from(tb.text || '').length;
           const s = startCp === null ? totalCp : Math.max(0, Math.min(totalCp, startCp));
           const e = endCp === null ? s : Math.max(0, Math.min(totalCp, endCp));
@@ -8201,7 +8261,7 @@ ${isGuest ? `
           });
         }
         const fontsChip = document.getElementById('studioFontsChip');
-        if (fontsChip) fontsChip.addEventListener('click', () => { state.tab = 'my-fonts'; state.librarySubView = 'list'; saveState(false); renderAll(); });
+        if (fontsChip) fontsChip.addEventListener('click', () => openDocFontsModal());
 
         // Unified Studio Export Modal (choose PDF or PNG)
         const openStudioExportModal = () => {
@@ -8329,6 +8389,78 @@ ${isGuest ? `
 
         const studioExpBtn = document.getElementById('studioExportBtn');
         if (studioExpBtn) studioExpBtn.addEventListener('click', openStudioExportModal);
+      }
+
+
+      // Choose which handwriting sets this document uses (saved per document, synced when the DB column exists)
+      function openDocFontsModal() {
+        const overlay = document.getElementById('modalOverlay');
+        const card = document.getElementById('modalCard');
+        if (!overlay || !card) return;
+        const all = (state.projects || []);
+        const initial = Array.isArray(state.docFontIds) && state.docFontIds.length ? state.docFontIds.filter(id => all.some(p => p.id === id)) : all.map(p => p.id);
+        const sel = new Set(initial.length ? initial : all.map(p => p.id));
+        setModalMaxWidth('max-w-md');
+        const glyphCount = (p) => p.fontType === 'ttf' ? null : Object.values(p.glyphs || {}).filter(g => getValidInstances(g).length > 0).length;
+        const draw = () => {
+          const allOn = sel.size === all.length;
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-3 mb-1">
+              <div>
+                <h3 class="text-base font-semibold text-[#1D1D1F]">${state.lang === 'th' ? 'ลายมือในเอกสารนี้' : 'Handwriting in this document'}</h3>
+                <p class="text-xs text-[#6E6E73] mt-1 leading-relaxed">${state.lang === 'th' ? 'เลือกหลายชุดได้ แอปจะสุ่มตัวอักษรจากชุดที่เลือกให้ดูเป็นธรรมชาติ' : 'Pick one or more. Letters are mixed from the chosen sets for a natural look.'}</p>
+              </div>
+              <button id="docFontsClose" type="button" aria-label="${state.lang === 'th' ? 'ปิด' : 'Close'}" class="w-11 h-11 -mr-2 -mt-2 flex items-center justify-center rounded-xl hover:bg-[#F2F2F7] text-[#424245] shrink-0"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <button id="docFontsAll" type="button" class="mt-3 w-full flex items-center justify-between min-h-[44px] px-3 rounded-xl border ${allOn ? 'border-[#1D1D1F]' : 'border-[#E5E5EA]'} text-sm font-medium text-[#1D1D1F]">
+              <span>${state.lang === 'th' ? `ใช้ทุกชุด (${all.length})` : `Use all sets (${all.length})`}</span>
+              <span class="w-5 h-5 rounded-md border flex items-center justify-center ${allOn ? 'bg-[#1D1D1F] border-[#1D1D1F] text-white' : 'border-[#C7C7CC]'}">${allOn ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}</span>
+            </button>
+            <div class="mt-2 max-h-[52vh] overflow-y-auto scrollbar-thin space-y-1.5 pr-0.5" role="group" aria-label="${state.lang === 'th' ? 'ชุดลายมือ' : 'Handwriting sets'}">
+              ${all.map(p => {
+                const on = sel.has(p.id);
+                const n = glyphCount(p);
+                return `<button type="button" data-doc-font="${escHtml(p.id)}" role="checkbox" aria-checked="${on}" class="w-full flex items-center gap-3 min-h-[52px] px-3 rounded-xl border text-left transition-colors ${on ? 'border-[#1D1D1F] bg-[#FAFAFC]' : 'border-[#E5E5EA] hover:border-[#8E8E93]'}">
+                  <span class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${on ? 'bg-[#1D1D1F] border-[#1D1D1F] text-white' : 'border-[#C7C7CC]'}">${on ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}</span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-medium text-[#1D1D1F] truncate">${escHtml(p.name || p.familyName || 'Font')}</span>
+                    <span class="block text-[11px] text-[#6E6E73]">${n === null ? 'TTF' : (state.lang === 'th' ? `${n} ตัวอักษร` : `${n} characters`)}</span>
+                  </span>
+                </button>`;
+              }).join('')}
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-4">
+              <span class="text-[11px] text-[#6E6E73]">${state.lang === 'th' ? `เลือกแล้ว ${sel.size} ชุด` : `${sel.size} selected`}${docFontIdsColumn === false ? (state.lang === 'th' ? ' · บันทึกในเครื่องนี้' : ' · saved on this device') : ''}</span>
+              <div class="flex gap-2">
+                <button id="docFontsCancel" type="button" class="min-h-[44px] px-4 rounded-xl border border-[#E5E5EA] text-sm font-medium text-[#1D1D1F]">${state.lang === 'th' ? 'ยกเลิก' : 'Cancel'}</button>
+                <button id="docFontsSave" type="button" class="min-h-[44px] px-5 rounded-xl bg-[#1D1D1F] text-white text-sm font-semibold">${state.lang === 'th' ? 'ใช้ลายมือนี้' : 'Apply'}</button>
+              </div>
+            </div>`;
+          if (window.lucide) window.lucide.createIcons();
+          const close = () => overlay.classList.add('hidden');
+          document.getElementById('docFontsClose').addEventListener('click', close);
+          document.getElementById('docFontsCancel').addEventListener('click', close);
+          document.getElementById('docFontsAll').addEventListener('click', () => {
+            if (sel.size === all.length) return;   // at least one set must stay selected; "all" is the default
+            all.forEach(p => sel.add(p.id)); draw();
+          });
+          card.querySelectorAll('[data-doc-font]').forEach(b => b.addEventListener('click', () => {
+            const id = b.getAttribute('data-doc-font');
+            if (sel.has(id)) {
+              if (sel.size === 1) { showToast(state.lang === 'th' ? 'ต้องเลือกอย่างน้อย 1 ชุด' : 'Keep at least one set'); return; }
+              sel.delete(id);
+            } else sel.add(id);
+            draw();
+          }));
+          document.getElementById('docFontsSave').addEventListener('click', () => {
+            state.docFontIds = sel.size === all.length ? null : all.filter(p => sel.has(p.id)).map(p => p.id);
+            close();
+            autoSaveActiveDocument(true);
+            renderAll();
+          });
+        };
+        draw();
+        overlay.classList.remove('hidden');
       }
 
       // --- 6. Login Page (Google OAuth via Supabase) ---
@@ -8824,6 +8956,7 @@ ${isGuest ? `
           state.textboxes = JSON.parse(JSON.stringify(act.textboxes || []));
           state.a4PreviewMode = Boolean(act.a4PreviewMode || isPdfDoc);
           state.paperStyle = act.paperStyle || 'blank';
+          state.docFontIds = Array.isArray(act.fontIds) ? act.fontIds.slice() : null;
           if (isPdfDoc && window.pdfjsLib) {
             try {
               let rawBytes = act.pdfBytes;
