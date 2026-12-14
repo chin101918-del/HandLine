@@ -444,7 +444,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-14.4';
+      const LINELUX_APP_BUILD = '2026-12-14.5';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -2210,7 +2210,7 @@
       // Live sync: Supabase Realtime (if enabled on the tables) + light polling fallback while the app is visible
       let cloudRealtimeChannel = null;
       let cloudRealtimeStatus = 'off';
-      const LINELUX_SYNC_BUILD = 'sync-8 · tb-2 · exp-2 · a-2 · ui-11 · tok-3 · ic-1';
+      const LINELUX_SYNC_BUILD = 'sync-8 · tb-2 · exp-2 · a-2 · ui-11 · tok-3 · ic-2 · fx-1';
       let cloudPollTimer = null;
       let cloudRealtimeKick = null;
       function stopCloudLiveSync() {
@@ -4094,6 +4094,8 @@
         return (w.tokens ?? w.credits ?? 0) + (w.daily_left || 0);
       }
       function walletTotalText(w) { return w && w.is_lifetime ? '∞' : String(walletTotal(w)); }
+      // on screen, Infinity is the hand-drawn ∞ icon (sized to the text around it)
+      function walletTotalHtml(w) { return w && w.is_lifetime ? hlIcon('infinity', '1em', 'currentColor', 'inline-block align-[-0.12em]') : String(walletTotal(w)); }
 
       async function fetchWalletStatus(force = false) {
         if (!supabaseClient || !currentUser) { walletStatus = null; return null; }
@@ -4126,17 +4128,18 @@
       function planBadgeLabel() {
         const w = walletStatus;
         if (!w) return '';
-        if (w.is_lifetime) return '∞ Infinity Token';
+        if (w.is_lifetime) return 'Infinity Token';
         return `${walletTotal(w)} tokens`;
       }
 
       function refreshPlanBadges() {
         const lbl = planBadgeLabel();
         document.querySelectorAll('[data-plan-badge]').forEach(el => {
-          el.textContent = lbl;
+          if (walletStatus && walletStatus.is_lifetime) el.innerHTML = hlIcon('infinity', 14, 'currentColor', 'inline-block align-[-2px] mr-1') + lbl;
+          else el.textContent = lbl;
           el.classList.toggle('hidden', !lbl);
         });
-        document.querySelectorAll('[data-token-total]').forEach(el => { el.textContent = walletStatus ? walletTotalText(walletStatus) : '–'; });
+        document.querySelectorAll('[data-token-total]').forEach(el => { el.innerHTML = walletStatus ? walletTotalHtml(walletStatus) : '–'; });
         if (state.tab === 'dashboard' && typeof refreshHomeTokenCards === 'function') refreshHomeTokenCards();
       }
 
@@ -4322,6 +4325,54 @@
         return s >= 1 && s <= 6 ? s + 1 : 1;
       }
 
+      // Celebration: short pen streaks shoot out from the number, draw themselves, then fade (~1s)
+      function inkBurst(target, count = 16, spread = 105) {
+        try {
+          if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+          if (!document.getElementById('inkBurstCss')) {
+            const st = document.createElement('style');
+            st.id = 'inkBurstCss';
+            st.textContent = `.ll-ink{position:fixed;width:var(--s);height:var(--s);margin:calc(var(--s)/-2) 0 0 calc(var(--s)/-2);pointer-events:none;z-index:9999;opacity:0;animation:llInkFly 1150ms cubic-bezier(.15,.75,.3,1) var(--d) both}
+.ll-ink path{stroke-dasharray:1;stroke-dashoffset:1;animation:llInkDraw 380ms ease-out var(--d) forwards}
+@keyframes llInkFly{0%{transform:translate(0,0) rotate(var(--r)) scale(.4);opacity:0}10%{opacity:1}65%{opacity:1}100%{transform:translate(var(--x),var(--y)) rotate(calc(var(--r) + var(--spin))) scale(1);opacity:0}}
+@keyframes llInkDraw{to{stroke-dashoffset:0}}
+.ll-pop{animation:llPop 520ms cubic-bezier(.2,1.5,.4,1) both}
+@keyframes llPop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}`;
+            document.head.appendChild(st);
+          }
+          const shapes = ['M3.6 12.1 Q12 11.8 20.4 12.2', 'M6.4 12.4 Q12 11.2 17.6 12.1', 'M3.8 13 Q9.6 10.2 13.8 12 Q17.2 13.4 20.4 11.4',
+            'M7.6 12 Q12 12.3 16.4 11.8', 'M4 12.8 Q12 9.8 20 12.6', 'M5 11.4 Q9 13.4 13 12 Q16.6 10.8 19.6 12.4', 'M8.6 12.2 Q12 11.6 15.4 12'];
+          let cx = window.innerWidth / 2, cy = window.innerHeight / 2;
+          if (target && target.getBoundingClientRect) {
+            const r = target.getBoundingClientRect();
+            if (r.width || r.height) { cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
+            target.classList.remove('ll-pop'); void target.offsetWidth; target.classList.add('ll-pop');
+          }
+          const frag = document.createDocumentFragment();
+          const made = [];
+          for (let i = 0; i < count; i++) {
+            const a = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.5 - Math.PI / 2;
+            const dist = spread * (0.65 + Math.random() * 0.5);
+            const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            el.setAttribute('viewBox', '0 0 24 24');
+            el.setAttribute('fill', 'none');
+            el.setAttribute('stroke', '#1D1D1F');
+            el.setAttribute('stroke-width', (1.7 + Math.random() * 0.6).toFixed(1));
+            el.setAttribute('stroke-linecap', 'round');
+            el.setAttribute('aria-hidden', 'true');
+            el.setAttribute('class', 'll-ink');
+            el.style.cssText = `left:${cx}px;top:${cy}px;--x:${Math.round(Math.cos(a) * dist)}px;--y:${Math.round(Math.sin(a) * dist * 0.8)}px;--r:${Math.round(a * 180 / Math.PI + (Math.random() - 0.5) * 50)}deg;--spin:${Math.round((Math.random() - 0.5) * 40)}deg;--s:${Math.round(18 + Math.random() * 16)}px;--d:${Math.round(Math.random() * 120)}ms`;
+            const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            p.setAttribute('pathLength', '1');
+            p.setAttribute('d', shapes[i % shapes.length]);
+            el.appendChild(p);
+            frag.appendChild(el); made.push(el);
+          }
+          document.body.appendChild(frag);
+          setTimeout(() => made.forEach(el => el.remove()), 1500);
+        } catch (_) { /* decoration only */ }
+      }
+
       function todayKeyTH() { return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); }
 
       // auto = check-in done for the user when they open the site
@@ -4366,7 +4417,7 @@
           <div class="flex flex-col items-center gap-5 text-center pt-2">
             <div class="flex flex-col items-center gap-1.5">
               <span class="text-[13px] font-semibold text-[#6E6E73]">${bt(`เช็คอินต่อเนื่องวันที่ ${day}`, `Check-in streak: day ${day}`)}</span>
-              <div class="flex items-baseline gap-1.5"><span class="text-[56px] font-bold tracking-tighter leading-none">+${got}</span><span class="text-[15px] text-[#6E6E73]">tokens</span></div>
+              <div data-burst class="flex items-baseline gap-1.5"><span class="text-[56px] font-bold tracking-tighter leading-none">+${got}</span><span class="text-[15px] text-[#6E6E73]">tokens</span></div>
             </div>
             ${checkinGridHtml(day, true, false, 64)}
             <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-[#F5F5F7] text-[13px]">
@@ -4375,7 +4426,7 @@
               <span class="font-semibold">${after} tokens</span>
             </div>
             <button type="button" data-bd="ok" class="${BD_BTN_MAIN}">${bt('ตกลง', 'OK')}</button>
-          </div>`);
+          </div>`, (card) => requestAnimationFrame(() => inkBurst(card.querySelector('[data-burst]'))));
         closeModalOverlay();
       }
 
@@ -4385,7 +4436,7 @@
           <div class="-m-6 overflow-hidden rounded-[28px]">
             <div class="bg-[#1D1D1F] text-white px-7 pt-8 pb-7 flex flex-col items-center gap-1.5 text-center">
               <span class="text-xs font-semibold tracking-[0.06em] text-[#D2D2D7]">${bt('ของขวัญสมาชิกใหม่', 'Welcome gift')}</span>
-              <div class="flex items-baseline gap-1.5"><span class="text-[64px] font-bold tracking-tighter leading-tight">+${amount}</span><span class="text-[15px] text-[#D2D2D7]">tokens</span></div>
+              <div data-burst class="flex items-baseline gap-1.5"><span class="text-[64px] font-bold tracking-tighter leading-tight">+${amount}</span><span class="text-[15px] text-[#D2D2D7]">tokens</span></div>
             </div>
             <div class="px-7 pt-6 pb-5 flex flex-col gap-5 text-center">
               <div class="space-y-1.5">
@@ -4398,7 +4449,7 @@
               </div>
               <button type="button" data-bd="ok" class="${BD_BTN_MAIN}">${bt('เริ่มใช้งาน', 'Get started')}</button>
             </div>
-          </div>`).then(() => closeModalOverlay());
+          </div>`, (card) => requestAnimationFrame(() => inkBurst(card.querySelector('[data-burst]'), 18, 120))).then(() => closeModalOverlay());
       }
 
       // ---- Purchase ----
@@ -4447,7 +4498,7 @@
         const r = await billingDialog(`
           <div class="flex flex-col gap-[22px]">
             <div class="flex flex-col items-center gap-2 pt-2 text-center">
-              <div class="flex items-baseline gap-1.5"><span class="text-[56px] ${inf ? 'font-light' : 'font-bold'} tracking-tighter leading-none">${inf ? '∞' : '+' + tokens}</span><span class="text-[15px] text-[#6E6E73]">${inf ? 'Infinity Token' : 'tokens'}</span></div>
+              <div class="flex items-baseline gap-1.5"><span class="text-[56px] ${inf ? 'font-light' : 'font-bold'} tracking-tighter leading-none">${inf ? hlIcon('infinity', 60, '#1D1D1F') : '+' + tokens}</span><span class="text-[15px] text-[#6E6E73]">${inf ? 'Infinity Token' : 'tokens'}</span></div>
               <h2 class="text-sm font-medium text-[#424245]">${inf ? bt('จ่ายครั้งเดียว ใช้เต็มที่ตลอดชีวิต', 'Pay once, use it for life') : bt(`ตกเพียง ฿${(price / tokens).toFixed(2)} ต่อ token`, `Just ฿${(price / tokens).toFixed(2)} per token`)}</h2>
             </div>
             <div class="flex flex-col gap-3 p-4 bg-[#F5F5F7] rounded-[18px]">
@@ -4455,7 +4506,7 @@
               ${perks.map(t => `<div class="flex gap-2.5 items-start text-sm leading-snug">${CHECK_SVG()}<span>${t}</span></div>`).join('')}
             </div>
             <div class="flex flex-col gap-2 px-1">
-              <div class="flex justify-between items-baseline text-[13px] text-[#424245]"><span>${inf ? bt('ยอดหลังซื้อ', 'After purchase') : bt('ยอดหลังเติม', 'Balance after')}</span><span class="font-semibold text-[#1D1D1F]">${inf ? '∞' : walletTotal(w) + tokens} tokens</span></div>
+              <div class="flex justify-between items-baseline text-[13px] text-[#424245]"><span>${inf ? bt('ยอดหลังซื้อ', 'After purchase') : bt('ยอดหลังเติม', 'Balance after')}</span><span class="font-semibold text-[#1D1D1F]">${inf ? bt('ไม่จำกัด', 'Unlimited') : (walletTotal(w) + tokens) + ' tokens'}</span></div>
               <div class="flex justify-between items-baseline pt-2.5 border-t border-[#E5E5EA]"><span class="text-[15px] font-semibold">${bt('ยอดชำระ', 'Total')}</span><span>${strike}<span class="text-2xl font-bold tracking-tight">฿${price}</span></span></div>
             </div>
             <div class="flex flex-col gap-2">
@@ -4515,7 +4566,7 @@
               <div class="flex items-end justify-between gap-4">
                 <div class="flex flex-col gap-1">
                   <span class="text-[13px] text-[#6E6E73]">${isFree ? bt('Token คงเหลือ', 'Tokens left') : 'Infinity Token'}</span>
-                  <div class="flex items-baseline gap-2"><span class="text-[64px] ${isFree ? 'font-bold' : 'font-light'} tracking-tighter leading-none" data-token-total>${walletTotalText(w)}</span><span class="text-base text-[#6E6E73]">token</span></div>
+                  <div class="flex items-baseline gap-2"><span class="text-[64px] ${isFree ? 'font-bold' : 'font-light'} tracking-tighter leading-none" data-token-total>${walletTotalHtml(w)}</span><span class="text-base text-[#6E6E73]">token</span></div>
                 </div>
                 ${isFree ? `<button type="button" id="bmGift" ${claimed ? 'disabled' : ''} aria-label="${claimed ? nextClaimLabel() : bt('รับ token ฟรีวันนี้', "Claim today's free tokens")}" title="${claimed ? nextClaimLabel() : bt('รับ token ฟรีวันนี้', "Claim today's free tokens")}" class="shrink-0 w-[68px] h-[68px] rounded-full flex items-center justify-center transition-colors ${claimed ? 'bg-[#F5F5F7] cursor-default' : 'bg-white border-[1.5px] border-[#1D1D1F] hover:bg-[#F5F5F7]'}">${GIFT_SVG(28, claimed ? '#AEAEB2' : '#1D1D1F')}</button>` : ''}
               </div>
@@ -4529,7 +4580,7 @@
                 </div>
                 <div class="border border-[#E5E5EA] rounded-[20px] px-5 py-[18px] flex items-center justify-between gap-4">
                   <div class="flex items-center gap-3.5 min-w-0">
-                    <span aria-hidden="true" class="w-11 h-11 shrink-0 rounded-[14px] bg-[#1D1D1F] text-white flex items-center justify-center text-[26px] font-light">∞</span>
+                    <span aria-hidden="true" class="w-11 h-11 shrink-0 rounded-[14px] bg-[#1D1D1F] text-white flex items-center justify-center">${hlIcon('infinity', 28, '#FFFFFF')}</span>
                     <div class="flex flex-col gap-0.5 min-w-0">
                       <span class="text-[15px] font-semibold">Infinity Token</span>
                       <span class="text-xs text-[#6E6E73]">${bt('จ่ายครั้งเดียว ใช้เต็มที่ตลอดชีวิต', 'Pay once, use it for life')}</span>
@@ -4598,6 +4649,7 @@
           if (data && data.ok) {
             setWalletFromRpc(data);
             showToast(bt(`ได้รับ ${data.bonus || 20} token จากลิงก์ชวนเพื่อนแล้ว`, `You got ${data.bonus || 20} tokens from your invite link`));
+            inkBurst(document.querySelector('[data-token-total]') || document.querySelector('[data-plan-badge]'));
           }
         } catch (e) {
           noteErr(e, 'claim_referral');   // network/server problem → keep it and try next time
@@ -4630,7 +4682,10 @@
           if (w && before === null && i >= 2) break;
         }
         const w = walletStatus;
-        if (w) showToast(w.is_lifetime ? bt('เปิดใช้ Infinity Token แล้ว ขอบคุณที่สนับสนุนนะ', 'Infinity Token is on — thank you!') : bt(`ตอนนี้มี ${walletTotal(w)} token`, `You now have ${walletTotal(w)} tokens`));
+        if (w) {
+          showToast(w.is_lifetime ? bt('เปิดใช้ Infinity Token แล้ว ขอบคุณที่สนับสนุนนะ', 'Infinity Token is on — thank you!') : bt(`ตอนนี้มี ${walletTotal(w)} token`, `You now have ${walletTotal(w)} tokens`));
+          setTimeout(() => inkBurst(document.querySelector('[data-token-total]'), 20, 130), 250);
+        }
         if (state.tab === 'login' || state.tab === 'dashboard') renderAll();
       }
 
@@ -4735,7 +4790,7 @@
           <div class="rounded-[20px] bg-white border border-[#E5E5EA] px-5 py-4 flex items-center justify-between gap-3">
             <div class="flex flex-col gap-1 min-w-0">
               <span class="text-[12px] text-[#6E6E73]">${isFree ? (th ? 'Token คงเหลือ' : 'Tokens') : 'Infinity Token'}</span>
-              <span class="text-[36px] ${isFree ? 'font-bold' : 'font-light'} tracking-tight leading-none" data-token-total>${w ? walletTotalText(w) : '–'}</span>
+              <span class="text-[36px] ${isFree ? 'font-bold' : 'font-light'} tracking-tight leading-none" data-token-total>${w ? walletTotalHtml(w) : '–'}</span>
             </div>
             <button type="button" data-home-tokens class="shrink-0 h-10 px-4 rounded-xl border border-[#1D1D1F] bg-white hover:bg-[#F5F5F7] text-[13px] font-semibold">${isFree ? (th ? 'เติม token' : 'Get tokens') : (th ? 'ดูแพ็กเกจ' : 'Plan')}</button>
           </div>`;
@@ -4791,7 +4846,7 @@
           .filter(d => !isDocumentEmpty(d))
           .slice()
           .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0))
-          .slice(0, 3);
+          .slice(0, 7);
 
         const fullName = currentUser && currentUser.user_metadata ? String(currentUser.user_metadata.full_name || currentUser.user_metadata.name || '').trim() : '';
         const firstName = fullName.split(/\s+/)[0] || '';
@@ -4805,7 +4860,7 @@
           const meta = [homeRelTime(doc.updatedAt || doc.createdAt), isPdf && doc.pdfPageCount ? (th ? `${doc.pdfPageCount} หน้า` : `${doc.pdfPageCount} pages`) : ''].filter(Boolean).join(' · ');
           return `
             <button type="button" data-home-doc="${doc.id}" class="text-left rounded-2xl bg-white border border-[#E5E5EA] hover:border-[#1D1D1F] p-2.5 flex flex-col gap-2 transition-colors">
-              <div class="aspect-[1.5/1] rounded-[10px] bg-[#F5F5F7] overflow-hidden">
+              <div class="aspect-[1.8/1] rounded-[10px] bg-[#F5F5F7] overflow-hidden">
                 ${doc.thumbDataUrl
                   ? `<img src="${doc.thumbDataUrl}" alt="" class="w-full h-full object-cover object-top" />`
                   : `<div class="px-3 py-2.5 text-[12px] leading-snug text-[#424245] line-clamp-3">${escHtml(snippet || (isPdf ? 'PDF' : ''))}</div>`}
@@ -4863,7 +4918,7 @@
                   <button type="button" id="homeAllDocs" class="text-[13px] text-[#424245] hover:underline">${th ? 'ดูทั้งหมด' : 'See all'}</button>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <button type="button" id="homeNewDoc" class="min-h-[150px] rounded-2xl border-[1.5px] border-dashed border-[#C7C7CC] hover:border-[#1D1D1F] flex flex-col items-center justify-center gap-2 transition-colors">
+                  <button type="button" id="homeNewDoc" class="min-h-[120px] rounded-2xl border-[1.5px] border-dashed border-[#C7C7CC] hover:border-[#1D1D1F] flex flex-col items-center justify-center gap-2 transition-colors">
                     <span class="w-10 h-10 rounded-full bg-white border border-[#E5E5EA] flex items-center justify-center">${hlIcon('plus', 16, '#1D1D1F')}</span>
                     <span class="text-[13px] font-semibold">${th ? 'เอกสารใหม่' : 'New document'}</span>
                   </button>
