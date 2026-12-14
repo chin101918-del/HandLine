@@ -302,7 +302,7 @@
       <nav id="navList" class="space-y-1">
           <button type="button" data-nav="dashboard" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-colors text-[#424245] hover:bg-[#F2F2F7]">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="layout-dashboard" class="lucide lucide-layout-dashboard w-4 h-4 shrink-0"><rect width="7" height="9" x="3" y="3" rx="1"></rect><rect width="7" height="5" x="14" y="3" rx="1"></rect><rect width="7" height="9" x="14" y="12" rx="1"></rect><rect width="7" height="5" x="3" y="16" rx="1"></rect></svg>
-            <span>แดชบอร์ด</span>
+            <span>หน้าแรก</span>
           </button>
         
           <button type="button" data-nav="my-fonts" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-colors text-[#424245] hover:bg-[#F2F2F7]">
@@ -415,7 +415,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-13.1';
+      const LINELUX_APP_BUILD = '2026-12-14.1';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -614,7 +614,7 @@
       ];
 
       const NAV_ITEMS = [
-        { id: 'dashboard', icon: 'layout-dashboard', th: 'แดชบอร์ด', en: 'Dashboard' },
+        { id: 'dashboard', icon: 'home', th: 'หน้าแรก', en: 'Home' },
         { id: 'my-fonts', icon: 'folder-open', th: 'คลัง', en: 'Library' },
         { id: 'preview', icon: 'pen-tool', th: 'สตูดิโอ', en: 'Studio' },
         { id: 'settings', icon: 'settings', th: 'ตั้งค่า', en: 'Settings' }
@@ -2181,7 +2181,7 @@
       // Live sync: Supabase Realtime (if enabled on the tables) + light polling fallback while the app is visible
       let cloudRealtimeChannel = null;
       let cloudRealtimeStatus = 'off';
-      const LINELUX_SYNC_BUILD = 'sync-8 · tb-2 · exp-1 · a-2 · ui-7 · bill-1';
+      const LINELUX_SYNC_BUILD = 'sync-8 · tb-2 · exp-2 · a-2 · ui-8 · tok-1';
       let cloudPollTimer = null;
       let cloudRealtimeKick = null;
       function stopCloudLiveSync() {
@@ -2530,6 +2530,7 @@
         if (!card) return;
         card.classList.remove('max-w-sm', 'max-w-md', 'max-w-lg', 'max-w-xl', 'max-w-2xl', 'max-w-3xl');
         card.classList.add(maxWClass);
+        card.style.borderRadius = '';
       }
 
       function openConfirmDeleteModal({ title, message, confirmLabel, onConfirm }) {
@@ -4034,23 +4035,34 @@
       }
 
       // --- Sidebar ---
-      // ===================== Billing (billing-1) =====================
-      // Server is the source of truth (linelux_billing.sql). The app only asks: "may I export?" → consume_export_quota.
-      // No watermark anywhere. Free: weekly quota (PDF 2 · PNG 2 · font 2), max 2 handwriting sets per PDF/PNG.
-      // Then 10 credits per export. Lifetime: unlimited. Cancelled iPad save sheet → refund_export gives it back.
-      const LINELUX_BILLING_BUILD = 'billing-1';
+      // ===================== Billing (tokens-1) =====================
+      // Server is the source of truth (linelux_billing.sql + linelux_tokens.sql). The app only asks: "may I export?"
+      // 1 token = 1 exported page (PDF/PNG) · font file = 10 tokens · free 3 tokens a day (claim, expires at midnight Thai time)
+      // New accounts get 20 · Infinity Token = unlimited. No watermark anywhere. A cancelled iPad save sheet gives tokens back.
+      const LINELUX_BILLING_BUILD = 'tokens-1';
       const REF_STORE_KEY = 'linelux_ref_v1';
+      const FONT_TOKEN_COST = 10;
       let walletStatus = null;
       let walletFetchedAt = 0;
       let walletInflight = null;
+      let welcomeShown = false;
       const bt = (th, en) => (state.lang === 'th' ? th : en);
 
-      function siteBaseUrl() { return window.location.origin + window.location.pathname.replace(/index\.html$/, ''); }
+      // Referral links always point at the site root (never at a test page path)
+      function siteBaseUrl() { return window.location.origin + (window.location.pathname === '/paytest.html' ? '/paytest.html' : '/'); }
 
       function billingRpcMissing(err) {
         const s = String((err && (err.code || '') + ' ' + (err.message || '')) || '');
-        return /PGRST202|42883|consume_export_quota|get_my_wallet_status|Could not find the function/i.test(s);
+        return /PGRST202|42883|consume_export_quota|get_my_wallet_status|claim_daily_tokens|Could not find the function/i.test(s);
       }
+
+      function walletTotal(w) {
+        if (!w) return 0;
+        if (w.is_lifetime) return Infinity;
+        if (typeof w.total === 'number') return w.total;
+        return (w.tokens ?? w.credits ?? 0) + (w.daily_left || 0);
+      }
+      function walletTotalText(w) { return w && w.is_lifetime ? '∞' : String(walletTotal(w)); }
 
       async function fetchWalletStatus(force = false) {
         if (!supabaseClient || !currentUser) { walletStatus = null; return null; }
@@ -4060,7 +4072,10 @@
           try {
             const { data, error } = await supabaseClient.rpc('get_my_wallet_status');
             if (error) throw error;
-            if (data && data.ok) { walletStatus = data; walletFetchedAt = Date.now(); }
+            if (data && data.ok) {
+              walletStatus = data; walletFetchedAt = Date.now();
+              if (data.welcome_bonus > 0 && !welcomeShown) { welcomeShown = true; setTimeout(() => showWelcomeModal(data.welcome_bonus), 400); }
+            }
             return walletStatus;
           } catch (e) {
             noteErr(e, 'wallet');
@@ -4080,8 +4095,8 @@
       function planBadgeLabel() {
         const w = walletStatus;
         if (!w) return '';
-        if (w.is_lifetime) return 'Lifetime · ∞';
-        return bt(`ฟรี · ${w.credits} เครดิต`, `Free · ${w.credits} credits`);
+        if (w.is_lifetime) return '∞ Infinity Token';
+        return `${walletTotal(w)} tokens`;
       }
 
       function refreshPlanBadges() {
@@ -4090,28 +4105,36 @@
           el.textContent = lbl;
           el.classList.toggle('hidden', !lbl);
         });
-      }
-
-      function fmtResetDate(iso) {
-        if (!iso) return '';
-        try {
-          return new Date(iso).toLocaleDateString(state.lang === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short' });
-        } catch (_) { return ''; }
+        document.querySelectorAll('[data-token-total]').forEach(el => { el.textContent = walletStatus ? walletTotalText(walletStatus) : '–'; });
+        if (state.tab === 'dashboard' && typeof refreshHomeTokenCards === 'function') refreshHomeTokenCards();
       }
 
       function kindLabel(kind) {
-        return kind === 'pdf' ? 'PDF' : kind === 'png' ? bt('รูปภาพ PNG', 'PNG image') : bt('ไฟล์ฟอนต์', 'font file');
+        return kind === 'pdf' ? 'PDF' : kind === 'png' ? 'PNG' : bt('ไฟล์ฟอนต์', 'font file');
       }
 
-      // Opens our modal card and waits for one of the buttons (or the backdrop/Escape = null)
-      function billingDialog(html, wire) {
+      const GIFT_SVG = (size = 28, stroke = '#1D1D1F', sw = 1.8) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v9H4v-9"/><path d="M2 7h20v5H2z"/><path d="M12 21V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>`;
+      const CHECK_SVG = (stroke = '#1D1D1F') => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;margin-top:2px"><path d="M5 12l5 5L20 7"/></svg>`;
+      const CLOSE_BTN = (id) => `<button type="button" ${id ? `id="${id}"` : 'data-bd="cancel"'} aria-label="${bt('ปิด', 'Close')}" class="w-9 h-9 shrink-0 rounded-full bg-[#F5F5F7] hover:bg-[#ECECF0] flex items-center justify-center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1D1D1F" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+
+      // Our billing sheets: rounder card, shown in the shared modal overlay
+      function openBillingSheet(maxW = 'max-w-sm') {
+        const overlay = document.getElementById('modalOverlay');
+        const card = document.getElementById('modalCard');
+        if (!overlay || !card) return null;
+        setModalMaxWidth(maxW);
+        card.style.borderRadius = '28px';
+        overlay.classList.remove('hidden');
+        return { overlay, card };
+      }
+
+      // Opens a sheet and waits for one of the [data-bd] buttons (backdrop/Escape = null)
+      function billingDialog(html, wire, maxW = 'max-w-sm') {
         return new Promise((resolve) => {
-          const overlay = document.getElementById('modalOverlay');
-          const card = document.getElementById('modalCard');
-          if (!overlay || !card) return resolve(null);
-          setModalMaxWidth('max-w-sm');
+          const s = openBillingSheet(maxW);
+          if (!s) return resolve(null);
+          const { overlay, card } = s;
           card.innerHTML = html;
-          overlay.classList.remove('hidden');
           if (window.lucide) window.lucide.createIcons();
           let done = false;
           const mo = new MutationObserver(() => { if (overlay.classList.contains('hidden')) finish(null); });
@@ -4122,122 +4145,102 @@
         });
       }
 
-      const BD_BTN_MAIN = 'w-full px-4 py-3 rounded-xl bg-[#1D1D1F] hover:bg-black text-white text-sm font-semibold transition-colors';
-      const BD_BTN_SUB = 'w-full px-4 py-2.5 rounded-xl text-[#6E6E73] hover:text-[#1D1D1F] hover:bg-[#F5F5F7] text-xs font-medium transition-colors';
+      const BD_BTN_MAIN = 'w-full h-12 px-4 rounded-[14px] bg-[#1D1D1F] hover:bg-black text-white text-[15px] font-semibold transition-colors disabled:opacity-40';
+      const BD_BTN_SUB = 'w-full h-11 px-4 rounded-[14px] text-[#424245] hover:text-[#1D1D1F] hover:bg-[#F5F5F7] text-sm font-medium transition-colors';
 
       function closeModalOverlay() { const o = document.getElementById('modalOverlay'); if (o) o.classList.add('hidden'); }
 
-      // Ask before exporting. Returns { logId, source } when allowed (quota/credit already taken), otherwise null.
-      async function billingGate(kind, fontCount = 1) {
-        if (!currentUser || !supabaseClient) {
-          const r = await billingDialog(`
-            <div class="space-y-4 text-center py-1">
-              <div class="text-base font-semibold">${bt('ล็อกอินเพื่อส่งออก', 'Sign in to export')}</div>
-              <p class="text-xs text-[#6E6E73] leading-relaxed">${bt('ส่งออกไฟล์ได้เมื่อเข้าสู่ระบบด้วย Google แล้ว ฟรีทุกสัปดาห์ ไม่มีลายน้ำ', 'Exporting needs a Google sign-in. Free every week, no watermark.')}</p>
-              <button type="button" data-bd="login" class="${BD_BTN_MAIN}">${bt('เข้าสู่ระบบ', 'Sign in')}</button>
-              <button type="button" data-bd="cancel" class="${BD_BTN_SUB}">${bt('ไว้ทีหลัง', 'Not now')}</button>
-            </div>`);
-          closeModalOverlay();
-          if (r === 'login') { state.tab = 'login'; renderAll(); }
-          return null;
-        }
+      async function promptLoginForBilling(th = 'ล็อกอินเพื่อส่งออก', en = 'Sign in to export') {
+        const r = await billingDialog(`
+          <div class="space-y-4 text-center py-1">
+            <div class="text-base font-semibold">${th && en ? bt(th, en) : ''}</div>
+            <p class="text-xs text-[#6E6E73] leading-relaxed">${bt('เข้าสู่ระบบด้วย Google แล้วรับ 20 tokens ฟรี ไม่มีลายน้ำ', 'Sign in with Google and get 20 free tokens. No watermark.')}</p>
+            <button type="button" data-bd="login" class="${BD_BTN_MAIN}">${bt('เข้าสู่ระบบ', 'Sign in')}</button>
+            <button type="button" data-bd="cancel" class="${BD_BTN_SUB}">${bt('ไว้ทีหลัง', 'Not now')}</button>
+          </div>`);
+        closeModalOverlay();
+        if (r === 'login') { state.tab = 'login'; renderAll(); }
+      }
+
+      // Checks login/online/wallet. Returns the wallet or null (after telling the user why).
+      async function billingReady() {
+        if (!currentUser || !supabaseClient) { await promptLoginForBilling(); return null; }
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
           showToast(bt('ต้องต่ออินเทอร์เน็ตก่อนส่งออกนะ', 'You need to be online to export'));
           return null;
         }
         const w = await fetchWalletStatus(true);
-        if (!w) {
-          showToast(bt('เช็กสิทธิ์ส่งออกไม่ได้ ลองใหม่อีกครั้งนะ', "Couldn't check your export allowance. Please try again."));
-          return null;
-        }
+        if (!w) showToast(bt('เช็ก token ไม่ได้ ลองใหม่อีกครั้งนะ', "Couldn't check your tokens. Please try again."));
+        return w;
+      }
 
-        // What would this export cost?
-        const mixOver = (kind === 'pdf' || kind === 'png') && fontCount > (w.free_font_mix_limit || 2);
-        const freeLeft = (w.free && w.free[kind]) ? w.free[kind].left : 0;
-        const cost = w.credit_cost || 10;
-        let plan = null;
-        if (w.is_lifetime) plan = 'lifetime';
-        else if (mixOver) plan = w.credits >= cost ? 'credit' : 'mix_block';
-        else if (freeLeft > 0) plan = 'free';
-        else if (w.credits >= cost) plan = 'credit';
-        else plan = 'empty';
+      async function showNotEnoughTokens(need, have) {
+        const r = await billingDialog(`
+          <div class="space-y-5 py-1 text-center">
+            <div class="flex flex-col items-center gap-1">
+              <div class="text-[44px] font-bold tracking-tight leading-none">${have}<span class="text-base font-normal text-[#6E6E73]"> / ${need}</span></div>
+              <div class="text-base font-semibold mt-2">${bt('token ไม่พอ', 'Not enough tokens')}</div>
+              <p class="text-xs text-[#6E6E73] leading-relaxed">${bt(`ต้องใช้ ${need} token ขาดอีก ${Math.max(0, need - have)}`, `This needs ${need} tokens — ${Math.max(0, need - have)} short`)}</p>
+            </div>
+            <button type="button" data-bd="buy" class="${BD_BTN_MAIN}">${bt('เติม token', 'Get tokens')}</button>
+            <button type="button" data-bd="cancel" class="${BD_BTN_SUB}">${bt('ปิด', 'Close')}</button>
+          </div>`);
+        closeModalOverlay();
+        if (r === 'buy') openBillingModal();
+      }
 
-        if (plan === 'mix_block') {
-          const r = await billingDialog(`
-            <div class="space-y-4 py-1">
-              <div class="text-base font-semibold">${bt('ไฟล์นี้ใช้ลายมือเกิน 2 ชุด', 'This file mixes more than 2 sets')}</div>
-              <p class="text-xs text-[#6E6E73] leading-relaxed">${bt(
-                `เอกสารนี้ผสมลายมือ ${fontCount} ชุด โควตาฟรีผสมได้สูงสุด 2 ชุด เลือกลายมือให้เหลือ 2 ชุด หรือใช้ ${cost} เครดิตเพื่อส่งออกแบบไม่จำกัดชุด`,
-                `This document mixes ${fontCount} sets. Free exports allow 2. Pick 2 sets, or use ${cost} credits to export with any number of sets.`)}</p>
-              <button type="button" data-bd="pick" class="${BD_BTN_MAIN}">${bt('เลือกลายมือ', 'Choose handwriting')}</button>
-              <button type="button" data-bd="buy" class="w-full px-4 py-2.5 rounded-xl border border-[#D2D2D7] text-sm font-medium hover:bg-[#F5F5F7]">${bt('เติมเครดิต / Lifetime', 'Get credits / Lifetime')}</button>
-              <button type="button" data-bd="cancel" class="${BD_BTN_SUB}">${bt('ยกเลิก', 'Cancel')}</button>
-            </div>`);
-          closeModalOverlay();
-          if (r === 'pick' && typeof openDocFontsModal === 'function') openDocFontsModal();
-          if (r === 'buy') openBillingModal();
-          return null;
-        }
-        if (plan === 'empty') {
-          const next = w.free && w.free[kind] && w.free[kind].next_at;
-          const r = await billingDialog(`
-            <div class="space-y-4 py-1">
-              <div class="text-base font-semibold">${bt('โควตาฟรีสัปดาห์นี้หมดแล้ว', "This week's free exports are used up")}</div>
-              <p class="text-xs text-[#6E6E73] leading-relaxed">${bt(
-                `ส่งออก ${kindLabel(kind)} ฟรีได้อีกครั้ง${next ? ' ' + escHtml(fmtResetDate(next)) : 'ในสัปดาห์หน้า'} หรือเติมเครดิตเพื่อส่งออกตอนนี้ (ครั้งละ ${cost} เครดิต)`,
-                `Free ${kindLabel(kind)} exports come back${next ? ' on ' + escHtml(fmtResetDate(next)) : ' next week'}. Or add credits to export now (${cost} credits each).`)}</p>
-              <button type="button" data-bd="buy" class="${BD_BTN_MAIN}">${bt('เติมเครดิต / Lifetime', 'Get credits / Lifetime')}</button>
-              <button type="button" data-bd="cancel" class="${BD_BTN_SUB}">${bt('ปิด', 'Close')}</button>
-            </div>`);
-          closeModalOverlay();
-          if (r === 'buy') openBillingModal();
-          return null;
-        }
-        if (plan !== 'lifetime') {
-          const line = plan === 'free'
-            ? bt(`ใช้โควตาฟรี 1 ครั้ง · เหลือ ${freeLeft - 1} ครั้งในสัปดาห์นี้`, `Uses 1 free export · ${freeLeft - 1} left this week`)
-            : bt(`หัก ${cost} เครดิต · เหลือ ${w.credits - cost} เครดิต`, `Uses ${cost} credits · ${w.credits - cost} left`);
-          const why = (plan === 'credit' && mixOver)
-            ? `<p class="text-[11px] text-[#8E8E93]">${bt(`ไฟล์นี้ผสมลายมือ ${fontCount} ชุด (ฟรีได้ 2 ชุด) จึงใช้เครดิต`, `This file mixes ${fontCount} sets (free allows 2), so it uses credits`)}</p>` : '';
-          const r = await billingDialog(`
-            <div class="space-y-4 py-1">
-              <div class="text-base font-semibold">${bt(`ยืนยันส่งออก ${kindLabel(kind)}`, `Export ${kindLabel(kind)}?`)}</div>
-              <div class="rounded-xl bg-[#F5F5F7] px-3.5 py-3 text-sm font-medium">${line}</div>
-              ${why}
-              ${isTouchDevice() ? `<p class="text-[11px] text-[#8E8E93] leading-relaxed">${bt('ถ้ากดยกเลิกตอนเลือกที่บันทึก ระบบจะคืนให้อัตโนมัติ', 'If you cancel the save sheet, it is given back automatically')}</p>` : ''}
-              <button type="button" data-bd="ok" class="${BD_BTN_MAIN}">${bt('ยืนยันส่งออก', 'Export')}</button>
-              <button type="button" data-bd="cancel" class="${BD_BTN_SUB}">${bt('ยกเลิก', 'Cancel')}</button>
-            </div>`);
-          if (r !== 'ok') { closeModalOverlay(); return null; }
-        }
-
-        // Take the quota on the server (locked row; fail-closed)
+      // Takes tokens on the server (locked row; fail-closed). Returns { logId, source, cost } or null.
+      async function billingConsume(kind, pages = 1, fontCount = 1) {
         try {
-          const { data, error } = await supabaseClient.rpc('consume_export_quota', { p_kind: kind, p_font_count: Math.max(1, fontCount | 0) });
+          const { data, error } = await supabaseClient.rpc('consume_export_quota', {
+            p_kind: kind, p_font_count: Math.max(1, fontCount | 0), p_pages: Math.max(1, pages | 0)
+          });
           if (error) throw error;
-          if (data && data.ok) {
-            setWalletFromRpc(data);
-            return { logId: data.log_id, source: data.source };
-          }
           setWalletFromRpc(data);
-          closeModalOverlay();
+          if (data && data.ok) return { logId: data.log_id, source: data.source, cost: data.cost };
           const reason = data && data.reason;
-          showToast(reason === 'no_quota' ? bt('โควตาหมดแล้ว เติมเครดิตก่อนนะ', 'No exports left — add credits first')
-            : reason === 'font_mix_limit' ? bt('โควตาฟรีผสมลายมือได้สูงสุด 2 ชุด', 'Free exports allow up to 2 handwriting sets')
-            : reason === 'rate_limited' ? bt('ส่งออกถี่เกินไป รอสักครู่นะ', 'Too many exports — wait a moment')
+          if (reason === 'no_tokens') { await showNotEnoughTokens(data.need, data.have); return null; }
+          closeModalOverlay();
+          showToast(reason === 'rate_limited' ? bt('ส่งออกถี่เกินไป รอสักครู่นะ', 'Too many exports — wait a moment')
             : bt('ส่งออกไม่ได้ ลองใหม่อีกครั้งนะ', "Couldn't export. Please try again."));
           return null;
         } catch (e) {
           noteErr(e, 'consume_export_quota');
           closeModalOverlay();
           showToast(billingRpcMissing(e)
-            ? bt('ระบบส่งออกยังไม่พร้อม (ผู้ดูแลยังไม่ได้ติดตั้งฐานข้อมูล)', 'Export is not set up yet (billing database missing)')
-            : bt('เช็กสิทธิ์ส่งออกไม่ได้ ลองใหม่อีกครั้งนะ', "Couldn't check your export allowance. Please try again."));
+            ? bt('ระบบ token ยังไม่พร้อม (ผู้ดูแลยังไม่ได้อัปเดตฐานข้อมูล)', 'Tokens are not set up yet (database not updated)')
+            : bt('เช็ก token ไม่ได้ ลองใหม่อีกครั้งนะ', "Couldn't check your tokens. Please try again."));
           return null;
         }
       }
 
-      // Give the quota/credit back (cancelled save sheet, or the file failed to build)
+      // Font files: confirm (10 tokens each), then take them
+      async function billingGate(kind, count = 1) {
+        const w = await billingReady();
+        if (!w) return null;
+        const cost = kind === 'font' ? FONT_TOKEN_COST * Math.max(1, count) : Math.max(1, count);
+        if (!w.is_lifetime) {
+          const have = walletTotal(w);
+          if (have < cost) { await showNotEnoughTokens(cost, have); return null; }
+          const r = await billingDialog(`
+            <div class="space-y-5 py-1">
+              <div class="flex items-start justify-between gap-3">
+                <div class="text-base font-semibold pt-1.5">${bt(`ส่งออก${kindLabel(kind)}`, `Export ${kindLabel(kind)}`)}</div>
+                ${CLOSE_BTN()}
+              </div>
+              <div class="rounded-2xl bg-[#F5F5F7] px-4 py-3.5 space-y-1.5">
+                <div class="flex items-baseline justify-between"><span class="text-[13px] text-[#424245]">${bt('ใช้', 'Uses')}</span><span class="text-[17px] font-semibold">${cost} token</span></div>
+                <div class="flex justify-between text-xs text-[#6E6E73]"><span>${kind === 'font' ? bt(`${Math.max(1, count)} ฟอนต์ × ${FONT_TOKEN_COST}`, `${Math.max(1, count)} font × ${FONT_TOKEN_COST}`) : ''}</span><span>${bt(`เหลือหลังส่งออก ${have - cost}`, `${have - cost} left after`)}</span></div>
+              </div>
+              ${isTouchDevice() ? `<p class="text-[11px] text-[#6E6E73] leading-relaxed">${bt('ถ้ากดยกเลิกตอนเลือกที่บันทึก ระบบจะคืน token ให้อัตโนมัติ', 'If you cancel the save sheet, your tokens come back automatically')}</p>` : ''}
+              <button type="button" data-bd="ok" class="${BD_BTN_MAIN}">${bt('ยืนยันส่งออก', 'Export')}</button>
+            </div>`);
+          if (r !== 'ok') { closeModalOverlay(); return null; }
+        }
+        return billingConsume(kind, kind === 'font' ? 1 : count, kind === 'font' ? count : 1);
+      }
+
+      // Give tokens back (cancelled save sheet, or the file failed to build)
       async function billingRefund(ticket, silent = false) {
         if (!ticket || !ticket.logId || ticket.source === 'lifetime' || !supabaseClient) return false;
         try {
@@ -4245,7 +4248,7 @@
           if (error) throw error;
           if (data && data.ok) {
             setWalletFromRpc(data);
-            if (!silent) showToast(ticket.source === 'credit' ? bt('ยกเลิกแล้ว คืนเครดิตให้แล้ว', 'Cancelled — credits returned') : bt('ยกเลิกแล้ว คืนโควตาให้แล้ว', 'Cancelled — free export returned'));
+            if (!silent) showToast(bt('ยกเลิกแล้ว คืน token ให้แล้ว', 'Cancelled — tokens returned'));
             return true;
           }
         } catch (e) { noteErr(e, 'refund_export'); }
@@ -4256,12 +4259,70 @@
         try { return Math.max(1, getDocFontProjects().length); } catch (_) { return 1; }
       }
 
+      // ---- Daily free tokens ----
+      function nextClaimLabel() { return bt('รับใหม่พรุ่งนี้ เวลา 00:00 น.', 'Come back tomorrow after midnight'); }
+
+      async function claimDailyTokens() {
+        if (!currentUser || !supabaseClient) { await promptLoginForBilling('ล็อกอินเพื่อรับ token ฟรี', 'Sign in to get free tokens'); return; }
+        const before = walletTotal(walletStatus);
+        try {
+          const { data, error } = await supabaseClient.rpc('claim_daily_tokens');
+          if (error) throw error;
+          setWalletFromRpc(data);
+          if (data && data.ok) { showClaimModal(data.claimed || 3, before, walletTotal(walletStatus)); return; }
+          showToast(data && data.reason === 'already_claimed' ? bt('วันนี้รับไปแล้ว ' + nextClaimLabel(), 'Already claimed today') : bt('รับ token ไม่ได้ ลองใหม่อีกครั้งนะ', "Couldn't claim. Please try again."));
+        } catch (e) {
+          noteErr(e, 'claim_daily_tokens');
+          showToast(billingRpcMissing(e) ? bt('ระบบ token ยังไม่พร้อม', 'Tokens are not set up yet') : bt('รับ token ไม่ได้ ลองใหม่อีกครั้งนะ', "Couldn't claim. Please try again."));
+        }
+      }
+
+      function showClaimModal(amount, before, after) {
+        billingDialog(`
+          <div class="flex flex-col items-center gap-[22px] text-center pt-3">
+            <div class="w-16 h-16 rounded-[22px] bg-[#F5F5F7] flex items-center justify-center">${GIFT_SVG(28, '#1D1D1F', 1.6)}</div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="flex items-baseline gap-1.5"><span class="text-[56px] font-bold tracking-tighter leading-none">+${amount}</span><span class="text-[15px] text-[#6E6E73]">tokens</span></div>
+              <h2 class="mt-2.5 text-[17px] font-semibold">${nextClaimLabel()}</h2>
+            </div>
+            <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-[#F5F5F7] text-[13px]">
+              <span class="text-[#6E6E73]">${before}</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6E6E73" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              <span class="font-semibold">${after} tokens</span>
+            </div>
+            <button type="button" data-bd="ok" class="${BD_BTN_MAIN}">${bt('ตกลง', 'OK')}</button>
+          </div>`).then(() => closeModalOverlay());
+      }
+
+      function showWelcomeModal(amount = 20) {
+        const ov = document.getElementById('modalOverlay');
+        if (ov && !ov.classList.contains('hidden')) { setTimeout(() => showWelcomeModal(amount), 1500); return; }
+        billingDialog(`
+          <div class="-m-6 overflow-hidden rounded-[28px]">
+            <div class="bg-[#1D1D1F] text-white px-7 pt-8 pb-7 flex flex-col items-center gap-1.5 text-center">
+              <span class="text-xs font-semibold tracking-[0.06em] text-[#D2D2D7]">${bt('ของขวัญสมาชิกใหม่', 'Welcome gift')}</span>
+              <div class="flex items-baseline gap-1.5"><span class="text-[64px] font-bold tracking-tighter leading-tight">+${amount}</span><span class="text-[15px] text-[#D2D2D7]">tokens</span></div>
+            </div>
+            <div class="px-7 pt-6 pb-5 flex flex-col gap-5 text-center">
+              <div class="space-y-1.5">
+                <h2 class="text-[19px] font-bold">${bt('ยินดีต้อนรับสู่ LineLux', 'Welcome to LineLux')}</h2>
+                <p class="text-[13px] leading-relaxed text-[#6E6E73]">${bt('ใช้ 1 token ต่อการส่งออก 1 หน้ากระดาษ', '1 token exports 1 page')}</p>
+              </div>
+              <div class="flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-[#F5F5F7] text-left">
+                ${GIFT_SVG(20, '#1D1D1F', 1.8)}
+                <span class="text-[13px] leading-snug text-[#424245]">${bt('เช็คอินทุกวัน รับเพิ่มอีกวันละ 3 token', 'Check in every day for 3 more tokens')}</span>
+              </div>
+              <button type="button" data-bd="ok" class="${BD_BTN_MAIN}">${bt('เริ่มใช้งาน', 'Get started')}</button>
+            </div>
+          </div>`).then(() => closeModalOverlay());
+      }
+
       // ---- Purchase ----
       async function startCheckout(packageId, btn) {
         if (!supabaseClient || !currentUser) { state.tab = 'login'; closeModalOverlay(); renderAll(); return; }
         if (btn) { btn.disabled = true; btn.classList.add('opacity-60'); }
         try {
-          const { data, error } = await supabaseClient.functions.invoke('create-checkout', { body: { package_id: packageId } });
+          const { data, error } = await supabaseClient.functions.invoke('create-checkout', { body: { package_id: packageId, return_path: window.location.pathname || '/' } });
           if (error) throw error;
           if (data && data.url && /^https:\/\/checkout\.stripe\.com\//.test(data.url)) {
             window.location.href = data.url;
@@ -4271,121 +4332,158 @@
         } catch (e) {
           noteErr(e, 'checkout');
           const msg = String((e && e.message) || '');
-          showToast(/already_lifetime/.test(msg) ? bt('บัญชีนี้เป็น Lifetime แล้ว', 'You already have Lifetime')
+          showToast(/already_lifetime/.test(msg) ? bt('บัญชีนี้มี Infinity Token แล้ว', 'You already have Infinity Token')
             : bt('เปิดหน้าชำระเงินไม่ได้ ลองใหม่อีกครั้งนะ', "Couldn't open the payment page. Please try again."));
           if (btn) { btn.disabled = false; btn.classList.remove('opacity-60'); }
         }
       }
 
-      function quotaRow(kind, w) {
-        const f = w.free && w.free[kind];
-        if (!f) return '';
-        const pct = Math.round((f.left / Math.max(1, f.limit)) * 100);
-        return `
-          <div class="flex items-center gap-3 text-xs">
-            <span class="w-16 shrink-0 text-[#424245]">${kindLabel(kind).replace('รูปภาพ ', '')}</span>
-            <div class="h-1.5 flex-1 rounded-full bg-[#ECECF0] overflow-hidden"><div class="h-full bg-[#1D1D1F]" style="width:${pct}%"></div></div>
-            <span class="w-28 shrink-0 text-right text-[#6E6E73] whitespace-nowrap">${w.is_lifetime ? '∞' : `${f.left}/${f.limit}`}${!w.is_lifetime && f.next_at ? ` · ${escHtml(fmtResetDate(f.next_at))}` : ''}</span>
-          </div>`;
+      function walletPacks(w) {
+        const p = (w && Array.isArray(w.packages) && w.packages.length) ? w.packages : [
+          { id: 'tok_60', tokens: 60, price: 49 }, { id: 'tok_150', tokens: 150, price: 99 }, { id: 'tok_400', tokens: 400, price: 199 }];
+        return p.map((x, i) => ({ ...x, badge: i === 1 ? bt('ยอดนิยม', 'Popular') : i === 2 ? bt('คุ้มสุด', 'Best value') : '' }));
+      }
+
+      // Shows what the purchase gives before going to Stripe. kind: 'pack' | 'infinity'
+      async function openCheckoutConfirm(kind, pack, w) {
+        const inf = kind === 'infinity';
+        const price = inf ? (w.lifetime_price || 299) : pack.price;
+        const tokens = inf ? 0 : pack.tokens;
+        const perks = inf ? [
+          bt('ส่งออก PDF, PNG และไฟล์ฟอนต์ไม่จำกัด', 'Unlimited PDF, PNG and font exports'),
+          bt('ผสมลายมือกี่ชุดก็ได้ในไฟล์เดียว', 'Mix any number of handwriting sets'),
+          bt('ซิงก์ฟอนต์ขึ้นคลาวด์ได้ 10 ชุด', 'Sync up to 10 fonts to the cloud'),
+          bt('ไม่ต้องกดรับ token รายวันอีก', 'No more daily check-ins')
+        ] : [
+          bt('ไม่มีวันหมดอายุ ใช้เมื่อไหร่ก็ได้', "Never expire — use them any time"),
+          bt('ใช้ได้กับ PDF, PNG และไฟล์ฟอนต์', 'Works for PDF, PNG and font files')
+        ];
+        const strike = inf && w.lifetime_price_full && w.lifetime_price < w.lifetime_price_full
+          ? `<span class="text-sm text-[#6E6E73] line-through mr-2">฿${w.lifetime_price_full}</span>` : '';
+        const r = await billingDialog(`
+          <div class="flex flex-col gap-[22px]">
+            <div class="flex flex-col items-center gap-2 pt-2 text-center">
+              <div class="flex items-baseline gap-1.5"><span class="text-[56px] ${inf ? 'font-light' : 'font-bold'} tracking-tighter leading-none">${inf ? '∞' : '+' + tokens}</span><span class="text-[15px] text-[#6E6E73]">${inf ? 'Infinity Token' : 'tokens'}</span></div>
+              <h2 class="text-sm font-medium text-[#424245]">${inf ? bt('จ่ายครั้งเดียว ใช้เต็มที่ตลอดชีวิต', 'Pay once, use it for life') : bt(`ตกเพียง ฿${(price / tokens).toFixed(2)} ต่อ token`, `Just ฿${(price / tokens).toFixed(2)} per token`)}</h2>
+            </div>
+            <div class="flex flex-col gap-3 p-4 bg-[#F5F5F7] rounded-[18px]">
+              <span class="text-xs font-semibold text-[#6E6E73]">${bt('สิ่งที่จะได้รับ', "What you get")}</span>
+              ${perks.map(t => `<div class="flex gap-2.5 items-start text-sm leading-snug">${CHECK_SVG()}<span>${t}</span></div>`).join('')}
+            </div>
+            <div class="flex flex-col gap-2 px-1">
+              <div class="flex justify-between items-baseline text-[13px] text-[#424245]"><span>${inf ? bt('ยอดหลังซื้อ', 'After purchase') : bt('ยอดหลังเติม', 'Balance after')}</span><span class="font-semibold text-[#1D1D1F]">${inf ? '∞' : walletTotal(w) + tokens} tokens</span></div>
+              <div class="flex justify-between items-baseline pt-2.5 border-t border-[#E5E5EA]"><span class="text-[15px] font-semibold">${bt('ยอดชำระ', 'Total')}</span><span>${strike}<span class="text-2xl font-bold tracking-tight">฿${price}</span></span></div>
+            </div>
+            <div class="flex flex-col gap-2">
+              <button type="button" id="coPay" class="${BD_BTN_MAIN}">${bt('ไปหน้าชำระเงิน', 'Continue to payment')}</button>
+              <button type="button" data-bd="cancel" class="${BD_BTN_SUB}">${bt('ยกเลิก', 'Cancel')}</button>
+              <span class="flex items-center justify-center gap-1.5 text-[11px] text-[#6E6E73]">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#6E6E73" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                ${bt('สแกนจ่ายด้วย PromptPay QR · token เข้าทันทีหลังจ่าย', 'Pay by PromptPay QR · tokens arrive right after')}
+              </span>
+            </div>
+          </div>`, (card) => {
+          const pay = card.querySelector('#coPay');   // the sheet stays open while Stripe loads
+          pay.addEventListener('click', () => startCheckout(inf ? 'lifetime' : pack.id, pay));
+        });
+        if (r === 'cancel') openBillingModal();
       }
 
       async function openBillingModal() {
-        const overlay = document.getElementById('modalOverlay');
-        const card = document.getElementById('modalCard');
-        if (!overlay || !card) return;
         if (!currentUser) { state.tab = 'login'; renderAll(); return; }
-        setModalMaxWidth('max-w-lg');
+        const s = openBillingSheet('max-w-lg');
+        if (!s) return;
+        const { card } = s;
         card.innerHTML = `<div class="py-10 text-center text-xs text-[#8E8E93]">${bt('กำลังโหลด…', 'Loading…')}</div>`;
-        overlay.classList.remove('hidden');
         const w = await fetchWalletStatus(true);
         if (!w) {
-          card.innerHTML = `<div class="space-y-4 text-center py-4"><p class="text-sm">${bt('โหลดข้อมูลแพ็กเกจไม่ได้', "Couldn't load your plan")}</p><button type="button" id="bmClose" class="${BD_BTN_SUB}">${bt('ปิด', 'Close')}</button></div>`;
+          card.innerHTML = `<div class="space-y-4 text-center py-4"><p class="text-sm">${bt('โหลดข้อมูล token ไม่ได้', "Couldn't load your tokens")}</p><button type="button" id="bmClose" class="${BD_BTN_SUB}">${bt('ปิด', 'Close')}</button></div>`;
           document.getElementById('bmClose').addEventListener('click', closeModalOverlay);
           return;
         }
+        const isFree = !w.is_lifetime;
+        const packs = walletPacks(w);
+        let sel = packs[1] ? packs[1].id : packs[0].id;
         const refLink = `${siteBaseUrl()}?ref=${encodeURIComponent(w.referral_code || '')}`;
-        const rc = Math.min(w.referral_count || 0, 5);
-        const paid = Math.min(w.referral_paid_count || 0, 5);
-        const packs = [
-          { id: 'pack_50', price: 50, credits: 70 },
-          { id: 'pack_100', price: 100, credits: 150, tag: bt('คุ้ม', 'Popular') },
-          { id: 'pack_150', price: 150, credits: 240, tag: bt('คุ้มสุด', 'Best value') }
-        ];
-        const ltDiscount = w.lifetime_price < w.lifetime_price_full;
-        card.innerHTML = `
-          <div class="space-y-5">
-            <div class="flex items-start justify-between gap-3">
-              <div>
-                <h3 class="text-base font-semibold">${bt('แพ็กเกจและเครดิต', 'Plan & credits')}</h3>
-                <p class="text-xs text-[#6E6E73] mt-0.5">${w.is_lifetime ? bt('Lifetime · ส่งออกไม่จำกัด', 'Lifetime · unlimited exports') : bt('ฟรี · ไม่มีลายน้ำ', 'Free · no watermark')}</p>
-              </div>
-              <div class="text-right shrink-0">
-                <div class="text-2xl font-semibold tracking-tight leading-none">${w.is_lifetime ? '∞' : w.credits}</div>
-                <div class="text-[11px] text-[#8E8E93] mt-1">${bt('เครดิต', 'credits')}</div>
-              </div>
-            </div>
+        const claimed = Boolean(w.daily_claimed);
+        const mailto = `mailto:chin101918@gmail.com?subject=${encodeURIComponent('LineLux ขอคืนเงิน')}&body=${encodeURIComponent(`อีเมลบัญชี: ${currentUser.email || ''}\nUser ID: ${currentUser.id}\nToken คงเหลือ: ${walletTotalText(w)}\nเหตุผล: `)}`;
 
-            <div class="space-y-2">
-              <div class="text-[11px] font-semibold uppercase tracking-wider text-[#8E8E93]">${bt('ส่งออกฟรีสัปดาห์นี้', 'Free this week')}</div>
-              ${quotaRow('pdf', w)}${quotaRow('png', w)}${quotaRow('font', w)}
-              ${w.is_lifetime ? '' : `<p class="text-[11px] text-[#8E8E93] leading-relaxed">${bt(`หมดโควตาแล้วใช้ ${w.credit_cost} เครดิตต่อครั้ง · โควตาฟรีผสมลายมือได้ 2 ชุดต่อไฟล์`, `After that, ${w.credit_cost} credits per export · free exports mix up to 2 sets`)}</p>`}
-            </div>
+        const packHtml = () => packs.map(p => {
+          const on = p.id === sel;
+          return `
+            <button type="button" role="radio" aria-checked="${on}" data-pack="${p.id}" class="relative text-left pt-[18px] px-3.5 pb-3.5 rounded-2xl flex flex-col gap-0.5 transition-colors ${on ? 'bg-white border-2 border-[#1D1D1F]' : 'bg-[#FAFAFA] border border-[#E5E5EA] hover:border-[#8E8E93]'}">
+              ${p.badge ? `<span class="absolute -top-2.5 left-3 px-2 py-0.5 rounded-full bg-[#1D1D1F] text-white text-[11px] font-semibold">${p.badge}</span>` : ''}
+              <span class="text-[28px] font-bold tracking-tight leading-tight">${p.tokens}</span>
+              <span class="text-xs text-[#6E6E73]">token</span>
+              <span class="mt-3 text-[17px] font-semibold">฿${p.price}</span>
+              <span class="text-[11px] text-[#6E6E73]">฿${(p.price / p.tokens).toFixed(2)} / token</span>
+            </button>`;
+        }).join('');
 
-            ${w.is_lifetime ? '' : `
-            <div class="space-y-2">
-              <div class="text-[11px] font-semibold uppercase tracking-wider text-[#8E8E93]">${bt('เติมเครดิต (ไม่มีวันหมดอายุ)', "Credits (they don't expire)")}</div>
-              <div class="grid grid-cols-3 gap-2">
-                ${packs.map(p => `
-                  <button type="button" data-buy="${p.id}" class="relative px-3 py-3 rounded-2xl border border-[#E5E5EA] hover:border-[#1D1D1F] text-left transition-colors">
-                    ${p.tag ? `<span class="absolute -top-2 right-2 px-1.5 py-0.5 rounded-md bg-[#1D1D1F] text-white text-[10px] font-medium">${p.tag}</span>` : ''}
-                    <div class="text-lg font-semibold leading-none">${p.credits}</div>
-                    <div class="text-[11px] text-[#8E8E93] mt-1">${bt('เครดิต', 'credits')} · ${Math.floor(p.credits / w.credit_cost)} ${bt('ครั้ง', 'exports')}</div>
-                    <div class="text-sm font-medium mt-2">฿${p.price}</div>
-                  </button>`).join('')}
+        const render = () => {
+          const cur = packs.find(p => p.id === sel) || packs[0];
+          card.innerHTML = `
+            <div class="flex flex-col gap-7">
+              <div class="flex items-center justify-between">
+                <h3 class="text-[17px] font-semibold tracking-tight">Token</h3>
+                ${CLOSE_BTN('bmClose')}
               </div>
-              <button type="button" data-buy="lifetime" class="w-full flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#1D1D1F] hover:bg-black text-white text-left transition-colors">
-                <div>
-                  <div class="text-sm font-semibold">Lifetime Pro</div>
-                  <div class="text-[11px] text-white/70 mt-0.5">${bt('ส่งออกไม่จำกัด · ซิงก์ฟอนต์ได้ 10 ชุด · จ่ายครั้งเดียว', 'Unlimited exports · sync 10 fonts · pay once')}</div>
+              <div class="flex items-end justify-between gap-4">
+                <div class="flex flex-col gap-1">
+                  <span class="text-[13px] text-[#6E6E73]">${isFree ? bt('Token คงเหลือ', 'Tokens left') : 'Infinity Token'}</span>
+                  <div class="flex items-baseline gap-2"><span class="text-[64px] ${isFree ? 'font-bold' : 'font-light'} tracking-tighter leading-none" data-token-total>${walletTotalText(w)}</span><span class="text-base text-[#6E6E73]">token</span></div>
                 </div>
-                <div class="text-right shrink-0">
-                  ${ltDiscount ? `<div class="text-[11px] text-white/50 line-through">฿${w.lifetime_price_full}</div>` : ''}
-                  <div class="text-base font-semibold">฿${w.lifetime_price}</div>
+                ${isFree ? `<button type="button" id="bmGift" ${claimed ? 'disabled' : ''} aria-label="${claimed ? nextClaimLabel() : bt('รับ token ฟรีวันนี้', "Claim today's free tokens")}" title="${claimed ? nextClaimLabel() : bt('รับ token ฟรีวันนี้', "Claim today's free tokens")}" class="shrink-0 w-[68px] h-[68px] rounded-full flex items-center justify-center transition-colors ${claimed ? 'bg-[#F5F5F7] cursor-default' : 'bg-white border-[1.5px] border-[#1D1D1F] hover:bg-[#F5F5F7]'}">${GIFT_SVG(28, claimed ? '#AEAEB2' : '#1D1D1F')}</button>` : ''}
+              </div>
+              ${isFree ? `
+              <div class="flex flex-col gap-6">
+                <div class="flex flex-col gap-3">
+                  <h4 class="text-[15px] font-semibold">${bt('เติม token', 'Get tokens')}</h4>
+                  <div role="radiogroup" aria-label="${bt('เลือกแพ็ก token', 'Choose a pack')}" class="grid grid-cols-3 gap-2">${packHtml()}</div>
+                  <button type="button" id="bmBuy" class="${BD_BTN_MAIN}">${bt(`ซื้อ ${cur.tokens} token · ฿${cur.price}`, `Buy ${cur.tokens} tokens · ฿${cur.price}`)}</button>
+                  <span class="text-xs text-[#6E6E73] text-center">${bt('ชำระด้วย PromptPay QR', 'Pay with PromptPay QR')}</span>
                 </div>
-              </button>
-              <p class="text-[11px] text-[#8E8E93] leading-relaxed">${bt('จ่ายผ่าน PromptPay (สแกน QR) · ในแอปธนาคารจะเห็นชื่อร้านเป็น "Stripe Payments" · ใบเสร็จส่งทางอีเมล', 'Pay with PromptPay (scan a QR) · your bank app shows the merchant as "Stripe Payments" · receipt by email')}</p>
-            </div>`}
-
-            <div class="space-y-2.5 rounded-2xl border border-[#E5E5EA] p-4">
-              <div class="flex items-center justify-between gap-2">
-                <div class="text-sm font-semibold">${bt('ชวนเพื่อน', 'Invite friends')}</div>
-                <div class="text-[11px] text-[#8E8E93]">${bt(`สมัครแล้ว ${w.referral_count || 0} คน`, `${w.referral_count || 0} joined`)}</div>
-              </div>
-              <p class="text-[11px] text-[#6E6E73] leading-relaxed">${bt('เพื่อนได้ 10 เครดิต คุณได้ 10 เครดิต (5 คนแรก) · ครบ 3 คน: Lifetime เหลือ ฿149 และซิงก์ฟอนต์ได้ 4 ชุด · เพื่อนจ่ายเงินครั้งแรก คุณได้ +30 · ครบ 5 คน: Lifetime ฟรี', 'Friend gets 10 credits, you get 10 (first 5) · 3 friends: Lifetime ฿149 and sync 4 fonts · friend pays: +30 for you · 5 paying friends: free Lifetime')}</p>
-              <div class="flex items-center gap-1" aria-label="referrals">
-                ${[1, 2, 3, 4, 5].map(i => `<div class="h-1.5 flex-1 rounded-full ${i <= rc ? 'bg-[#1D1D1F]' : 'bg-[#ECECF0]'}"></div>`).join('')}
-              </div>
-              <div class="flex items-center justify-between text-[11px] text-[#8E8E93]"><span>${bt('สมัคร', 'Joined')} ${rc}/5</span><span>${bt('จ่ายแล้ว', 'Paid')} ${paid}/5</span></div>
+                <div class="border border-[#E5E5EA] rounded-[20px] px-5 py-[18px] flex items-center justify-between gap-4">
+                  <div class="flex items-center gap-3.5 min-w-0">
+                    <span aria-hidden="true" class="w-11 h-11 shrink-0 rounded-[14px] bg-[#1D1D1F] text-white flex items-center justify-center text-[26px] font-light">∞</span>
+                    <div class="flex flex-col gap-0.5 min-w-0">
+                      <span class="text-[15px] font-semibold">Infinity Token</span>
+                      <span class="text-xs text-[#6E6E73]">${bt('จ่ายครั้งเดียว ใช้เต็มที่ตลอดชีวิต', 'Pay once, use it for life')}</span>
+                    </div>
+                  </div>
+                  <button type="button" id="bmInf" class="shrink-0 h-10 px-4 rounded-xl border border-[#1D1D1F] bg-white hover:bg-[#F5F5F7] text-sm font-semibold">฿${w.lifetime_price || 299}</button>
+                </div>
+              </div>` : `<p class="text-[13px] text-[#424245] -mt-3">${bt('ส่งออกไม่จำกัด · ซิงก์ฟอนต์ได้ 10 ชุด', 'Unlimited exports · sync 10 fonts')}</p>`}
               <div class="flex items-center gap-2">
-                <input id="bmRefLink" readonly value="${escHtml(refLink)}" class="min-w-0 flex-1 px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs text-[#424245] outline-none" />
-                <button type="button" id="bmCopyRef" class="shrink-0 px-3 py-2 rounded-xl border border-[#D2D2D7] text-xs font-medium hover:bg-[#F5F5F7]">${bt('คัดลอก', 'Copy')}</button>
+                <span class="flex-1 min-w-0 text-[13px] text-[#424245]">${bt('ชวนเพื่อน ได้ +20 token ทั้งคู่', 'Invite a friend — you both get +20')}</span>
+                <button type="button" id="bmCopyRef" class="shrink-0 h-10 px-3.5 rounded-xl bg-[#F5F5F7] hover:bg-[#ECECF0] text-[13px] font-semibold">${bt('คัดลอกลิงก์', 'Copy link')}</button>
               </div>
-            </div>
-
-            <button type="button" id="bmClose" class="${BD_BTN_SUB}">${bt('ปิด', 'Close')}</button>
-          </div>`;
-        document.getElementById('bmClose').addEventListener('click', closeModalOverlay);
-        card.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => startCheckout(b.getAttribute('data-buy'), b)));
-        document.getElementById('bmCopyRef').addEventListener('click', async () => {
-          try {
-            if (navigator.share && isTouchDevice()) { await navigator.share({ title: 'LineLux', text: bt('ลองเปลี่ยนตัวพิมพ์เป็นลายมือตัวเองดู สมัครผ่านลิงก์นี้ได้ 10 เครดิต', 'Turn typing into your own handwriting — join with this link for 10 credits'), url: refLink }); return; }
-            await navigator.clipboard.writeText(refLink);
-            showToast(bt('คัดลอกลิงก์แล้ว', 'Link copied'));
-          } catch (e) {
-            if (e && e.name === 'AbortError') return;
-            const inp = document.getElementById('bmRefLink'); if (inp) { inp.select(); }
-          }
-        });
+              <div class="flex justify-center gap-4 text-xs text-[#6E6E73]">
+                <a href="policy.html#refund" target="_blank" rel="noopener" class="hover:text-[#1D1D1F]">${bt('นโยบายคืนเงิน', 'Refund policy')}</a>
+                <span aria-hidden="true">·</span>
+                <a href="${escHtml(mailto)}" class="hover:text-[#1D1D1F]">${bt('ขอคืนเงิน', 'Request a refund')}</a>
+              </div>
+            </div>`;
+          document.getElementById('bmClose').addEventListener('click', closeModalOverlay);
+          card.querySelectorAll('[data-pack]').forEach(b => b.addEventListener('click', () => { sel = b.getAttribute('data-pack'); render(); }));
+          const buy = document.getElementById('bmBuy');
+          if (buy) buy.addEventListener('click', () => openCheckoutConfirm('pack', packs.find(p => p.id === sel) || packs[0], w));
+          const inf = document.getElementById('bmInf');
+          if (inf) inf.addEventListener('click', () => openCheckoutConfirm('infinity', null, w));
+          const gift = document.getElementById('bmGift');
+          if (gift && !claimed) gift.addEventListener('click', () => claimDailyTokens());
+          document.getElementById('bmCopyRef').addEventListener('click', async () => {
+            try {
+              if (navigator.share && isTouchDevice()) { await navigator.share({ title: 'LineLux', text: bt('ลองเปลี่ยนตัวพิมพ์เป็นลายมือตัวเองดู สมัครผ่านลิงก์นี้ได้ 20 token', 'Turn typing into your own handwriting — join with this link for 20 tokens'), url: refLink }); return; }
+              await navigator.clipboard.writeText(refLink);
+              showToast(bt('คัดลอกลิงก์แล้ว', 'Link copied'));
+            } catch (e) {
+              if (e && e.name === 'AbortError') return;
+              window.prompt(bt('คัดลอกลิงก์นี้', 'Copy this link'), refLink);
+            }
+          });
+        };
+        render();
       }
 
       // ---- Referral link (?ref=CODE): remember it before Google sign-in, claim once after ----
@@ -4415,7 +4513,7 @@
           localStorage.removeItem(REF_STORE_KEY);   // any definite answer → don't retry
           if (data && data.ok) {
             setWalletFromRpc(data);
-            showToast(bt('ได้รับ 10 เครดิตจากลิงก์ชวนเพื่อนแล้ว', 'You got 10 credits from your invite link'));
+            showToast(bt(`ได้รับ ${data.bonus || 20} token จากลิงก์ชวนเพื่อนแล้ว`, `You got ${data.bonus || 20} tokens from your invite link`));
           }
         } catch (e) {
           noteErr(e, 'claim_referral');   // network/server problem → keep it and try next time
@@ -4437,18 +4535,19 @@
         if (!status) return;
         if (status === 'cancel') { showToast(bt('ยกเลิกการชำระเงินแล้ว ยังไม่มีการตัดเงิน', 'Payment cancelled — you were not charged')); return; }
         if (status !== 'success' || !currentUser) return;
-        showToast(bt('ชำระเงินสำเร็จ กำลังอัปเดตเครดิต…', 'Payment received — updating your credits…'));
-        const before = walletStatus ? JSON.stringify([walletStatus.credits, walletStatus.is_lifetime]) : null;
+        showToast(bt('ชำระเงินสำเร็จ กำลังเติม token…', 'Payment received — adding your tokens…'));
+        const key = (w) => w ? JSON.stringify([w.tokens ?? w.credits, w.is_lifetime]) : null;
+        const before = key(walletStatus);
         for (let i = 0; i < 8; i++) {   // the webhook usually lands within a few seconds
           await new Promise(r => setTimeout(r, i === 0 ? 800 : 2000));
           const w = await fetchWalletStatus(true);
           refreshPlanBadges();
-          if (w && JSON.stringify([w.credits, w.is_lifetime]) !== before && before !== null) break;
+          if (w && before !== null && key(w) !== before) break;
           if (w && before === null && i >= 2) break;
         }
         const w = walletStatus;
-        if (w) showToast(w.is_lifetime ? bt('เปิดใช้ Lifetime แล้ว ขอบคุณที่สนับสนุนนะ', 'Lifetime is on — thank you!') : bt(`เครดิตตอนนี้ ${w.credits}`, `You now have ${w.credits} credits`));
-        if (state.tab === 'login') renderAll();
+        if (w) showToast(w.is_lifetime ? bt('เปิดใช้ Infinity Token แล้ว ขอบคุณที่สนับสนุนนะ', 'Infinity Token is on — thank you!') : bt(`ตอนนี้มี ${walletTotal(w)} token`, `You now have ${walletTotal(w)} tokens`));
+        if (state.tab === 'login' || state.tab === 'dashboard') renderAll();
       }
 
       async function billingAfterLogin() {
@@ -4515,38 +4614,81 @@
       }
 
       // --- 1. Dashboard (All Fonts Used Together — No Active Lock, No New Font Button) ---
+      // --- Home ('หน้าแรก'): quick write → handwriting, tokens + daily gift, recent documents, what's left to write ---
+      const QUICK_TEXT_KEY = 'linelux_quick_v1';
+      function homeRelTime(iso) {
+        const t = new Date(iso || 0).getTime();
+        if (!t) return '';
+        const m = Math.max(0, Math.round((Date.now() - t) / 60000));
+        const th = state.lang === 'th';
+        if (m < 1) return th ? 'เมื่อสักครู่' : 'just now';
+        if (m < 60) return th ? `${m} นาทีที่แล้ว` : `${m} min ago`;
+        const h = Math.round(m / 60);
+        if (h < 24) return th ? `${h} ชม. ที่แล้ว` : `${h} h ago`;
+        const d = Math.round(h / 24);
+        if (d === 1) return th ? 'เมื่อวาน' : 'yesterday';
+        if (d < 7) return th ? `${d} วันที่แล้ว` : `${d} days ago`;
+        return new Date(t).toLocaleDateString(th ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short' });
+      }
+
+      function homeTokenCardsHtml() {
+        const th = state.lang === 'th';
+        const w = walletStatus;
+        if (!currentUser) {
+          return `
+            <div class="flex-1 rounded-[22px] bg-[#1D1D1F] text-white p-6 flex flex-col justify-between gap-4">
+              <div class="space-y-1.5">
+                <div class="text-[22px] font-semibold leading-snug">${th ? 'รับ 20 token ฟรี' : 'Get 20 free tokens'}</div>
+                <p class="text-[13px] text-[#D2D2D7]">${th ? 'เข้าสู่ระบบเพื่อส่งออก ซิงก์ และรับ token ฟรีทุกวัน' : 'Sign in to export, sync and claim free tokens every day'}</p>
+              </div>
+              <button type="button" data-home-login class="self-start h-11 px-5 rounded-xl bg-white text-[#1D1D1F] text-sm font-semibold">${th ? 'เข้าสู่ระบบ' : 'Sign in'}</button>
+            </div>`;
+        }
+        const isFree = !(w && w.is_lifetime);
+        const claimed = Boolean(w && w.daily_claimed);
+        return `
+          <div class="rounded-[22px] bg-white border border-[#E5E5EA] px-6 py-[22px] flex items-center justify-between gap-4">
+            <div class="flex flex-col gap-1.5 min-w-0">
+              <div class="flex items-center gap-2"><span class="text-[13px] text-[#6E6E73]">${isFree ? (th ? 'Token คงเหลือ' : 'Tokens') : 'Infinity Token'}</span><span class="px-2.5 py-0.5 rounded-full bg-[#F5F5F7] text-[11px] font-semibold">${isFree ? (th ? 'ฟรี' : 'Free') : '∞'}</span></div>
+              <span class="text-[44px] ${isFree ? 'font-bold' : 'font-light'} tracking-tight leading-none" data-token-total>${w ? walletTotalText(w) : '–'}</span>
+            </div>
+            <button type="button" data-home-tokens class="shrink-0 h-11 px-[18px] rounded-xl border border-[#1D1D1F] bg-white hover:bg-[#F5F5F7] text-sm font-semibold">${isFree ? (th ? 'เติม token' : 'Get tokens') : (th ? 'ดูแพ็กเกจ' : 'Plan')}</button>
+          </div>
+          ${isFree ? `
+          <div class="flex-1 rounded-[22px] border border-[#1D1D1F] px-6 py-[22px] flex flex-col justify-between gap-4 ${claimed ? 'bg-white text-[#1D1D1F]' : 'bg-[#1D1D1F] text-white'}">
+            <span class="text-[22px] font-semibold leading-snug">${claimed ? (th ? 'รับ token ฟรีวันนี้แล้ว!' : "Today's tokens claimed!") : (th ? 'รับ token ฟรีวันนี้!' : "Claim today's free tokens!")}</span>
+            <div class="flex items-center justify-between gap-3 flex-wrap">
+              <button type="button" data-home-claim ${claimed ? 'disabled' : ''} class="h-11 px-5 rounded-xl text-sm font-semibold ${claimed ? 'bg-[#F5F5F7] text-[#6E6E73] cursor-default' : 'bg-white text-[#1D1D1F] hover:bg-[#F5F5F7]'}">${claimed ? (th ? 'รับแล้ว' : 'Claimed') : `+${(w && w.daily_amount) || 3} tokens`}</button>
+              ${claimed ? `<span class="text-xs text-[#6E6E73]">${nextClaimLabel()}</span>` : ''}
+            </div>
+          </div>` : ''}`;
+      }
+
+      function wireHomeTokenCards(root) {
+        if (!root) return;
+        root.querySelectorAll('[data-home-login]').forEach(b => b.addEventListener('click', () => { state.tab = 'login'; renderAll(); }));
+        root.querySelectorAll('[data-home-tokens]').forEach(b => b.addEventListener('click', () => openBillingModal()));
+        root.querySelectorAll('[data-home-claim]').forEach(b => b.addEventListener('click', () => { if (!b.disabled) claimDailyTokens(); }));
+      }
+
+      function refreshHomeTokenCards() {
+        const box = document.getElementById('homeTokenCards');
+        if (!box) return;
+        box.innerHTML = homeTokenCardsHtml();
+        wireHomeTokenCards(box);
+      }
+
       function renderDashboard(main) {
+        const th = state.lang === 'th';
         const unionDrawnCps = new Set();
         state.projects.forEach(p => {
           Object.entries(p.glyphs || {}).forEach(([cp, g]) => {
             if (getValidInstances(g).length > 0) unionDrawnCps.add(Number(cp));
           });
         });
+        const hasImported = state.projects.some(p => p.fontType === 'ttf');
         const totalPct = Math.round((unionDrawnCps.size / CHARACTER_SET.length) * 100);
-
-        const fontListHtml = state.projects.map(p => {
-          const isTtf = p.fontType === 'ttf';
-          const done = Object.values(p.glyphs || {}).filter(g => getValidInstances(g).length > 0).length;
-          const pct = isTtf ? 100 : Math.round((done / CHARACTER_SET.length) * 100);
-          return `
-            <div class="flex items-center justify-between gap-4 p-4 rounded-2xl bg-white border border-[#E5E5EA]">
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-2">
-                  <span class="font-medium text-sm truncate">${escHtml(p.name)}</span>
-                  <span class="text-[11px] text-[#8E8E93]">${isTtf ? '.TTF' : `หัวปากกา ${(p.strokeWidth || 3.2).toFixed(1)}px`}</span>
-                </div>
-                <div class="mt-2 flex items-center gap-3">
-                  <div class="h-1.5 flex-1 max-w-[180px] rounded-full bg-[#F2F2F7] overflow-hidden"><div class="h-full bg-[#1D1D1F]" style="width:${pct}%"></div></div>
-                  <span class="text-xs text-[#6E6E73]">${isTtf ? (state.lang === 'th' ? 'นำเข้าจาก .TTF' : 'Imported .TTF') : `${done}/${CHARACTER_SET.length}`}</span>
-                </div>
-              </div>
-              <div class="flex items-center gap-2 shrink-0">
-                ${!isTtf ? `<button type="button" data-dash-write="${p.id}" class="px-3 py-1.5 rounded-xl bg-[#1D1D1F] text-white text-xs font-medium">${state.lang === 'th' ? 'เขียนต่อ' : 'Write'}</button>` : ''}
-                <button type="button" data-dash-preview="${p.id}" class="px-3 py-1.5 rounded-xl bg-[#F5F5F7] hover:bg-[#E5E5EA] text-xs font-medium">${state.lang === 'th' ? 'ตัวอย่าง' : 'Preview'}</button>
-              </div>
-            </div>
-          `;
-        }).join('');
+        const remainingChars = CHARACTER_SET.length - unionDrawnCps.size;
 
         const nextCats = CATEGORIES.map(cat => {
           const all = CHARACTER_SET.filter(c => c.category === cat.id);
@@ -4554,55 +4696,193 @@
           return { ...cat, done, total: all.length, remaining: all.length - done };
         }).filter(c => c.remaining > 0).slice(0, 4);
 
-        const todoListHtml = nextCats.length > 0
-          ? nextCats.map(c => `
-              <button type="button" data-jump-cat="${c.id}" class="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-white border border-[#E5E5EA] hover:border-[#1D1D1F] text-xs transition-colors">
-                <span class="font-medium">${c[state.lang]}</span>
-                <span class="text-[#6E6E73]">${state.lang === 'th' ? `เหลือ ${c.remaining} ตัว` : `${c.remaining} left`} · ${c.done}/${c.total}</span>
-              </button>
-            `).join('')
-          : `<div class="p-4 rounded-xl bg-white border border-[#E5E5EA] text-xs text-[#6E6E73]">${state.lang === 'th' ? 'เขียนครบทุกหมวดแล้ว!' : 'All character categories complete!'}</div>`;
+        const docs = (Array.isArray(state.documents) ? state.documents : [])
+          .filter(d => !isDocumentEmpty(d))
+          .slice()
+          .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0))
+          .slice(0, 3);
+
+        const fullName = currentUser && currentUser.user_metadata ? String(currentUser.user_metadata.full_name || currentUser.user_metadata.name || '').trim() : '';
+        const firstName = fullName.split(/\s+/)[0] || '';
+        let quickText = '';
+        try { quickText = localStorage.getItem(QUICK_TEXT_KEY) || ''; } catch (_) { quickText = ''; }
+        if (!quickText) quickText = th ? 'ขอบคุณสำหรับทุกอย่างนะ แล้วเจอกันใหม่' : 'Thank you for everything. See you soon!';
+
+        const docCard = (doc) => {
+          const isPdf = doc.type === 'pdf';
+          const snippet = (doc.previewHtml || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+          const meta = [homeRelTime(doc.updatedAt || doc.createdAt), isPdf && doc.pdfPageCount ? (th ? `${doc.pdfPageCount} หน้า` : `${doc.pdfPageCount} pages`) : ''].filter(Boolean).join(' · ');
+          return `
+            <button type="button" data-home-doc="${doc.id}" class="text-left rounded-[18px] bg-white border border-[#E5E5EA] hover:border-[#1D1D1F] p-3 flex flex-col gap-2.5 transition-colors">
+              <div class="aspect-[1.414/1] rounded-[10px] bg-[#F5F5F7] overflow-hidden">
+                ${doc.thumbDataUrl
+                  ? `<img src="${doc.thumbDataUrl}" alt="" class="w-full h-full object-cover object-top" />`
+                  : `<div class="px-4 py-3.5 text-[13px] leading-relaxed text-[#424245] line-clamp-4">${escHtml(snippet || (isPdf ? 'PDF' : ''))}</div>`}
+              </div>
+              <div class="px-1 pb-1 min-w-0">
+                <div class="text-sm font-semibold truncate">${escHtml(doc.title || (isPdf ? doc.pdfName : 'Untitled'))}</div>
+                <div class="text-xs text-[#6E6E73]">${escHtml(meta)}</div>
+              </div>
+            </button>`;
+        };
+
+        const fontRows = state.projects.slice(0, 5).map(p => {
+          const isTtf = p.fontType === 'ttf';
+          const done = Object.values(p.glyphs || {}).filter(g => getValidInstances(g).length > 0).length;
+          const pct = isTtf ? 100 : Math.round((done / CHARACTER_SET.length) * 100);
+          return `
+            <button type="button" data-home-font="${p.id}" class="w-full text-left flex items-center gap-3 rounded-xl hover:bg-[#F5F5F7] -mx-2 px-2 py-1.5">
+              <span class="w-10 h-10 shrink-0 rounded-xl bg-[#F5F5F7] flex items-center justify-center text-xs font-semibold text-[#424245]">${isTtf ? 'TTF' : pct + '%'}</span>
+              <span class="flex-1 min-w-0 flex flex-col gap-1.5">
+                <span class="flex justify-between gap-2 text-[13px]"><span class="font-semibold truncate">${escHtml(p.name)}</span><span class="text-[#6E6E73] shrink-0">${isTtf ? '.TTF' : `${done}/${CHARACTER_SET.length}`}</span></span>
+                <span class="h-1 rounded-full bg-[#F2F2F7] overflow-hidden"><span class="block h-full bg-[#1D1D1F]" style="width:${pct}%"></span></span>
+              </span>
+            </button>`;
+        }).join('');
 
         main.innerHTML = `
-          <div class="w-full max-w-[1440px] mx-auto space-y-6">
-            <div>
-              <h1 class="text-2xl font-semibold tracking-tight">LineLux</h1>
-              <p class="text-sm text-[#6E6E73] mt-0.5">${state.lang === 'th' ? 'ทุกฟอนต์ในคลังถูกนำมาผสมสร้างลายมือร่วมกันโดยอัตโนมัติ' : 'All fonts in your library blend together automatically.'}</p>
+          <div class="w-full max-w-[1120px] mx-auto flex flex-col gap-7">
+            <div class="flex flex-col gap-1">
+              <h1 class="text-[28px] font-bold tracking-tight">${th ? `สวัสดี${firstName ? ' ' + escHtml(firstName) : ''}` : `Hello${firstName ? ', ' + escHtml(firstName) : ''}`}</h1>
+              <p class="text-sm text-[#6E6E73]">${th ? 'วันนี้อยากเขียนอะไรเป็นลายมือ?' : 'What would you like to write today?'}</p>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div class="p-5 rounded-2xl bg-white border border-[#E5E5EA]">
-                <div class="text-xs text-[#6E6E73]">${state.lang === 'th' ? 'ฟอนต์ทั้งหมด' : 'Total Fonts'}</div>
-                <div class="text-2xl font-semibold mt-1">${state.projects.length}</div>
+
+            <div class="flex flex-col lg:flex-row gap-4 items-stretch">
+              <div class="flex-[2] min-w-0 rounded-[22px] bg-white border border-[#E5E5EA] px-6 py-[22px] flex flex-col gap-4">
+                <h2 class="text-[15px] font-semibold">${th ? 'เขียนด่วน' : 'Quick write'}</h2>
+                <label for="homeQuickText" class="sr-only">${th ? 'ข้อความที่จะเขียนเป็นลายมือ' : 'Text to write in handwriting'}</label>
+                <textarea id="homeQuickText" rows="2" maxlength="400" placeholder="${th ? 'พิมพ์อะไรก็ได้ แล้วดูเป็นลายมือคุณ' : 'Type anything to see it in your handwriting'}" class="w-full resize-none rounded-[14px] bg-[#F5F5F7] px-3.5 py-3 text-[15px] leading-relaxed outline-none focus:ring-2 focus:ring-[#1D1D1F]">${escHtml(quickText)}</textarea>
+                <div class="rounded-2xl border border-dashed border-[#D2D2D7] overflow-y-auto max-h-[300px] bg-white"><canvas id="homeQuickCanvas" class="block w-full"></canvas></div>
+                <div class="flex flex-wrap gap-2 justify-end">
+                  <button type="button" id="homeQuickPng" class="h-11 px-4 rounded-xl bg-[#F5F5F7] hover:bg-[#ECECF0] text-sm font-medium">${th ? 'ส่งออก PNG' : 'Save PNG'}</button>
+                  <button type="button" id="homeQuickStudio" class="h-11 px-[18px] rounded-xl bg-[#1D1D1F] hover:bg-black text-white text-sm font-semibold">${th ? 'เปิดในสตูดิโอ' : 'Open in Studio'}</button>
+                </div>
               </div>
-              <div class="p-5 rounded-2xl bg-white border border-[#E5E5EA]">
-                <div class="text-xs text-[#6E6E73]">${state.lang === 'th' ? 'ความครอบคลุมรวมทุกฟอนต์' : 'Combined Coverage'}</div>
-                <div class="text-2xl font-semibold mt-1">${totalPct}%</div>
+              <div id="homeTokenCards" class="flex-1 min-w-0 lg:max-w-[380px] flex flex-col gap-4">${homeTokenCardsHtml()}</div>
+            </div>
+
+            <div class="flex flex-col gap-3">
+              <div class="flex items-baseline justify-between">
+                <h2 class="text-[15px] font-semibold">${th ? 'เอกสารล่าสุด' : 'Recent documents'}</h2>
+                <button type="button" id="homeAllDocs" class="text-[13px] text-[#424245] hover:underline">${th ? 'ดูทั้งหมด' : 'See all'}</button>
               </div>
-              <div class="p-5 rounded-2xl bg-white border border-[#E5E5EA]">
-                <div class="text-xs text-[#6E6E73]">${state.lang === 'th' ? 'การซิงก์บัญชี' : 'Cloud Sync'}</div>
-                <div class="text-sm font-semibold mt-2">${currentUser ? (state.lang === 'th' ? 'เชื่อมต่อ Google แล้ว' : 'Google Connected') : (state.lang === 'th' ? 'บันทึกในเครื่อง' : 'Local Only')}</div>
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <button type="button" id="homeNewDoc" class="min-h-[200px] rounded-[18px] border-[1.5px] border-dashed border-[#C7C7CC] hover:border-[#1D1D1F] flex flex-col items-center justify-center gap-2.5 transition-colors">
+                  <span class="w-11 h-11 rounded-full bg-white border border-[#E5E5EA] flex items-center justify-center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1D1D1F" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+                  <span class="text-sm font-semibold">${th ? 'เอกสารใหม่' : 'New document'}</span>
+                </button>
+                ${docs.map(docCard).join('')}
               </div>
             </div>
-            <div class="space-y-3">
-              <h2 class="text-sm font-semibold">${state.lang === 'th' ? 'ฟอนต์ที่มีอยู่' : 'Your Fonts'}</h2>
-              <div class="space-y-2.5">${fontListHtml}</div>
-            </div>
-            <div class="space-y-3">
-              <h2 class="text-sm font-semibold">${state.lang === 'th' ? 'รายการที่ควรเขียนต่อ' : 'Next to Write'}</h2>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${todoListHtml}</div>
+
+            <div class="flex flex-col md:flex-row gap-4">
+              <div class="flex-[1.3] min-w-0 rounded-[22px] bg-white border border-[#E5E5EA] px-6 py-[22px] flex flex-col gap-4">
+                <div class="flex justify-between items-start gap-4">
+                  <div class="flex flex-col gap-1">
+                    <h2 class="text-[15px] font-semibold">${th ? 'ลายมือของคุณ' : 'Your handwriting'}</h2>
+                    <span class="text-[13px] text-[#6E6E73]">${remainingChars > 0
+                      ? (th ? `เขียนอีก ${remainingChars} ตัว ลายมือจะครบทุกตัวอักษร` : `${remainingChars} more characters to complete it`)
+                      : (th ? 'เขียนครบทุกตัวอักษรแล้ว' : 'Every character is done')}</span>
+                  </div>
+                  <span class="text-[32px] font-bold tracking-tight leading-none">${hasImported && !unionDrawnCps.size ? 'TTF' : totalPct + '%'}</span>
+                </div>
+                <div class="h-2 rounded-full bg-[#F2F2F7] overflow-hidden"><div class="h-full rounded-full bg-[#1D1D1F]" style="width:${totalPct}%"></div></div>
+                ${nextCats.length ? `<div class="flex flex-wrap gap-2">${nextCats.map(c => `
+                  <button type="button" data-jump-cat="${c.id}" class="h-9 px-3 rounded-[10px] bg-[#F5F5F7] hover:bg-[#ECECF0] text-[13px] flex items-center gap-2"><span class="font-semibold">${c[state.lang]}</span><span class="text-[#6E6E73]">${th ? `เหลือ ${c.remaining}` : `${c.remaining} left`}</span></button>`).join('')}</div>` : ''}
+                ${nextCats.length ? `<button type="button" id="homeWriteMissing" class="self-start h-11 px-[18px] rounded-xl bg-[#1D1D1F] hover:bg-black text-white text-sm font-semibold">${th ? 'เขียนตัวที่ขาดต่อ' : 'Write the missing ones'}</button>` : ''}
+              </div>
+              <div class="flex-1 min-w-0 rounded-[22px] bg-white border border-[#E5E5EA] px-6 py-[22px] flex flex-col gap-3">
+                <div class="flex items-baseline justify-between">
+                  <h2 class="text-[15px] font-semibold">${th ? 'ชุดลายมือ' : 'Handwriting sets'}</h2>
+                  <button type="button" id="homeManageFonts" class="text-[13px] text-[#424245] hover:underline">${th ? 'จัดการ' : 'Manage'}</button>
+                </div>
+                ${fontRows}
+              </div>
             </div>
           </div>
         `;
 
-        main.querySelectorAll('[data-dash-write]').forEach(b => b.addEventListener('click', () => {
-          state.activeProjectId = b.getAttribute('data-dash-write'); state.tab = 'my-fonts'; state.librarySubView = 'studio'; saveState(true); renderAll();
-        }));
-        main.querySelectorAll('[data-dash-preview]').forEach(b => b.addEventListener('click', () => {
-          state.tab = 'preview'; renderAll();
+        // Quick write preview (uses the same engine as the Studio, on a plain sheet)
+        const ta = document.getElementById('homeQuickText');
+        const qc = document.getElementById('homeQuickCanvas');
+        const drawQuick = () => {
+          if (!qc || !qc.isConnected) return;
+          const keep = { tb: state.textboxes, a4: state.a4PreviewMode, pdf: loadedPdfDoc, bg: loadedPdfBgCanvas, paper: state.paperStyle };
+          try {
+            state.textboxes = []; state.a4PreviewMode = false; loadedPdfDoc = null; loadedPdfBgCanvas = null; state.paperStyle = 'blank';
+            renderVariationPreviewCanvas(qc, (ta.value || '').trim() || (th ? 'พิมพ์ด้านบน แล้วดูเป็นลายมือคุณ' : 'Type above to see your handwriting'), 30, state.previewLineHeight, state.previewSpacing, null, 1);
+          } catch (e) { console.warn('quick preview', e); }
+          finally { state.textboxes = keep.tb; state.a4PreviewMode = keep.a4; loadedPdfDoc = keep.pdf; loadedPdfBgCanvas = keep.bg; state.paperStyle = keep.paper; }
+        };
+        let quickTimer = null;
+        ta.addEventListener('input', () => {
+          clearTimeout(quickTimer);
+          quickTimer = setTimeout(() => { try { localStorage.setItem(QUICK_TEXT_KEY, ta.value); } catch (_) {} drawQuick(); }, 120);
+        });
+        requestAnimationFrame(drawQuick);
+
+        document.getElementById('homeQuickStudio').addEventListener('click', () => {
+          const text = (ta.value || '').trim();
+          if (!text) { ta.focus(); return; }
+          createNewBlankDocumentTab(text.replace(/\s+/g, ' ').slice(0, 24));
+          const html = escHtml(text).replace(/\n/g, '<br>');
+          state.previewHtml = html;
+          const doc = (state.documents || []).find(d => d.id === state.activeDocumentId);
+          if (doc) { doc.previewHtml = html; doc.updatedAt = new Date().toISOString(); }
+          state.tab = 'preview';
+          saveState(true);
+          renderAll();
+        });
+
+        document.getElementById('homeQuickPng').addEventListener('click', async (e) => {
+          const btn = e.currentTarget;
+          if (!(ta.value || '').trim()) { ta.focus(); return; }
+          btn.disabled = true;
+          try {
+            const w = await billingReady();
+            if (!w) return;
+            if (!w.is_lifetime && walletTotal(w) < 1) { await showNotEnoughTokens(1, walletTotal(w)); return; }
+            const ticket = await billingConsume('png', 1, docFontCountForExport());
+            if (!ticket) return;
+            try {
+              drawQuick();
+              const blob = await canvasToBlobSafe(qc, 'image/png');
+              const r = await deliverExportFiles([new File([blob], 'LineLux-quick.png', { type: 'image/png' })]);
+              if (r === 'cancelled' || r === 'needs-tap') billingRefund(ticket);
+              else showToast(th ? 'บันทึกรูปแล้ว (ใช้ 1 token)' : 'Image saved (1 token)');
+            } catch (err) {
+              await billingRefund(ticket, true);
+              showToast(th ? 'บันทึกรูปไม่สำเร็จ (คืน token ให้แล้ว)' : 'Could not save the image (token returned)');
+            }
+          } finally { btn.disabled = false; }
+        });
+
+        wireHomeTokenCards(document.getElementById('homeTokenCards'));
+        if (currentUser) fetchWalletStatus().then(() => refreshHomeTokenCards());
+
+        document.getElementById('homeNewDoc').addEventListener('click', () => {
+          if (typeof openNewDocumentModal === 'function') openNewDocumentModal();
+          else { createNewBlankDocumentTab(); state.tab = 'preview'; renderAll(); }
+        });
+        document.getElementById('homeAllDocs').addEventListener('click', () => { state.tab = 'my-fonts'; state.libraryTab = 'docs'; state.librarySubView = 'list'; saveState(true); renderAll(); });
+        document.getElementById('homeManageFonts').addEventListener('click', () => { state.tab = 'my-fonts'; state.libraryTab = 'fonts'; state.librarySubView = 'list'; saveState(true); renderAll(); });
+        main.querySelectorAll('[data-home-doc]').forEach(b => b.addEventListener('click', () => openDocumentInStudio(b.getAttribute('data-home-doc'))));
+        main.querySelectorAll('[data-home-font]').forEach(b => b.addEventListener('click', () => {
+          const p = state.projects.find(x => x.id === b.getAttribute('data-home-font'));
+          if (!p) return;
+          state.activeProjectId = p.id;
+          state.tab = 'my-fonts';
+          state.librarySubView = p.fontType === 'ttf' ? 'list' : 'studio';
+          saveState(true); renderAll();
         }));
         main.querySelectorAll('[data-jump-cat]').forEach(b => b.addEventListener('click', () => {
           state.category = b.getAttribute('data-jump-cat'); state.tab = 'my-fonts'; state.librarySubView = 'studio'; saveState(true); renderAll();
         }));
+        const wm = document.getElementById('homeWriteMissing');
+        if (wm) wm.addEventListener('click', () => {
+          if (nextCats[0]) state.category = nextCats[0].id;
+          state.tab = 'my-fonts'; state.librarySubView = 'studio'; saveState(true); renderAll();
+        });
       }
 
       function openRenameModal(titleText, currentVal, onConfirm) {
@@ -4735,6 +5015,16 @@
           showToast(state.lang === 'th' ? 'กรุณาเลือกอย่างน้อย 1 ชุดฟอนต์' : 'Select at least 1 font set');
           return false;
         }
+        // Turning drawn handwriting into a real .TTF is not built yet → only imported .TTF fonts can go out as .TTF
+        if (format === 'ttf') {
+          const drawn = chosen.filter(p => !(p.fontType === 'ttf' && p.ttfBase64));
+          if (drawn.length) {
+            showToast(state.lang === 'th'
+              ? `ส่งออก .TTF ได้เฉพาะฟอนต์ที่นำเข้ามา (${drawn.map(p => p.name).join(', ')} ยังทำเป็น .TTF ไม่ได้) เลือก .JSON แทนได้`
+              : `Only imported fonts can be saved as .TTF for now (${drawn.map(p => p.name).join(', ')}). Choose .JSON instead.`);
+            return false;
+          }
+        }
         const ticket = await billingGate('font', chosen.length);
         if (!ticket) return false;
         closeModalOverlay();
@@ -4744,7 +5034,7 @@
         } catch (err) {
           console.warn('Font export failed', err);
           await billingRefund(ticket, true);
-          showToast(state.lang === 'th' ? 'ส่งออกฟอนต์ไม่ได้ (คืนสิทธิ์ให้แล้ว)' : 'Could not export fonts (allowance returned)');
+          showToast(state.lang === 'th' ? 'ส่งออกฟอนต์ไม่ได้ (คืน token ให้แล้ว)' : 'Could not export fonts (tokens returned)');
           return false;
         }
       }
@@ -4763,7 +5053,8 @@
             };
             return { filename: `${safeBase}.json`, blob: new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), data: JSON.stringify(payload, null, 2) };
           } else {
-            const b64Data = (p.fontType === 'ttf' && p.ttfBase64) ? p.ttfBase64 : SAMPLE_TTF_B64;
+            if (!(p.fontType === 'ttf' && p.ttfBase64)) throw new Error('ttf_not_supported_for_drawn_font');
+            const b64Data = p.ttfBase64;
             const bin = atob(b64Data);
             const bytes = new Uint8Array(bin.length);
             for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -4946,7 +5237,7 @@
                   <span class="font-semibold text-[#1D1D1F]">${state.lang === 'th' ? `เลือกแล้ว ${selCount} ชุด` : `${selCount} selected`}</span>
                   <div class="inline-flex rounded-xl bg-[#F2F2F7] p-0.5">
                     <button id="expFmtJsonBtn" type="button" class="px-2.5 py-1 rounded-lg font-medium transition-colors ${selectedExportFormat === 'json' ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-[#6E6E73]'}">.JSON <span class="hidden sm:inline font-normal text-[10px]">(LineLux)</span></button>
-                    <button id="expFmtTtfBtn" type="button" class="px-2.5 py-1 rounded-lg font-medium transition-colors ${selectedExportFormat === 'ttf' ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-[#6E6E73]'}">.TTF <span class="hidden sm:inline font-normal text-[10px]">(${state.lang === 'th' ? 'ฟอนต์ใช้จริง' : 'System Font'})</span></button>
+                    <button id="expFmtTtfBtn" type="button" class="px-2.5 py-1 rounded-lg font-medium transition-colors ${selectedExportFormat === 'ttf' ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-[#6E6E73]'}">.TTF <span class="hidden sm:inline font-normal text-[10px]">(${state.lang === 'th' ? 'เฉพาะฟอนต์นำเข้า' : 'imported only'})</span></button>
                   </div>
                 </div>
                 <button id="libConfirmDownloadBtn" type="button" ${selCount === 0 ? 'disabled' : ''} class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1D1D1F] hover:bg-black text-white text-xs font-medium disabled:opacity-35 transition-colors">
@@ -5322,7 +5613,7 @@
                     <div class="text-[11px] text-[#6E6E73] mt-0.5">${state.lang === 'th' ? 'ใช้สำหรับส่งออกหรือสำรองข้อมูลเพื่อนำกลับมาใช้และแก้ไขต่อใน LineLux' : 'For exporting and re-importing editable font sets inside LineLux.'}</div>
                   </button>
                   <button type="button" id="fmtChoiceTtf" class="text-left p-3 rounded-xl border transition-colors ${exportFormat === 'ttf' ? 'border-[#1D1D1F] bg-[#FAFAFC]' : 'border-[#E5E5EA] hover:bg-[#F5F5F7]'}">
-                    <div class="font-semibold text-[#1D1D1F]">.TTF (ฟอนต์ใช้งานจริง)</div>
+                    <div class="font-semibold text-[#1D1D1F]">.TTF ${state.lang === 'th' ? '(เฉพาะฟอนต์ที่นำเข้า)' : '(imported fonts only)'}</div>
                     <div class="text-[11px] text-[#6E6E73] mt-0.5">${state.lang === 'th' ? 'ใช้สำหรับนำไปติดตั้งเป็นฟอนต์ใช้งานจริงบน macOS, iPad, GoodNotes หรือแอปทั่วไป' : 'For installing as a real system font on macOS, iPad, GoodNotes, or design apps.'}</div>
                   </button>
                 </div>
@@ -8985,63 +9276,166 @@ ${isGuest ? `
         if (fontsChip) fontsChip.addEventListener('click', () => openDocFontsModal());
 
         // Unified Studio Export Modal (choose PDF or PNG)
-        const openStudioExportModal = () => {
+        const openStudioExportModal = async () => {
           const overlay = document.getElementById('modalOverlay');
           const card = document.getElementById('modalCard');
-          setModalMaxWidth('max-w-md');
           const baseName = (activeDoc.title || loadedPdfName || 'LineLux').replace(/\.pdf$/i, '').replace(/\s+/g, '_');
-          card.innerHTML = `
-            <div class="flex items-center justify-between mb-4">
-              <h3 class="text-base font-semibold">${state.lang === 'th' ? 'ส่งออกเอกสาร (Export)' : 'Export Document'}</h3>
-              <button id="closeExpModalBtn" type="button" class="p-1.5 rounded-lg hover:bg-[#F2F2F7]"><i data-lucide="x" class="w-4 h-4"></i></button>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
-              <button id="expChoosePdfBtn" type="button" class="p-4 rounded-2xl border border-[#E5E5EA] hover:border-[#1D1D1F] hover:bg-[#FAFAFC] transition-all space-y-1.5">
-                <div class="font-semibold text-sm text-[#1D1D1F]">PDF (.pdf)</div>
-                <p class="text-[11px] text-[#6E6E73]">${state.lang === 'th' ? 'รวมทุกหน้าพร้อมลายมือเป็นไฟล์เอกสาร PDF' : 'Export all pages with handwriting as PDF'}</p>
-              </button>
-              <button id="expChoosePngBtn" type="button" class="p-4 rounded-2xl border border-[#E5E5EA] hover:border-[#1D1D1F] hover:bg-[#FAFAFC] transition-all space-y-1.5">
-                <div class="font-semibold text-sm text-[#1D1D1F]">PNG (.png)</div>
-                <p class="text-[11px] text-[#6E6E73]">${state.lang === 'th' ? 'บันทึกรูปภาพความละเอียดสูง (บนไอแพด: เลือก "บันทึกรูปภาพ" เพื่อลงอัลบั้ม)' : 'Export high-resolution PNG image(s)'}</p>
-              </button>
-            </div>
-          `;
-          overlay.classList.remove('hidden');
-          if (window.lucide) window.lucide.createIcons();
+          const th = state.lang === 'th';
           const close = () => overlay.classList.add('hidden');
-          document.getElementById('closeExpModalBtn').addEventListener('click', close);
 
-          // Builds the page canvases one by one (A4 sheets of a normal document, or the pages of an opened PDF) and hands each to `onPage`
-          const forEachExportPage = async (onPage) => {
-            if (loadedPdfDoc) {
-              for (let p = 1; p <= loadedPdfPageCount; p++) {
-                const cv = main.querySelector(`[data-pdf-canvas="${p}"]`);
-                if (!cv) continue;
-                if (!loadedPdfPageCanvases[p]) { await renderPdfPageToCanvas(p, 1.8); redrawPageCanvas(p); }
-                const cssW = parseFloat(cv.style.width) || 794;
-                const cssH = parseFloat(cv.style.height) || Math.round(cssW * (297 / 210));
-                await onPage(cv, p, loadedPdfPageCount, cssW, cssH);
-              }
-              return loadedPdfPageCount;
-            }
-            // Always paginate cleanly to exact A4 sheets (794 x 1123)
-            const richLines = extractRichLinesFromEditor(editorEl);
-            const expCanvas = document.createElement('canvas');
-            expCanvas._forceA4 = true;
-            const expDims = a4Dims();
-            expCanvas._forceWidth = expDims.w;
-            const expLayout = computePreviewLayout(richLines, getActiveProject(), state.variation, state.previewSize, state.previewLineHeight, state.previewSpacing, state.guides, expDims.w, null, expCanvas.getContext('2d'), true);
+          // Text documents are re-paginated to exact A4 sheets; opened PDFs keep their own pages
+          let textLayout = null, textRich = null;
+          const prepTextLayout = () => {
+            textRich = extractRichLinesFromEditor(editorEl);
+            const c = document.createElement('canvas');
+            c._forceA4 = true;
+            const d = a4Dims();
+            c._forceWidth = d.w;
+            textLayout = computePreviewLayout(textRich, getActiveProject(), state.variation, state.previewSize, state.previewLineHeight, state.previewSpacing, state.guides, d.w, null, c.getContext('2d'), true);
             const maxTbP = (state.textboxes || []).reduce((m, tb) => Math.max(m, tb.page || 1), 1);
-            const totalPages = Math.max(1, expLayout.pageCount || 1, maxTbP);
-            for (let p = 1; p <= totalPages; p++) {
-              renderVariationPreviewCanvas(expCanvas, richLines, state.previewSize, state.previewLineHeight, state.previewSpacing, expLayout, p);
-              await onPage(expCanvas, p, totalPages, expDims.w, expDims.h);
+            return Math.max(1, textLayout.pageCount || 1, maxTbP);
+          };
+          const totalPages = loadedPdfDoc ? loadedPdfPageCount : prepTextLayout();
+
+          // Draws page p into a fresh canvas and hands it on (only the chosen pages are built)
+          const renderExportPage = async (p) => {
+            if (loadedPdfDoc) {
+              const cv = main.querySelector(`[data-pdf-canvas="${p}"]`);
+              if (!cv) return null;
+              if (!loadedPdfPageCanvases[p]) { await renderPdfPageToCanvas(p, 1.8); redrawPageCanvas(p); }
+              const cssW = parseFloat(cv.style.width) || 794;
+              const cssH = parseFloat(cv.style.height) || Math.round(cssW * (297 / 210));
+              return { cv, cssW, cssH };
             }
-            return totalPages;
+            const cv = document.createElement('canvas');
+            cv._forceA4 = true;
+            const d = a4Dims();
+            cv._forceWidth = d.w;
+            renderVariationPreviewCanvas(cv, textRich, state.previewSize, state.previewLineHeight, state.previewSpacing, textLayout, p);
+            return { cv, cssW: d.w, cssH: d.h };
           };
 
+          let fmt = 'pdf';
+          const sel = new Set(Array.from({ length: totalPages }, (_, i) => i + 1));
+          let w = currentUser ? walletStatus : null;
+
+          const s = openBillingSheet('max-w-lg');
+          const segBtn = (id, label) => `<button type="button" role="radio" data-fmt="${id}" class="h-10 rounded-[10px] text-sm font-semibold transition-colors"></button>`;
+          card.innerHTML = `
+            <div class="flex flex-col gap-6">
+              <div class="flex items-center justify-between">
+                <h3 class="text-[17px] font-semibold">${th ? 'ส่งออก' : 'Export'}</h3>
+                ${CLOSE_BTN('closeExpModalBtn')}
+              </div>
+              <div role="radiogroup" aria-label="${th ? 'รูปแบบไฟล์' : 'File type'}" class="grid grid-cols-2 gap-1 p-1 bg-[#F5F5F7] rounded-[14px]">
+                ${segBtn('pdf')}${segBtn('png')}
+              </div>
+              <div class="flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h4 class="text-[15px] font-semibold">${th ? 'เลือกหน้า' : 'Pages'} <span id="expSelCount" class="font-normal text-[#6E6E73]"></span></h4>
+                  <div class="flex gap-1">
+                    <button type="button" id="expAll" class="h-8 px-3 rounded-full bg-[#F5F5F7] hover:bg-[#ECECF0] text-xs font-medium">${th ? 'ทั้งหมด' : 'All'}</button>
+                    <button type="button" id="expNone" class="h-8 px-3 rounded-full bg-[#F5F5F7] hover:bg-[#ECECF0] text-xs font-medium">${th ? 'ล้าง' : 'Clear'}</button>
+                  </div>
+                </div>
+                <div class="grid grid-cols-3 sm:grid-cols-4 gap-3 max-h-[46vh] overflow-y-auto p-0.5 -m-0.5">
+                  ${Array.from({ length: totalPages }, (_, i) => i + 1).map(p => `
+                    <button type="button" data-exp-page="${p}" aria-pressed="true" aria-label="${th ? 'หน้า' : 'Page'} ${p}" class="flex flex-col items-center gap-1.5">
+                      <span data-exp-frame class="relative w-full aspect-[1/1.414] rounded-lg bg-white overflow-hidden transition-all">
+                        <canvas data-exp-thumb="${p}" class="w-full h-full block"></canvas>
+                        <span data-exp-check class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center">
+                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
+                        </span>
+                      </span>
+                      <span class="text-xs text-[#424245]">${p}</span>
+                    </button>`).join('')}
+                </div>
+              </div>
+              <div id="expCostBox"></div>
+              <button type="button" id="expGo" class="${BD_BTN_MAIN}"></button>
+            </div>`;
+          if (!s) return;
+
+          const paint = () => {
+            card.querySelectorAll('[data-fmt]').forEach(b => {
+              const on = b.getAttribute('data-fmt') === fmt;
+              b.textContent = b.getAttribute('data-fmt').toUpperCase();
+              b.setAttribute('aria-checked', on);
+              b.className = `h-10 rounded-[10px] text-sm font-semibold transition-colors ${on ? 'bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]' : 'text-[#424245]'}`;
+            });
+            card.querySelectorAll('[data-exp-page]').forEach(b => {
+              const on = sel.has(+b.getAttribute('data-exp-page'));
+              b.setAttribute('aria-pressed', on);
+              b.querySelector('[data-exp-frame]').className = `relative w-full aspect-[1/1.414] rounded-lg bg-white overflow-hidden transition-all ${on ? 'ring-2 ring-[#1D1D1F]' : 'ring-1 ring-[#E5E5EA] opacity-55'}`;
+              b.querySelector('[data-exp-check]').className = `absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center ${on ? 'bg-[#1D1D1F]' : 'bg-white border-[1.5px] border-[#C7C7CC]'}`;
+            });
+            const cost = sel.size;
+            document.getElementById('expSelCount').textContent = th ? `${cost} จาก ${totalPages}` : `${cost} of ${totalPages}`;
+            const box = document.getElementById('expCostBox');
+            const go = document.getElementById('expGo');
+            let short = false;
+            if (!currentUser) {
+              box.innerHTML = `<div class="rounded-2xl bg-[#F5F5F7] px-4 py-3.5 text-[13px] text-[#424245]">${th ? 'เข้าสู่ระบบเพื่อส่งออก · สมาชิกใหม่ได้ 20 token ฟรี' : 'Sign in to export · new accounts get 20 free tokens'}</div>`;
+            } else if (!w) {
+              box.innerHTML = `<div class="rounded-2xl bg-[#F5F5F7] px-4 py-3.5 text-[13px] text-[#6E6E73]">${th ? 'กำลังเช็ก token…' : 'Checking tokens…'}</div>`;
+            } else if (w.is_lifetime) {
+              box.innerHTML = `<div class="rounded-2xl bg-[#F5F5F7] px-4 py-3.5 flex items-baseline justify-between"><span class="text-[13px] text-[#424245]">${th ? 'ใช้' : 'Uses'}</span><span class="text-[17px] font-semibold">${th ? 'ไม่จำกัด' : 'Unlimited'}</span></div>`;
+            } else {
+              const dl = w.daily_left || 0, paid = w.tokens ?? w.credits ?? 0;
+              const useFree = Math.min(dl, cost), usePaid = cost - useFree;
+              short = usePaid > paid;
+              box.innerHTML = `
+                <div class="flex flex-col gap-3">
+                  <div class="rounded-2xl bg-[#F5F5F7] px-4 py-3.5 flex flex-col gap-2">
+                    <div class="flex items-baseline justify-between"><span class="text-[13px] text-[#424245]">${th ? 'ใช้' : 'Uses'}</span><span class="text-[17px] font-semibold">${cost} token</span></div>
+                    <div class="flex justify-between gap-3 text-xs text-[#6E6E73]"><span>${th ? `ฟรี ${useFree} · ที่ซื้อ ${usePaid}` : `Free ${useFree} · bought ${usePaid}`}</span><span>${short ? (th ? `มีที่ซื้อ ${paid}` : `${paid} bought`) : (th ? `เหลือหลังส่งออก ${dl - useFree + paid - usePaid}` : `${dl - useFree + paid - usePaid} left after`)}</span></div>
+                  </div>
+                  ${short ? `<div class="flex items-center justify-between gap-3 px-4 py-3 border border-[#1D1D1F] rounded-2xl">
+                    <span class="text-[13px]">${th ? `token ไม่พอ ขาดอีก ${usePaid - paid}` : `${usePaid - paid} tokens short`}</span>
+                    <button type="button" id="expBuy" class="shrink-0 h-9 px-3.5 rounded-[10px] bg-[#1D1D1F] text-white text-[13px] font-semibold">${th ? 'เติม token' : 'Get tokens'}</button>
+                  </div>` : ''}
+                </div>`;
+              const buy = document.getElementById('expBuy');
+              if (buy) buy.addEventListener('click', () => openBillingModal());
+            }
+            go.disabled = cost === 0 || short || (currentUser && !w);
+            go.textContent = !currentUser ? (th ? 'เข้าสู่ระบบเพื่อส่งออก' : 'Sign in to export')
+              : cost === 0 ? (th ? 'เลือกอย่างน้อย 1 หน้า' : 'Pick at least 1 page')
+              : (th ? `ส่งออก ${cost} หน้า เป็น ${fmt.toUpperCase()}` : `Export ${cost} page${cost > 1 ? 's' : ''} as ${fmt.toUpperCase()}`);
+          };
+          paint();
+          if (currentUser) fetchWalletStatus(true).then(x => { w = x; if (!overlay.classList.contains('hidden') && document.getElementById('expCostBox')) paint(); });
+
+          document.getElementById('closeExpModalBtn').addEventListener('click', close);
+          card.querySelectorAll('[data-fmt]').forEach(b => b.addEventListener('click', () => { fmt = b.getAttribute('data-fmt'); paint(); }));
+          card.querySelectorAll('[data-exp-page]').forEach(b => b.addEventListener('click', () => {
+            const p = +b.getAttribute('data-exp-page');
+            if (sel.has(p)) sel.delete(p); else sel.add(p);
+            paint();
+          }));
+          document.getElementById('expAll').addEventListener('click', () => { for (let p = 1; p <= totalPages; p++) sel.add(p); paint(); });
+          document.getElementById('expNone').addEventListener('click', () => { sel.clear(); paint(); });
+
+          // Thumbnails, one page at a time so the sheet opens instantly
+          (async () => {
+            for (let p = 1; p <= totalPages; p++) {
+              const tc = card.querySelector(`[data-exp-thumb="${p}"]`);
+              if (!tc || overlay.classList.contains('hidden')) return;
+              try {
+                const r = await renderExportPage(p);
+                if (!r || !r.cv.width) continue;
+                const tw = 160, thh = Math.round(tw * (r.cv.height / r.cv.width));
+                tc.width = tw; tc.height = thh;
+                const cx = tc.getContext('2d');
+                cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, tw, thh);
+                cx.drawImage(r.cv, 0, 0, tw, thh);
+              } catch (_) { /* a missing thumbnail is fine */ }
+              await new Promise(res => setTimeout(res, 0));
+            }
+          })();
+
           // Result step: share sheet / download. If the browser wants a fresh tap (iPad), show one big button.
-          // ticket = what billingGate took; a cancelled save sheet gives it back
+          // ticket = the tokens taken; a cancelled save sheet gives them back
           const finishDelivery = async (files, doneMsg, ticket) => {
             const r = await deliverExportFiles(files);
             if (r === 'needs-tap') {
@@ -9052,10 +9446,10 @@ ${isGuest ? `
               });
               card.innerHTML = `
                 <div class="space-y-4 text-center py-2">
-                  <div class="text-base font-semibold">${state.lang === 'th' ? 'ไฟล์พร้อมแล้ว' : 'Your file is ready'}</div>
-                  <p class="text-xs text-[#6E6E73]">${state.lang === 'th' ? 'แตะปุ่มด้านล่าง แล้วเลือก "บันทึกรูปภาพ" (ลงอัลบั้ม) หรือ "บันทึกลงไฟล์"' : 'Tap below, then choose "Save Image" (Photos) or "Save to Files"'}</p>
-                  <button id="expShareNowBtn" type="button" class="w-full px-4 py-3 rounded-xl bg-[#1D1D1F] text-white text-sm font-medium">${state.lang === 'th' ? 'บันทึก / แชร์' : 'Save / Share'}</button>
-                  <button id="expShareCancelBtn" type="button" class="w-full text-xs text-[#6E6E73] py-1">${state.lang === 'th' ? 'ยกเลิก' : 'Cancel'}</button>
+                  <div class="text-base font-semibold">${th ? 'ไฟล์พร้อมแล้ว' : 'Your file is ready'}</div>
+                  <p class="text-xs text-[#6E6E73]">${th ? 'แตะปุ่มด้านล่าง แล้วเลือก "บันทึกรูปภาพ" (ลงอัลบั้ม) หรือ "บันทึกลงไฟล์"' : 'Tap below, then choose "Save Image" (Photos) or "Save to Files"'}</p>
+                  <button id="expShareNowBtn" type="button" class="${BD_BTN_MAIN}">${th ? 'บันทึก / แชร์' : 'Save / Share'}</button>
+                  <button id="expShareCancelBtn" type="button" class="${BD_BTN_SUB}">${th ? 'ยกเลิก' : 'Cancel'}</button>
                 </div>`;
               mo.observe(ov, { attributes: true, attributeFilter: ['class'] });
               document.getElementById('expShareCancelBtn').addEventListener('click', close);
@@ -9073,63 +9467,53 @@ ${isGuest ? `
           };
 
           const showBuilding = () => {
-            setModalMaxWidth('max-w-sm');
-            card.innerHTML = `<div class="py-8 text-center space-y-2"><div class="text-sm font-semibold">${state.lang === 'th' ? 'กำลังสร้างไฟล์…' : 'Building your file…'}</div><div class="text-[11px] text-[#8E8E93]">${state.lang === 'th' ? 'อย่าเพิ่งปิดหน้านี้นะ' : 'Keep this page open'}</div></div>`;
+            card.innerHTML = `<div class="py-8 text-center space-y-2"><div class="text-sm font-semibold">${th ? 'กำลังสร้างไฟล์…' : 'Building your file…'}</div><div class="text-[11px] text-[#8E8E93]">${th ? 'อย่าเพิ่งปิดหน้านี้นะ' : 'Keep this page open'}</div></div>`;
             overlay.classList.remove('hidden');
           };
 
-          document.getElementById('expChoosePdfBtn').addEventListener('click', async () => {
-            const btn = document.getElementById('expChoosePdfBtn');
-            btn.disabled = true;
-            btn.style.opacity = '0.6';
-            const ticket = await billingGate('pdf', docFontCountForExport());
-            if (!ticket) { btn.disabled = false; btn.style.opacity = ''; return; }
+          document.getElementById('expGo').addEventListener('click', async () => {
+            if (!currentUser) { await promptLoginForBilling(); return; }
+            const pages = Array.from(sel).sort((a, b) => a - b);
+            if (!pages.length) return;
+            const go = document.getElementById('expGo');
+            go.disabled = true;
+            const ready = await billingReady();
+            if (!ready) { paint(); return; }
+            const kind = fmt;
+            const ticket = await billingConsume(kind, pages.length, docFontCountForExport());
+            if (!ticket) { if (!overlay.classList.contains('hidden') && document.getElementById('expGo')) paint(); return; }
             showBuilding();
             try {
-              const pages = [];
-              await forEachExportPage(async (cv, p, total, cssW, cssH) => {
-                showToast(state.lang === 'th' ? `กำลังสร้างหน้า ${p}/${total}…` : `Building page ${p}/${total}…`);
-                pages.push(await canvasToPdfPage(cv, cssW, cssH));
-              });
-              if (!pages.length) throw new Error('no pages');
-              const file = new File([buildPdfFromJpegPages(pages)], `${baseName}-LineLux.pdf`, { type: 'application/pdf' });
-              await finishDelivery([file], state.lang === 'th' ? `ส่งออก PDF ${pages.length} หน้าเรียบร้อยแล้ว` : `Exported PDF (${pages.length} pages)`, ticket);
+              if (kind === 'pdf') {
+                const out = [];
+                for (const p of pages) {
+                  showToast(th ? `กำลังสร้างหน้า ${p}…` : `Building page ${p}…`);
+                  const r = await renderExportPage(p);
+                  if (r) out.push(await canvasToPdfPage(r.cv, r.cssW, r.cssH));
+                }
+                if (!out.length) throw new Error('no pages');
+                const file = new File([buildPdfFromJpegPages(out)], `${baseName}-LineLux.pdf`, { type: 'application/pdf' });
+                await finishDelivery([file], th ? `ส่งออก PDF ${out.length} หน้าเรียบร้อยแล้ว` : `Exported PDF (${out.length} pages)`, ticket);
+              } else {
+                const files = [];
+                const isPdfDoc = Boolean(loadedPdfDoc);
+                for (const p of pages) {
+                  const r = await renderExportPage(p);
+                  if (!r) continue;
+                  const blob = await canvasToBlobSafe(r.cv, 'image/png');
+                  const name = totalPages > 1 ? `${baseName}${isPdfDoc ? '-page-' : '-A4-page-'}${p}.png` : `${baseName}${isPdfDoc ? '' : '-A4'}.png`;
+                  files.push(new File([blob], name, { type: 'image/png' }));
+                }
+                if (!files.length) throw new Error('no pages');
+                await finishDelivery(files, th
+                  ? (isTouchDevice() ? `ส่งออกรูป ${files.length} หน้าเรียบร้อยแล้ว` : `ส่งออกไฟล์ PNG เรียบร้อยแล้ว`)
+                  : `Exported ${files.length} PNG image(s)`, ticket);
+              }
             } catch (err) {
-              console.warn('PDF export failed', err);
+              console.warn('Export failed', err);
               await billingRefund(ticket, true);
               close();
-              showToast(state.lang === 'th' ? 'ไม่สามารถส่งออก PDF ได้ (คืนสิทธิ์ให้แล้ว)' : 'Could not export PDF (allowance returned)');
-              btn.disabled = false;
-              btn.style.opacity = '';
-            }
-          });
-
-          document.getElementById('expChoosePngBtn').addEventListener('click', async () => {
-            const btn = document.getElementById('expChoosePngBtn');
-            btn.disabled = true;
-            btn.style.opacity = '0.6';
-            const ticket = await billingGate('png', docFontCountForExport());
-            if (!ticket) { btn.disabled = false; btn.style.opacity = ''; return; }
-            showBuilding();
-            try {
-              const files = [];
-              const isPdfDoc = Boolean(loadedPdfDoc);
-              await forEachExportPage(async (cv, p, total) => {
-                const blob = await canvasToBlobSafe(cv, 'image/png');
-                const name = total > 1 ? `${baseName}${isPdfDoc ? '-page-' : '-A4-page-'}${p}.png` : `${baseName}${isPdfDoc ? '' : '-A4'}.png`;
-                files.push(new File([blob], name, { type: 'image/png' }));
-              });
-              if (!files.length) throw new Error('no pages');
-              await finishDelivery(files, state.lang === 'th'
-                ? (isTouchDevice() ? `ส่งออกรูป ${files.length} หน้าเรียบร้อยแล้ว` : `ส่งออกไฟล์ PNG เรียบร้อยแล้ว`)
-                : `Exported ${files.length} PNG image(s)`, ticket);
-            } catch (err) {
-              console.warn('PNG export failed', err);
-              await billingRefund(ticket, true);
-              close();
-              showToast(state.lang === 'th' ? 'ไม่สามารถส่งออกรูปภาพได้ (คืนสิทธิ์ให้แล้ว)' : 'Could not export image (allowance returned)');
-              btn.disabled = false;
-              btn.style.opacity = '';
+              showToast(th ? 'ส่งออกไม่สำเร็จ (คืน token ให้แล้ว)' : 'Export failed (tokens returned)');
             }
           });
         };
@@ -9272,7 +9656,7 @@ ${isGuest ? `
                   <div class="text-[10px] leading-relaxed text-[#8E8E93]">${LINELUX_SYNC_BUILD} · ${THAI_MARKS_BUILD} · ${state.lang === 'th' ? 'ซิงก์ล่าสุด' : 'last sync'} ${lastCloudPullAt ? new Date(lastCloudPullAt).toLocaleTimeString() : '-'} · Realtime: ${cloudRealtimeStatus === 'SUBSCRIBED' ? 'on' : (state.lang === 'th' ? 'ปิด (เช็กทุก 60 วินาที)' : 'off (checking every 60s)')}${lastCloudSyncError ? ' · ' + String(lastCloudSyncError).replace(/[<>&]/g, '') : ''}</div>
                   <button id="billingOpenBtn" type="button" class="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[#F5F5F7] hover:bg-[#ECECF0] transition-colors text-left">
                     <div class="min-w-0">
-                      <div class="text-xs font-semibold text-[#1D1D1F]">${state.lang === 'th' ? 'แพ็กเกจและเครดิต' : 'Plan & credits'}</div>
+                      <div class="text-xs font-semibold text-[#1D1D1F]">Token</div>
                       <div data-plan-badge class="hidden text-[11px] text-[#6E6E73] mt-0.5 truncate"></div>
                     </div>
                     <span class="shrink-0 text-xs font-medium text-[#1D1D1F]">${state.lang === 'th' ? 'ดู / เติม' : 'View'} ›</span>
