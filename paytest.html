@@ -415,7 +415,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-14.1';
+      const LINELUX_APP_BUILD = '2026-12-14.3';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -2181,7 +2181,7 @@
       // Live sync: Supabase Realtime (if enabled on the tables) + light polling fallback while the app is visible
       let cloudRealtimeChannel = null;
       let cloudRealtimeStatus = 'off';
-      const LINELUX_SYNC_BUILD = 'sync-8 · tb-2 · exp-2 · a-2 · ui-8 · tok-1';
+      const LINELUX_SYNC_BUILD = 'sync-8 · tb-2 · exp-2 · a-2 · ui-10 · tok-3';
       let cloudPollTimer = null;
       let cloudRealtimeKick = null;
       function stopCloudLiveSync() {
@@ -4039,13 +4039,15 @@
       // Server is the source of truth (linelux_billing.sql + linelux_tokens.sql). The app only asks: "may I export?"
       // 1 token = 1 exported page (PDF/PNG) · font file = 10 tokens · free 3 tokens a day (claim, expires at midnight Thai time)
       // New accounts get 20 · Infinity Token = unlimited. No watermark anywhere. A cancelled iPad save sheet gives tokens back.
-      const LINELUX_BILLING_BUILD = 'tokens-1';
+      const LINELUX_BILLING_BUILD = 'tokens-3';
       const REF_STORE_KEY = 'linelux_ref_v1';
       const FONT_TOKEN_COST = 10;
       let walletStatus = null;
       let walletFetchedAt = 0;
       let walletInflight = null;
       let welcomeShown = false;
+      let pendingWelcome = 0;
+      let autoCheckinDay = '';
       const bt = (th, en) => (state.lang === 'th' ? th : en);
 
       // Referral links always point at the site root (never at a test page path)
@@ -4074,7 +4076,7 @@
             if (error) throw error;
             if (data && data.ok) {
               walletStatus = data; walletFetchedAt = Date.now();
-              if (data.welcome_bonus > 0 && !welcomeShown) { welcomeShown = true; setTimeout(() => showWelcomeModal(data.welcome_bonus), 400); }
+              if (data.welcome_bonus > 0 && !welcomeShown) { welcomeShown = true; pendingWelcome = data.welcome_bonus; }
             }
             return walletStatus;
           } catch (e) {
@@ -4262,42 +4264,95 @@
       // ---- Daily free tokens ----
       function nextClaimLabel() { return bt('รับใหม่พรุ่งนี้ เวลา 00:00 น.', 'Come back tomorrow after midnight'); }
 
-      async function claimDailyTokens() {
-        if (!currentUser || !supabaseClient) { await promptLoginForBilling('ล็อกอินเพื่อรับ token ฟรี', 'Sign in to get free tokens'); return; }
+      // 7-day check-in calendar: days 1–6 = +3 (used that day), day 7 = +10 (never expires)
+      const CHECKIN_DAY_AMOUNT = (n) => (n === 7 ? 10 : 3);
+      const CHECK_SM = (sz = 20) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>`;
+      // today = the day being shown as today's; claimed = today's already taken; clickable = today's tile can be pressed
+      function checkinGridHtml(today, claimed, clickable = false, tileH = 72) {
+        return `<div class="grid grid-cols-4 gap-2 w-full">${Array.from({ length: 7 }, (_, i) => {
+          const n = i + 1, big = n === 7;
+          const done = n < today || (n === today && claimed);
+          const isToday = n === today && !claimed;
+          const future = !done && !isToday;
+          const bg = done ? '#1D1D1F' : isToday ? '#FFFFFF' : (big ? '#F5F5F7' : '#FAFAFA');
+          const fg = done ? '#FFFFFF' : future ? '#6E6E73' : '#1D1D1F';
+          const border = isToday ? '2px solid #1D1D1F' : done ? '1px solid #1D1D1F' : '1px solid #E5E5EA';
+          const ring = isToday ? '0 0 0 4px rgba(29,29,31,0.10)' : 'none';
+          const tag = isToday && clickable ? 'button type="button" data-checkin-today' : 'div';
+          const inner = `
+            <span class="text-[11px] font-medium opacity-75">${bt('วันที่', 'Day')} ${n}</span>
+            ${big ? GIFT_SVG(Math.round(tileH * 0.3), fg, 1.8) : (done ? CHECK_SM(Math.round(tileH * 0.28)) : '')}
+            ${big || !done ? `<span class="${big ? 'text-[17px]' : 'text-[15px]'} font-bold tracking-tight">+${CHECKIN_DAY_AMOUNT(n)}</span>` : ''}`;
+          return `<${tag} aria-label="${bt(`วันที่ ${n}`, `Day ${n}`)} ${done ? bt('รับแล้ว', 'claimed') : `+${CHECKIN_DAY_AMOUNT(n)} token`}" class="${big ? 'col-span-2 flex-row gap-2' : 'flex-col gap-0.5'} flex items-center justify-center rounded-[14px] px-2 box-border ${isToday && clickable ? 'cursor-pointer hover:bg-[#F5F5F7]' : ''}" style="height:${tileH}px;background:${bg};color:${fg};border:${border};box-shadow:${ring}">${inner}</${tag.split(' ')[0]}>`;
+        }).join('')}</div>`;
+      }
+      // which calendar day today is (claimed → current streak; not yet → next day, or a new round)
+      function checkinToday(w) {
+        const s = (w && w.streak) || 0;
+        if (w && w.daily_claimed) return Math.max(1, Math.min(7, s));
+        return s >= 1 && s <= 6 ? s + 1 : 1;
+      }
+
+      function todayKeyTH() { return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); }
+
+      // auto = check-in done for the user when they open the site
+      async function claimDailyTokens(auto = false) {
+        if (!currentUser || !supabaseClient) { if (!auto) await promptLoginForBilling('ล็อกอินเพื่อรับ token ฟรี', 'Sign in to get free tokens'); return; }
         const before = walletTotal(walletStatus);
         try {
           const { data, error } = await supabaseClient.rpc('claim_daily_tokens');
           if (error) throw error;
           setWalletFromRpc(data);
-          if (data && data.ok) { showClaimModal(data.claimed || 3, before, walletTotal(walletStatus)); return; }
-          showToast(data && data.reason === 'already_claimed' ? bt('วันนี้รับไปแล้ว ' + nextClaimLabel(), 'Already claimed today') : bt('รับ token ไม่ได้ ลองใหม่อีกครั้งนะ', "Couldn't claim. Please try again."));
+          if (data && data.ok) { await showClaimModal(data, before, walletTotal(walletStatus)); return; }
+          if (!auto) showToast(data && data.reason === 'already_claimed' ? bt('วันนี้เช็คอินแล้ว ' + nextClaimLabel(), 'Already checked in today') : bt('เช็คอินไม่ได้ ลองใหม่อีกครั้งนะ', "Couldn't check in. Please try again."));
         } catch (e) {
           noteErr(e, 'claim_daily_tokens');
-          showToast(billingRpcMissing(e) ? bt('ระบบ token ยังไม่พร้อม', 'Tokens are not set up yet') : bt('รับ token ไม่ได้ ลองใหม่อีกครั้งนะ', "Couldn't claim. Please try again."));
+          if (!auto) showToast(billingRpcMissing(e) ? bt('ระบบ token ยังไม่พร้อม', 'Tokens are not set up yet') : bt('เช็คอินไม่ได้ ลองใหม่อีกครั้งนะ', "Couldn't check in. Please try again."));
         }
       }
 
-      function showClaimModal(amount, before, after) {
-        billingDialog(`
-          <div class="flex flex-col items-center gap-[22px] text-center pt-3">
-            <div class="w-16 h-16 rounded-[22px] bg-[#F5F5F7] flex items-center justify-center">${GIFT_SVG(28, '#1D1D1F', 1.6)}</div>
-            <div class="flex flex-col items-center gap-1">
-              <div class="flex items-baseline gap-1.5"><span class="text-[56px] font-bold tracking-tighter leading-none">+${amount}</span><span class="text-[15px] text-[#6E6E73]">tokens</span></div>
-              <h2 class="mt-2.5 text-[17px] font-semibold">${nextClaimLabel()}</h2>
+      // Opens the site → check in for today (once a day; the server refuses repeats anyway)
+      async function autoCheckIn() {
+        const w = walletStatus;
+        if (!currentUser || !w || w.is_lifetime || w.daily_claimed) return;
+        if (document.visibilityState === 'hidden') return;
+        const key = todayKeyTH();
+        if (autoCheckinDay === key) return;
+        autoCheckinDay = key;
+        await claimDailyTokens(true);
+      }
+
+      function waitModalFree() {
+        return new Promise(res => {
+          const tick = () => { const o = document.getElementById('modalOverlay'); if (!o || o.classList.contains('hidden')) res(); else setTimeout(tick, 700); };
+          tick();
+        });
+      }
+
+      async function showClaimModal(data, before, after) {
+        await waitModalFree();
+        const day = data.streak_day || 1;
+        const got = (data.claimed || 0) + (data.streak_bonus_given || 0) || CHECKIN_DAY_AMOUNT(day);
+        await billingDialog(`
+          <div class="flex flex-col items-center gap-5 text-center pt-2">
+            <div class="flex flex-col items-center gap-1.5">
+              <span class="text-[13px] font-semibold text-[#6E6E73]">${bt(`เช็คอินต่อเนื่องวันที่ ${day}`, `Check-in streak: day ${day}`)}</span>
+              <div class="flex items-baseline gap-1.5"><span class="text-[56px] font-bold tracking-tighter leading-none">+${got}</span><span class="text-[15px] text-[#6E6E73]">tokens</span></div>
             </div>
+            ${checkinGridHtml(day, true, false, 64)}
             <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-[#F5F5F7] text-[13px]">
               <span class="text-[#6E6E73]">${before}</span>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6E6E73" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
               <span class="font-semibold">${after} tokens</span>
             </div>
             <button type="button" data-bd="ok" class="${BD_BTN_MAIN}">${bt('ตกลง', 'OK')}</button>
-          </div>`).then(() => closeModalOverlay());
+          </div>`);
+        closeModalOverlay();
       }
 
-      function showWelcomeModal(amount = 20) {
-        const ov = document.getElementById('modalOverlay');
-        if (ov && !ov.classList.contains('hidden')) { setTimeout(() => showWelcomeModal(amount), 1500); return; }
-        billingDialog(`
+      async function showWelcomeModal(amount = 20) {
+        await waitModalFree();
+        return billingDialog(`
           <div class="-m-6 overflow-hidden rounded-[28px]">
             <div class="bg-[#1D1D1F] text-white px-7 pt-8 pb-7 flex flex-col items-center gap-1.5 text-center">
               <span class="text-xs font-semibold tracking-[0.06em] text-[#D2D2D7]">${bt('ของขวัญสมาชิกใหม่', 'Welcome gift')}</span>
@@ -4310,7 +4365,7 @@
               </div>
               <div class="flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-[#F5F5F7] text-left">
                 ${GIFT_SVG(20, '#1D1D1F', 1.8)}
-                <span class="text-[13px] leading-snug text-[#424245]">${bt('เช็คอินทุกวัน รับเพิ่มอีกวันละ 3 token', 'Check in every day for 3 more tokens')}</span>
+                <span class="text-[13px] leading-snug text-[#424245]">${bt('เปิดแอปทุกวัน เช็คอินอัตโนมัติรับวันละ 3 token วันที่ 7 ติดต่อกันรับ 10', 'Open the app daily: auto check-in gives 3 tokens, 7 days in a row adds +10')}</span>
               </div>
               <button type="button" data-bd="ok" class="${BD_BTN_MAIN}">${bt('เริ่มใช้งาน', 'Get started')}</button>
             </div>
@@ -4555,7 +4610,15 @@
         await fetchWalletStatus(true);
         await claimPendingReferral();
         refreshPlanBadges();
+        if (pendingWelcome > 0) { const n = pendingWelcome; pendingWelcome = 0; await showWelcomeModal(n); }
+        await autoCheckIn();
       }
+
+      // Coming back to an open tab on a new day → check in again
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible' || !currentUser) return;
+        if (autoCheckinDay && autoCheckinDay !== todayKeyTH()) fetchWalletStatus(true).then(() => autoCheckIn());
+      });
 
       // Light anti-capture for casual users (printing the page, long-press saving the canvas)
       (function bindCaptureGuards() {
@@ -4634,41 +4697,40 @@
       function homeTokenCardsHtml() {
         const th = state.lang === 'th';
         const w = walletStatus;
-        if (!currentUser) {
-          return `
-            <div class="flex-1 rounded-[22px] bg-[#1D1D1F] text-white p-6 flex flex-col justify-between gap-4">
-              <div class="space-y-1.5">
-                <div class="text-[22px] font-semibold leading-snug">${th ? 'รับ 20 token ฟรี' : 'Get 20 free tokens'}</div>
-                <p class="text-[13px] text-[#D2D2D7]">${th ? 'เข้าสู่ระบบเพื่อส่งออก ซิงก์ และรับ token ฟรีทุกวัน' : 'Sign in to export, sync and claim free tokens every day'}</p>
-              </div>
-              <button type="button" data-home-login class="self-start h-11 px-5 rounded-xl bg-white text-[#1D1D1F] text-sm font-semibold">${th ? 'เข้าสู่ระบบ' : 'Sign in'}</button>
-            </div>`;
-        }
+        if (!currentUser) return '';
         const isFree = !(w && w.is_lifetime);
         const claimed = Boolean(w && w.daily_claimed);
-        return `
-          <div class="rounded-[22px] bg-white border border-[#E5E5EA] px-6 py-[22px] flex items-center justify-between gap-4">
-            <div class="flex flex-col gap-1.5 min-w-0">
-              <div class="flex items-center gap-2"><span class="text-[13px] text-[#6E6E73]">${isFree ? (th ? 'Token คงเหลือ' : 'Tokens') : 'Infinity Token'}</span><span class="px-2.5 py-0.5 rounded-full bg-[#F5F5F7] text-[11px] font-semibold">${isFree ? (th ? 'ฟรี' : 'Free') : '∞'}</span></div>
-              <span class="text-[44px] ${isFree ? 'font-bold' : 'font-light'} tracking-tight leading-none" data-token-total>${w ? walletTotalText(w) : '–'}</span>
+        const streak = (w && w.streak) || 0;
+        const bonus = (w && w.streak_bonus) || 10;
+        const tokenCard = `
+          <div class="rounded-[20px] bg-white border border-[#E5E5EA] px-5 py-4 flex items-center justify-between gap-3">
+            <div class="flex flex-col gap-1 min-w-0">
+              <span class="text-[12px] text-[#6E6E73]">${isFree ? (th ? 'Token คงเหลือ' : 'Tokens') : 'Infinity Token'}</span>
+              <span class="text-[36px] ${isFree ? 'font-bold' : 'font-light'} tracking-tight leading-none" data-token-total>${w ? walletTotalText(w) : '–'}</span>
             </div>
-            <button type="button" data-home-tokens class="shrink-0 h-11 px-[18px] rounded-xl border border-[#1D1D1F] bg-white hover:bg-[#F5F5F7] text-sm font-semibold">${isFree ? (th ? 'เติม token' : 'Get tokens') : (th ? 'ดูแพ็กเกจ' : 'Plan')}</button>
-          </div>
-          ${isFree ? `
-          <div class="flex-1 rounded-[22px] border border-[#1D1D1F] px-6 py-[22px] flex flex-col justify-between gap-4 ${claimed ? 'bg-white text-[#1D1D1F]' : 'bg-[#1D1D1F] text-white'}">
-            <span class="text-[22px] font-semibold leading-snug">${claimed ? (th ? 'รับ token ฟรีวันนี้แล้ว!' : "Today's tokens claimed!") : (th ? 'รับ token ฟรีวันนี้!' : "Claim today's free tokens!")}</span>
-            <div class="flex items-center justify-between gap-3 flex-wrap">
-              <button type="button" data-home-claim ${claimed ? 'disabled' : ''} class="h-11 px-5 rounded-xl text-sm font-semibold ${claimed ? 'bg-[#F5F5F7] text-[#6E6E73] cursor-default' : 'bg-white text-[#1D1D1F] hover:bg-[#F5F5F7]'}">${claimed ? (th ? 'รับแล้ว' : 'Claimed') : `+${(w && w.daily_amount) || 3} tokens`}</button>
-              ${claimed ? `<span class="text-xs text-[#6E6E73]">${nextClaimLabel()}</span>` : ''}
-            </div>
-          </div>` : ''}`;
+            <button type="button" data-home-tokens class="shrink-0 h-10 px-4 rounded-xl border border-[#1D1D1F] bg-white hover:bg-[#F5F5F7] text-[13px] font-semibold">${isFree ? (th ? 'เติม token' : 'Get tokens') : (th ? 'ดูแพ็กเกจ' : 'Plan')}</button>
+          </div>`;
+        if (!isFree) return tokenCard;
+        const day = checkinToday(w);
+        const nextAmt = day === 7 ? 3 : CHECKIN_DAY_AMOUNT(day + 1);
+        const checkin = `
+          <div class="flex-1 rounded-[20px] bg-white border border-[#E5E5EA] px-5 py-[18px] flex flex-col gap-3.5">
+            <span class="text-[15px] font-semibold">${th ? `เช็คอินต่อเนื่องวันที่ ${day}` : `Check-in streak: day ${day}`}</span>
+            ${checkinGridHtml(day, claimed, !claimed, 66)}
+            ${claimed ? `
+            <div class="h-[46px] rounded-[14px] bg-[#F5F5F7] flex items-center justify-center gap-2 text-[13px] text-[#424245]">
+              ${CHECK_SM(16)}${day === 7 ? (th ? 'ครบ 7 วันแล้ว พรุ่งนี้เริ่มรอบใหม่' : 'Week complete — a new round starts tomorrow') : (th ? `รับแล้ววันนี้ · พรุ่งนี้รับ +${nextAmt}` : `Claimed today · tomorrow +${nextAmt}`)}
+            </div>` : `
+            <button type="button" data-home-claim class="h-[46px] rounded-[14px] bg-[#1D1D1F] hover:bg-black text-white text-[15px] font-semibold">${th ? `รับ +${CHECKIN_DAY_AMOUNT(day)} token วันนี้` : `Claim +${CHECKIN_DAY_AMOUNT(day)} tokens today`}</button>`}
+          </div>`;
+        return tokenCard + checkin;
       }
 
       function wireHomeTokenCards(root) {
         if (!root) return;
         root.querySelectorAll('[data-home-login]').forEach(b => b.addEventListener('click', () => { state.tab = 'login'; renderAll(); }));
         root.querySelectorAll('[data-home-tokens]').forEach(b => b.addEventListener('click', () => openBillingModal()));
-        root.querySelectorAll('[data-home-claim]').forEach(b => b.addEventListener('click', () => { if (!b.disabled) claimDailyTokens(); }));
+        root.querySelectorAll('[data-home-claim], [data-checkin-today]').forEach(b => b.addEventListener('click', () => { if (!b.disabled) claimDailyTokens(); }));
       }
 
       function refreshHomeTokenCards() {
@@ -4713,26 +4775,26 @@
           const snippet = (doc.previewHtml || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
           const meta = [homeRelTime(doc.updatedAt || doc.createdAt), isPdf && doc.pdfPageCount ? (th ? `${doc.pdfPageCount} หน้า` : `${doc.pdfPageCount} pages`) : ''].filter(Boolean).join(' · ');
           return `
-            <button type="button" data-home-doc="${doc.id}" class="text-left rounded-[18px] bg-white border border-[#E5E5EA] hover:border-[#1D1D1F] p-3 flex flex-col gap-2.5 transition-colors">
-              <div class="aspect-[1.414/1] rounded-[10px] bg-[#F5F5F7] overflow-hidden">
+            <button type="button" data-home-doc="${doc.id}" class="text-left rounded-2xl bg-white border border-[#E5E5EA] hover:border-[#1D1D1F] p-2.5 flex flex-col gap-2 transition-colors">
+              <div class="aspect-[1.5/1] rounded-[10px] bg-[#F5F5F7] overflow-hidden">
                 ${doc.thumbDataUrl
                   ? `<img src="${doc.thumbDataUrl}" alt="" class="w-full h-full object-cover object-top" />`
-                  : `<div class="px-4 py-3.5 text-[13px] leading-relaxed text-[#424245] line-clamp-4">${escHtml(snippet || (isPdf ? 'PDF' : ''))}</div>`}
+                  : `<div class="px-3 py-2.5 text-[12px] leading-snug text-[#424245] line-clamp-3">${escHtml(snippet || (isPdf ? 'PDF' : ''))}</div>`}
               </div>
-              <div class="px-1 pb-1 min-w-0">
-                <div class="text-sm font-semibold truncate">${escHtml(doc.title || (isPdf ? doc.pdfName : 'Untitled'))}</div>
+              <div class="px-1 pb-0.5 min-w-0">
+                <div class="text-[13px] font-semibold truncate">${escHtml(doc.title || (isPdf ? doc.pdfName : 'Untitled'))}</div>
                 <div class="text-xs text-[#6E6E73]">${escHtml(meta)}</div>
               </div>
             </button>`;
         };
 
-        const fontRows = state.projects.slice(0, 5).map(p => {
+        const fontRows = state.projects.slice(0, 3).map(p => {
           const isTtf = p.fontType === 'ttf';
           const done = Object.values(p.glyphs || {}).filter(g => getValidInstances(g).length > 0).length;
           const pct = isTtf ? 100 : Math.round((done / CHARACTER_SET.length) * 100);
           return `
-            <button type="button" data-home-font="${p.id}" class="w-full text-left flex items-center gap-3 rounded-xl hover:bg-[#F5F5F7] -mx-2 px-2 py-1.5">
-              <span class="w-10 h-10 shrink-0 rounded-xl bg-[#F5F5F7] flex items-center justify-center text-xs font-semibold text-[#424245]">${isTtf ? 'TTF' : pct + '%'}</span>
+            <button type="button" data-home-font="${p.id}" class="w-full text-left flex items-center gap-3 rounded-xl hover:bg-[#F5F5F7] -mx-2 px-2 py-1">
+              <span class="w-8 h-8 shrink-0 rounded-lg bg-[#F5F5F7] flex items-center justify-center text-xs font-semibold text-[#424245]">${isTtf ? 'TTF' : pct + '%'}</span>
               <span class="flex-1 min-w-0 flex flex-col gap-1.5">
                 <span class="flex justify-between gap-2 text-[13px]"><span class="font-semibold truncate">${escHtml(p.name)}</span><span class="text-[#6E6E73] shrink-0">${isTtf ? '.TTF' : `${done}/${CHARACTER_SET.length}`}</span></span>
                 <span class="h-1 rounded-full bg-[#F2F2F7] overflow-hidden"><span class="block h-full bg-[#1D1D1F]" style="width:${pct}%"></span></span>
@@ -4741,62 +4803,64 @@
         }).join('');
 
         main.innerHTML = `
-          <div class="w-full max-w-[1120px] mx-auto flex flex-col gap-7">
-            <div class="flex flex-col gap-1">
-              <h1 class="text-[28px] font-bold tracking-tight">${th ? `สวัสดี${firstName ? ' ' + escHtml(firstName) : ''}` : `Hello${firstName ? ', ' + escHtml(firstName) : ''}`}</h1>
-              <p class="text-sm text-[#6E6E73]">${th ? 'วันนี้อยากเขียนอะไรเป็นลายมือ?' : 'What would you like to write today?'}</p>
-            </div>
-
-            <div class="flex flex-col lg:flex-row gap-4 items-stretch">
-              <div class="flex-[2] min-w-0 rounded-[22px] bg-white border border-[#E5E5EA] px-6 py-[22px] flex flex-col gap-4">
-                <h2 class="text-[15px] font-semibold">${th ? 'เขียนด่วน' : 'Quick write'}</h2>
-                <label for="homeQuickText" class="sr-only">${th ? 'ข้อความที่จะเขียนเป็นลายมือ' : 'Text to write in handwriting'}</label>
-                <textarea id="homeQuickText" rows="2" maxlength="400" placeholder="${th ? 'พิมพ์อะไรก็ได้ แล้วดูเป็นลายมือคุณ' : 'Type anything to see it in your handwriting'}" class="w-full resize-none rounded-[14px] bg-[#F5F5F7] px-3.5 py-3 text-[15px] leading-relaxed outline-none focus:ring-2 focus:ring-[#1D1D1F]">${escHtml(quickText)}</textarea>
-                <div class="rounded-2xl border border-dashed border-[#D2D2D7] overflow-y-auto max-h-[300px] bg-white"><canvas id="homeQuickCanvas" class="block w-full"></canvas></div>
-                <div class="flex flex-wrap gap-2 justify-end">
-                  <button type="button" id="homeQuickPng" class="h-11 px-4 rounded-xl bg-[#F5F5F7] hover:bg-[#ECECF0] text-sm font-medium">${th ? 'ส่งออก PNG' : 'Save PNG'}</button>
-                  <button type="button" id="homeQuickStudio" class="h-11 px-[18px] rounded-xl bg-[#1D1D1F] hover:bg-black text-white text-sm font-semibold">${th ? 'เปิดในสตูดิโอ' : 'Open in Studio'}</button>
-                </div>
-              </div>
-              <div id="homeTokenCards" class="flex-1 min-w-0 lg:max-w-[380px] flex flex-col gap-4">${homeTokenCardsHtml()}</div>
-            </div>
-
-            <div class="flex flex-col gap-3">
-              <div class="flex items-baseline justify-between">
-                <h2 class="text-[15px] font-semibold">${th ? 'เอกสารล่าสุด' : 'Recent documents'}</h2>
-                <button type="button" id="homeAllDocs" class="text-[13px] text-[#424245] hover:underline">${th ? 'ดูทั้งหมด' : 'See all'}</button>
-              </div>
-              <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <button type="button" id="homeNewDoc" class="min-h-[200px] rounded-[18px] border-[1.5px] border-dashed border-[#C7C7CC] hover:border-[#1D1D1F] flex flex-col items-center justify-center gap-2.5 transition-colors">
-                  <span class="w-11 h-11 rounded-full bg-white border border-[#E5E5EA] flex items-center justify-center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1D1D1F" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
-                  <span class="text-sm font-semibold">${th ? 'เอกสารใหม่' : 'New document'}</span>
-                </button>
-                ${docs.map(docCard).join('')}
+          <div class="w-full max-w-[1180px] mx-auto flex flex-col gap-5">
+            <div class="flex items-end justify-between gap-3">
+              <div class="flex flex-col gap-0.5">
+                <h1 class="text-[26px] font-bold tracking-tight leading-tight">${th ? `สวัสดี${firstName ? ' ' + escHtml(firstName) : ''}` : `Hello${firstName ? ', ' + escHtml(firstName) : ''}`}</h1>
+                <p class="text-[13px] text-[#6E6E73]">${th ? 'วันนี้อยากเขียนอะไรเป็นลายมือ?' : 'What would you like to write today?'}</p>
               </div>
             </div>
 
-            <div class="flex flex-col md:flex-row gap-4">
-              <div class="flex-[1.3] min-w-0 rounded-[22px] bg-white border border-[#E5E5EA] px-6 py-[22px] flex flex-col gap-4">
-                <div class="flex justify-between items-start gap-4">
-                  <div class="flex flex-col gap-1">
-                    <h2 class="text-[15px] font-semibold">${th ? 'ลายมือของคุณ' : 'Your handwriting'}</h2>
-                    <span class="text-[13px] text-[#6E6E73]">${remainingChars > 0
-                      ? (th ? `เขียนอีก ${remainingChars} ตัว ลายมือจะครบทุกตัวอักษร` : `${remainingChars} more characters to complete it`)
-                      : (th ? 'เขียนครบทุกตัวอักษรแล้ว' : 'Every character is done')}</span>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div class="lg:col-span-2 min-w-0 rounded-[20px] bg-white border border-[#E5E5EA] px-5 py-4 flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="text-[15px] font-semibold">${th ? 'เขียนด่วน' : 'Quick write'}</h2>
+                  <div class="flex gap-2">
+                    <button type="button" id="homeQuickPng" class="h-9 px-3.5 rounded-[10px] bg-[#F5F5F7] hover:bg-[#ECECF0] text-[13px] font-medium">${th ? 'ส่งออก PNG' : 'Save PNG'}</button>
+                    <button type="button" id="homeQuickStudio" class="h-9 px-3.5 rounded-[10px] bg-[#1D1D1F] hover:bg-black text-white text-[13px] font-semibold">${th ? 'เปิดในสตูดิโอ' : 'Open in Studio'}</button>
                   </div>
-                  <span class="text-[32px] font-bold tracking-tight leading-none">${hasImported && !unionDrawnCps.size ? 'TTF' : totalPct + '%'}</span>
                 </div>
-                <div class="h-2 rounded-full bg-[#F2F2F7] overflow-hidden"><div class="h-full rounded-full bg-[#1D1D1F]" style="width:${totalPct}%"></div></div>
-                ${nextCats.length ? `<div class="flex flex-wrap gap-2">${nextCats.map(c => `
-                  <button type="button" data-jump-cat="${c.id}" class="h-9 px-3 rounded-[10px] bg-[#F5F5F7] hover:bg-[#ECECF0] text-[13px] flex items-center gap-2"><span class="font-semibold">${c[state.lang]}</span><span class="text-[#6E6E73]">${th ? `เหลือ ${c.remaining}` : `${c.remaining} left`}</span></button>`).join('')}</div>` : ''}
-                ${nextCats.length ? `<button type="button" id="homeWriteMissing" class="self-start h-11 px-[18px] rounded-xl bg-[#1D1D1F] hover:bg-black text-white text-sm font-semibold">${th ? 'เขียนตัวที่ขาดต่อ' : 'Write the missing ones'}</button>` : ''}
+                <label for="homeQuickText" class="sr-only">${th ? 'ข้อความที่จะเขียนเป็นลายมือ' : 'Text to write in handwriting'}</label>
+                <textarea id="homeQuickText" rows="1" maxlength="400" placeholder="${th ? 'พิมพ์อะไรก็ได้ แล้วดูเป็นลายมือคุณ' : 'Type anything to see it in your handwriting'}" class="w-full resize-none rounded-xl bg-[#F5F5F7] px-3.5 py-2.5 text-[15px] leading-relaxed outline-none focus:ring-2 focus:ring-[#1D1D1F]">${escHtml(quickText)}</textarea>
+                <div class="rounded-2xl border border-dashed border-[#D2D2D7] overflow-y-auto h-[150px] bg-white"><canvas id="homeQuickCanvas" class="block w-full"></canvas></div>
               </div>
-              <div class="flex-1 min-w-0 rounded-[22px] bg-white border border-[#E5E5EA] px-6 py-[22px] flex flex-col gap-3">
+              <div id="homeTokenCards" class="min-w-0 flex flex-col gap-4">${homeTokenCardsHtml()}</div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div class="lg:col-span-2 min-w-0 flex flex-col gap-3">
                 <div class="flex items-baseline justify-between">
-                  <h2 class="text-[15px] font-semibold">${th ? 'ชุดลายมือ' : 'Handwriting sets'}</h2>
-                  <button type="button" id="homeManageFonts" class="text-[13px] text-[#424245] hover:underline">${th ? 'จัดการ' : 'Manage'}</button>
+                  <h2 class="text-[15px] font-semibold">${th ? 'เอกสารล่าสุด' : 'Recent documents'}</h2>
+                  <button type="button" id="homeAllDocs" class="text-[13px] text-[#424245] hover:underline">${th ? 'ดูทั้งหมด' : 'See all'}</button>
                 </div>
-                ${fontRows}
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <button type="button" id="homeNewDoc" class="min-h-[150px] rounded-2xl border-[1.5px] border-dashed border-[#C7C7CC] hover:border-[#1D1D1F] flex flex-col items-center justify-center gap-2 transition-colors">
+                    <span class="w-10 h-10 rounded-full bg-white border border-[#E5E5EA] flex items-center justify-center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1D1D1F" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+                    <span class="text-[13px] font-semibold">${th ? 'เอกสารใหม่' : 'New document'}</span>
+                  </button>
+                  ${docs.map(docCard).join('')}
+                </div>
+              </div>
+              <div class="min-w-0 rounded-[20px] bg-white border border-[#E5E5EA] px-5 py-4 flex flex-col gap-3">
+                <div class="flex justify-between items-start gap-3">
+                  <div class="flex flex-col gap-0.5 min-w-0">
+                    <h2 class="text-[15px] font-semibold">${th ? 'ลายมือของคุณ' : 'Your handwriting'}</h2>
+                    <span class="text-[12px] text-[#6E6E73]">${remainingChars > 0
+                      ? (th ? `เขียนอีก ${remainingChars} ตัวจะครบ` : `${remainingChars} more to complete`)
+                      : (th ? 'ครบทุกตัวอักษรแล้ว' : 'Every character is done')}</span>
+                  </div>
+                  <span class="text-[28px] font-bold tracking-tight leading-none">${hasImported && !unionDrawnCps.size ? 'TTF' : totalPct + '%'}</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-[#F2F2F7] overflow-hidden"><div class="h-full rounded-full bg-[#1D1D1F]" style="width:${totalPct}%"></div></div>
+                ${nextCats.length ? `<div class="flex flex-wrap gap-1.5">${nextCats.slice(0, 3).map(c => `
+                  <button type="button" data-jump-cat="${c.id}" class="h-8 px-2.5 rounded-lg bg-[#F5F5F7] hover:bg-[#ECECF0] text-[12px] flex items-center gap-1.5"><span class="font-semibold">${c[state.lang]}</span><span class="text-[#6E6E73]">${c.remaining}</span></button>`).join('')}</div>` : ''}
+                <div class="flex flex-col gap-0.5 border-t border-[#F2F2F7] pt-2">
+                  ${fontRows}
+                </div>
+                <div class="flex gap-2 mt-auto">
+                  ${nextCats.length ? `<button type="button" id="homeWriteMissing" class="h-9 px-3.5 rounded-[10px] bg-[#1D1D1F] hover:bg-black text-white text-[13px] font-semibold">${th ? 'เขียนต่อ' : 'Keep writing'}</button>` : ''}
+                  <button type="button" id="homeManageFonts" class="h-9 px-3.5 rounded-[10px] bg-[#F5F5F7] hover:bg-[#ECECF0] text-[13px] font-medium">${th ? 'จัดการชุดลายมือ' : 'Manage sets'}</button>
+                </div>
               </div>
             </div>
           </div>
@@ -4810,7 +4874,7 @@
           const keep = { tb: state.textboxes, a4: state.a4PreviewMode, pdf: loadedPdfDoc, bg: loadedPdfBgCanvas, paper: state.paperStyle };
           try {
             state.textboxes = []; state.a4PreviewMode = false; loadedPdfDoc = null; loadedPdfBgCanvas = null; state.paperStyle = 'blank';
-            renderVariationPreviewCanvas(qc, (ta.value || '').trim() || (th ? 'พิมพ์ด้านบน แล้วดูเป็นลายมือคุณ' : 'Type above to see your handwriting'), 30, state.previewLineHeight, state.previewSpacing, null, 1);
+            renderVariationPreviewCanvas(qc, (ta.value || '').trim() || (th ? 'พิมพ์ด้านบน แล้วดูเป็นลายมือคุณ' : 'Type above to see your handwriting'), 26, state.previewLineHeight, state.previewSpacing, null, 1);
           } catch (e) { console.warn('quick preview', e); }
           finally { state.textboxes = keep.tb; state.a4PreviewMode = keep.a4; loadedPdfDoc = keep.pdf; loadedPdfBgCanvas = keep.bg; state.paperStyle = keep.paper; }
         };
