@@ -1207,6 +1207,10 @@
       }
 
       // PDF documents stay on the device that imported them (not uploaded, not pulled, not deleted by other devices)
+      // — except for สมุดไม่มีวันหมด (lifetime) accounts: their PDFs go to Storage and sync like other documents
+      function pdfCloudOn() {
+        try { return Boolean(currentUser && walletStatus && walletStatus.is_lifetime); } catch (_) { return false; }
+      }
       function isPdfDocument(d) {
         return Boolean(d && (d.type === 'pdf' || d.pdfName || d.pdfStoragePath));
       }
@@ -1236,6 +1240,11 @@
         th: 'ไฟล์ PDF จะเก็บไว้แค่ในเครื่องนี้นะ ยังไม่ขึ้นคลาวด์ เพราะตอนนี้ที่เก็บข้อมูลของทีมพัฒนายังงบน้อยอยู่ เลยเปิดจากเครื่องอื่นจะไม่เห็นไฟล์นี้ และถ้าล้างข้อมูลเบราว์เซอร์ ไฟล์ PDF จะหายไปด้วย',
         en: "PDFs are kept on this device only — they're not uploaded to the cloud yet (our dev storage budget is tight right now). You won't see this PDF on other devices, and clearing your browser data will remove it."
       };
+      // สมุดไม่มีวันหมด: PDFs sync across devices (25 MB a file); everyone else keeps them on this device
+      function pdfNoteText() {
+        if (pdfCloudOn()) return state.lang === 'th' ? 'ไฟล์ PDF ซิงก์ขึ้นคลาวด์ให้แล้ว เปิดได้ทุกเครื่อง (สมุดไม่มีวันหมด · ไฟล์ละไม่เกิน 25 MB)' : 'PDFs sync to the cloud and open on all your devices (endless notebook · up to 25 MB a file)';
+        return (state.lang === 'th' ? PDF_LOCAL_NOTE.th : PDF_LOCAL_NOTE.en) + (state.lang === 'th' ? ' · มีสมุดไม่มีวันหมด PDF จะซิงก์ข้ามเครื่องได้' : ' · With the endless notebook, PDFs sync across devices.');
+      }
 
       function isAutoCreatedEmptyProject(p) {
         return Boolean(p && p.autoCreated && p.fontType !== 'ttf' &&
@@ -1586,7 +1595,7 @@
       async function upsertDocumentToCloud(doc, deletedAt = null) {
         if (!supabaseClient || !currentUser || !doc) return { ok: false, skipped: true };
         if (!deletedAt && isDocumentEmpty(doc)) return { ok: false, skipped: true };
-        if (isPdfDocument(doc)) return { ok: false, skipped: true, localOnly: true };
+        if (isPdfDocument(doc) && !pdfCloudOn()) return { ok: false, skipped: true, localOnly: true };
         if (typeof navigator !== 'undefined' && !navigator.onLine) return { ok: false, offline: true };
         const cs = ensureCloudSyncMeta();
         if (cs.foreign.includes(doc.id)) return { ok: false, skipped: true };
@@ -1597,7 +1606,7 @@
 
         let pdfStoragePath = doc.pdfStoragePath || null;
         const expectedPath = `${currentUser.id}/${doc.id}.pdf`;
-        if (false && (doc.type === 'pdf' || doc.pdfName) && !deletedAt && pdfStoragePath !== expectedPath) { // PDF upload disabled (local-only PDFs)
+        if (pdfCloudOn() && (doc.type === 'pdf' || doc.pdfName) && !deletedAt && pdfStoragePath !== expectedPath) { // lifetime only
           let bytes = doc.pdfBytes;
           if (!bytes) bytes = await loadPdfBlobFromIDB(doc.id);
           if (bytes) {
@@ -1607,6 +1616,8 @@
               doc.pdfStoragePath = uploadedPath;
             }
           }
+          // without the file in Storage the row would be useless on other devices: try again next round
+          if (pdfStoragePath !== expectedPath) return { ok: false, skipped: true };
         }
 
         const fullPayload = {
@@ -1726,7 +1737,7 @@
         let changed = false;
         [...(state[activeKey] || []), ...(state.trash[kind] || [])].forEach(it => {
           if (!it || it.isDemo || cloudIdSet.has(it.id) || foreign.has(it.id)) return;
-          if (kind === 'documents' && isPdfDocument(it)) return; // local-only
+          if (kind === 'documents' && isPdfDocument(it) && !pdfCloudOn()) return; // local-only
           const b = cs[kind][it.id];
           const known = b ? (b.at || 0) < fetchStartedAt : prevSynced.has(it.id);
           if (known) {
@@ -1883,8 +1894,8 @@
             continue;
           }
           const localDoc = findLocalItem('documents', r.id);
-          if (localDoc && isPdfDocument(localDoc.item)) continue;                                   // local-only PDF
-          if (!localDoc && cs.pdfIgnored && cs.pdfIgnored[r.id] === tsMs(r.updated_at)) continue;  // known cloud PDF row
+          if (localDoc && isPdfDocument(localDoc.item) && !pdfCloudOn()) continue;                  // local-only PDF
+          if (!localDoc && !pdfCloudOn() && cs.pdfIgnored && cs.pdfIgnored[r.id] === tsMs(r.updated_at)) continue;  // known cloud PDF row
           const base = cs.documents[r.id];
           if (!localDoc || !base || tsMs(r.updated_at) !== base.ts) need.push(r.id);
         }
@@ -1896,7 +1907,7 @@
         if (full.error) return { changed, activeDocRefreshed, error: 'studio_documents: ' + formatSyncError(full.error) };
 
         for (const dr of full.rows) {
-          if (isPdfCloudRow(dr)) {
+          if (isPdfCloudRow(dr) && !pdfCloudOn()) {
             // Old PDF rows from before PDFs became local-only: don't bring them to this device
             if (!cs.pdfIgnored) cs.pdfIgnored = {};
             cs.pdfIgnored[dr.id] = tsMs(dr.updated_at);
@@ -1976,11 +1987,11 @@
           if (shouldPush('projects', p, true, stampP)) { await upsertProjectToCloud(p, p.deletedAt || new Date().toISOString()); pushed = true; }
         }
         for (const d of [...(state.documents || [])]) {
-          if (isDocumentEmpty(d) || isPdfDocument(d)) continue;
+          if (isDocumentEmpty(d) || (isPdfDocument(d) && !pdfCloudOn())) continue;
           if (shouldPush('documents', d, false, stampD)) { await upsertDocumentToCloud(d, null); pushed = true; }
         }
         for (const d of [...(state.trash.documents || [])]) {
-          if (isPdfDocument(d)) continue;
+          if (isPdfDocument(d) && !pdfCloudOn()) continue;
           if (shouldPush('documents', d, true, stampD)) { await upsertDocumentToCloud(d, d.deletedAt || new Date().toISOString()); pushed = true; }
         }
         return pushed;
@@ -2220,7 +2231,7 @@
       // Live sync: Supabase Realtime (if enabled on the tables) + light polling fallback while the app is visible
       let cloudRealtimeChannel = null;
       let cloudRealtimeStatus = 'off';
-      const LINELUX_SYNC_BUILD = 'sync-8 · tb-2 · exp-2 · a-2 · ui-12 · paper-1 · ic-3 · fx-2';
+      const LINELUX_SYNC_BUILD = 'sync-9 · tb-2 · exp-2 · a-2 · ui-13 · paper-1 · ic-3 · fx-2 · pdf-1';
       let cloudPollTimer = null;
       let cloudRealtimeKick = null;
       function stopCloudLiveSync() {
@@ -4117,7 +4128,10 @@
             const { data, error } = await supabaseClient.rpc('get_my_wallet_status');
             if (error) throw error;
             if (data && data.ok) {
+              const wasLifetime = Boolean(walletStatus && walletStatus.is_lifetime);
               walletStatus = data; walletFetchedAt = Date.now();
+              // สมุดไม่มีวันหมด turns PDF sync on: run a sync so this device's PDFs go up and others' come down
+              if (data.is_lifetime && !wasLifetime) setTimeout(() => { try { runCloudSync({ silent: true }); } catch (_) {} }, 0);
               if (data.welcome_bonus > 0 && !welcomeShown) { welcomeShown = true; pendingWelcome = data.welcome_bonus; }
             }
             return walletStatus;
@@ -4150,7 +4164,15 @@
           el.classList.toggle('hidden', !lbl);
         });
         document.querySelectorAll('[data-token-total]').forEach(el => { el.innerHTML = walletStatus ? walletTotalHtml(walletStatus) : '–'; });
+        document.querySelectorAll('[data-studio-paper]').forEach(el => { el.innerHTML = studioPaperPillInner(); });
         if (state.tab === 'dashboard' && typeof refreshHomeTokenCards === 'function') refreshHomeTokenCards();
+      }
+
+      // Studio header: [sheet] 23 [+] — like a gem counter in a game; tap opens the paper window
+      function studioPaperPillInner() {
+        const w = walletStatus;
+        const inf = Boolean(w && w.is_lifetime);
+        return `${hlIcon(inf ? 'nb-infinite' : 'sheet', 22, '#1D1D1F', 'shrink-0')}<span class="text-[15px] font-bold tabular-nums min-w-[1.25rem] text-left">${w ? walletTotalHtml(w) : '–'}</span>${inf ? '<span class="w-1"></span>' : `<span aria-hidden="true" class="w-7 h-7 rounded-full bg-[#1D1D1F] text-white flex items-center justify-center">${hlIcon('plus', 14, '#FFFFFF')}</span>`}`;
       }
 
       function kindLabel(kind) {
@@ -4324,7 +4346,7 @@
                 ${CLOSE_BTN()}
               </div>
               <div class="rounded-2xl bg-[#F5F5F7] px-4 py-3.5 space-y-1.5">
-                <div class="flex items-baseline justify-between"><span class="text-[13px] text-[#424245]">${bt('ใช้', 'Uses')}</span><span class="text-[17px] font-semibold">${SHEETS(cost)}</span></div>
+                <div class="flex items-center justify-between"><span class="text-[13px] text-[#424245]">${bt('ใช้กระดาษ', 'Uses paper')}</span><span class="flex items-center gap-1.5 text-[17px] font-semibold">${hlIcon('sheet', 22, '#1D1D1F', 'shrink-0')}${SHEETS(cost)}</span></div>
                 <div class="flex justify-between text-xs text-[#6E6E73]"><span>${kind === 'font' ? bt(`${Math.max(1, count)} ฟอนต์ × ${FONT_TOKEN_COST} แผ่น`, `${Math.max(1, count)} font × ${FONT_TOKEN_COST}`) : ''}</span><span>${bt(`เหลือหลังส่งออก ${have - cost} แผ่น`, `${have - cost} left after`)}</span></div>
               </div>
               ${isTouchDevice() ? `<p class="text-[11px] text-[#6E6E73] leading-relaxed">${bt('ถ้ากดยกเลิกตอนเลือกที่บันทึก ระบบจะคืนกระดาษให้อัตโนมัติ', 'If you cancel the save sheet, your paper comes back automatically')}</p>` : ''}
@@ -4573,7 +4595,7 @@
         const perks = inf ? [
           bt('ส่งออก PDF, PNG และไฟล์ฟอนต์ไม่จำกัด', 'Unlimited PDF, PNG and font exports'),
           bt('ผสมลายมือกี่ชุดก็ได้ในไฟล์เดียว', 'Mix any number of handwriting sets'),
-          bt('ซิงก์ฟอนต์ขึ้นคลาวด์ได้ 10 ชุด', 'Sync up to 10 fonts to the cloud'),
+          bt('ซิงก์ไฟล์ PDF ข้ามเครื่องได้', 'PDFs sync across your devices'),
           bt('ไม่ต้องรอหยิบกระดาษรายวันอีก', 'No more daily check-ins')
         ] : [
           bt('กระดาษไม่มีวันหมดอายุ ใช้เมื่อไหร่ก็ได้', 'Paper never expires — use it any time'),
@@ -4678,7 +4700,7 @@
                   </div>
                 </div>
                 <button type="button" id="bmInf" class="shrink-0 h-10 px-4 rounded-xl border border-[#1D1D1F] bg-white hover:bg-[#F5F5F7] text-sm font-semibold">฿${w.lifetime_price || 299}</button>
-              </div>` : `<p class="text-[13px] text-[#424245] -mt-3">${bt('ส่งออกไม่จำกัด · ซิงก์ฟอนต์ได้ 10 ชุด', 'Unlimited exports · sync 10 fonts')}</p>`}
+              </div>` : `<p class="text-[13px] text-[#424245] -mt-3">${bt('ส่งออกไม่จำกัด · ซิงก์ไฟล์ PDF ข้ามเครื่อง', 'Unlimited exports · PDFs sync across devices')}</p>`}
               <div class="flex items-center gap-2">
                 <span class="flex-1 min-w-0 text-[13px] text-[#424245]">${bt('แชร์แอพให้เพื่อน ได้กระดาษเพิ่มคนละ 20 แผ่น', 'Share the app — you and your friend each get 20 sheets')}</span>
                 <button type="button" id="bmCopyRef" class="shrink-0 h-10 px-3.5 rounded-xl bg-[#F5F5F7] hover:bg-[#ECECF0] text-[13px] font-semibold">${bt('คัดลอกลิงก์', 'Copy link')}</button>
@@ -4764,7 +4786,7 @@
         const key = (w) => w ? JSON.stringify([w.tokens ?? w.credits, w.is_lifetime]) : null;
         const before = key(walletStatus);
         const paidBefore = walletStatus ? (walletStatus.tokens ?? walletStatus.credits ?? 0) : null;
-        for (let i = 0; i < 8; i++) {   // the webhook usually lands within a few seconds
+        for (let i = 0; i < 25; i++) {   // the webhook usually lands within a few seconds (PromptPay can take longer)
           await new Promise(r => setTimeout(r, i === 0 ? 800 : 2000));
           const w = await fetchWalletStatus(true);
           refreshPlanBadges();
@@ -4835,7 +4857,7 @@
           const label = currentUser.user_metadata?.full_name || currentUser.email || 'Google User';
           av.textContent = label.charAt(0).toUpperCase();
           an.textContent = label;
-          asub.textContent = state.lang === 'th' ? 'ซิงก์ผ่าน Google แล้ว' : 'Google Cloud Sync';
+          asub.textContent = '';
         } else {
           av.textContent = 'G';
           an.textContent = state.lang === 'th' ? 'เข้าสู่ระบบ Google' : 'Sign in with Google';
@@ -5437,7 +5459,7 @@
                     <h3 class="font-semibold text-sm text-[#1D1D1F] truncate">${escHtml(doc.title || (isPdf ? doc.pdfName : 'Untitled'))}</h3>
                     <p class="text-[11px] text-[#8E8E93] mt-0.5 flex items-center gap-1.5 flex-wrap">
                       <span>${dateStr}</span>
-                      ${isPdfDocument(doc) ? `<span title="${state.lang === 'th' ? PDF_LOCAL_NOTE.th : PDF_LOCAL_NOTE.en}" class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[10px] font-medium">${state.lang === 'th' ? 'เก็บในเครื่องนี้' : 'This device only'}</span>` : ''}
+                      ${isPdfDocument(doc) && !pdfCloudOn() ? `<span title="${escHtml(pdfNoteText())}" class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[10px] font-medium">${state.lang === 'th' ? 'เก็บในเครื่องนี้' : 'This device only'}</span>` : ''}
                     </p>
                   </div>
                 </div>
@@ -6431,7 +6453,7 @@
                 <div class="min-w-0">
                   <div class="font-semibold text-sm text-[#1D1D1F]">${state.lang === 'th' ? 'อัปโหลดไฟล์ PDF (Import PDF)' : 'Upload PDF (Import PDF)'}</div>
                   <p class="text-xs text-[#6E6E73] mt-0.5">${state.lang === 'th' ? 'นำเข้าไฟล์ PDF เพื่อเขียนลายมือทับเอกสารได้ทันที' : 'Import a PDF document to annotate with your handwriting'}</p>
-                  <p class="text-[11px] text-amber-700 mt-1.5 leading-snug flex gap-1.5"><span aria-hidden="true">ⓘ</span><span>${state.lang === 'th' ? PDF_LOCAL_NOTE.th : PDF_LOCAL_NOTE.en}</span></p>
+                  <p class="text-[11px] ${pdfCloudOn() ? 'text-[#6E6E73]' : 'text-amber-700'} mt-1.5 leading-snug flex gap-1.5"><span aria-hidden="true">ⓘ</span><span>${pdfNoteText()}</span></p>
                 </div>
               </div>
               <span class="shrink-0 px-3.5 py-1.5 rounded-xl bg-white border border-[#D2D2D7] text-xs font-medium text-[#1D1D1F]">${state.lang === 'th' ? 'เลือกไฟล์' : 'Choose File'}</span>
@@ -6777,7 +6799,8 @@
                     </div>` : ''}
                   <button id="studioUndoBtn" type="button" aria-label="${state.lang === 'th' ? 'ย้อนกลับ' : 'Undo'}" title="${state.lang === 'th' ? 'ย้อนกลับ (Ctrl+Z)' : 'Undo (Ctrl+Z)'}" class="w-11 h-11 flex items-center justify-center rounded-xl hover:bg-white text-[#424245] disabled:opacity-30">${hlIcon('undo', 24, 'currentColor', 'w-5 h-5')}</button>
                   <span class="hidden sm:block w-px h-6 bg-[#E5E5EA] mx-1"></span>
-                  <label title="${state.lang === 'th' ? PDF_LOCAL_NOTE.th : PDF_LOCAL_NOTE.en}" aria-label="${state.lang === 'th' ? 'นำเข้า PDF' : 'Import PDF'}" class="cursor-pointer inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] px-3 sm:px-4 rounded-xl border border-[#D2D2D7] bg-white hover:border-[#1D1D1F] text-sm font-medium text-[#1D1D1F] transition-colors">
+                  ${currentUser ? `<button type="button" data-studio-paper aria-label="${state.lang === 'th' ? 'กระดาษ · เติมกระดาษ' : 'Paper · get more'}" class="inline-flex items-center gap-1.5 h-11 pl-2.5 pr-1.5 rounded-full border border-[#E5E5EA] bg-white hover:border-[#1D1D1F] transition-colors">${studioPaperPillInner()}</button>` : ''}
+                  <label title="${escHtml(pdfNoteText())}" aria-label="${state.lang === 'th' ? 'นำเข้า PDF' : 'Import PDF'}" class="cursor-pointer inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] px-3 sm:px-4 rounded-xl border border-[#D2D2D7] bg-white hover:border-[#1D1D1F] text-sm font-medium text-[#1D1D1F] transition-colors">
                     <i data-lucide="file-down" class="w-[18px] h-[18px]"></i>
                     <span class="hidden sm:inline">${state.lang === 'th' ? 'นำเข้า PDF' : 'Import PDF'}</span>
                     <input id="importPdfInput" type="file" accept="application/pdf,.pdf" class="hidden" />
@@ -6874,7 +6897,6 @@
                   data-placeholder="${state.lang === 'th' ? 'พิมพ์ข้อความที่นี่...' : 'Type here...'}"
                   class="rich-editor flex-1 p-5 text-[15px] leading-relaxed focus:outline-none overflow-y-auto text-[#1D1D1F]"
                 >${state.previewHtml}</div>
-                ${!isGuest ? `<div class="hidden lg:block shrink-0 px-5 py-2.5 border-t border-[#F2F2F7] text-[11px] text-[#6E6E73]">${state.lang === 'th' ? 'พิมพ์ทางซ้าย ลายมือจะขึ้นทางขวาทันที' : 'Type on the left — handwriting appears on the right instantly'}</div>` : ''}
               </div>
 
               <!-- RIGHT: Live Handwriting Output / A4 Paper / PDF Form Overlay -->
@@ -9644,7 +9666,7 @@ ${isGuest ? `
               box.innerHTML = `
                 <div class="flex flex-col gap-3">
                   <div class="rounded-2xl bg-[#F5F5F7] px-4 py-3.5 flex flex-col gap-2">
-                    <div class="flex items-baseline justify-between"><span class="text-[13px] text-[#424245]">${th ? 'ใช้' : 'Uses'}</span><span class="text-[17px] font-semibold">${th ? `${cost} แผ่น` : `${cost} sheet${cost === 1 ? '' : 's'}`}</span></div>
+                    <div class="flex items-center justify-between"><span class="text-[13px] text-[#424245]">${th ? 'ใช้กระดาษ' : 'Uses paper'}</span><span class="flex items-center gap-1.5 text-[17px] font-semibold">${hlIcon('sheet', 22, '#1D1D1F', 'shrink-0')}${th ? `${cost} แผ่น` : `${cost} sheet${cost === 1 ? '' : 's'}`}</span></div>
                     <div class="flex justify-between gap-3 text-xs text-[#6E6E73]"><span>${th ? `เหลือ ${dl + paid} แผ่น` : `${dl + paid} left`}</span><span>${short ? '' : (th ? `เหลือหลังส่งออก ${dl - useFree + paid - usePaid} แผ่น` : `${dl - useFree + paid - usePaid} left after`)}</span></div>
                   </div>
                   ${short ? `<div class="flex items-center justify-between gap-3 px-4 py-3 border border-[#1D1D1F] rounded-2xl">
@@ -9657,9 +9679,12 @@ ${isGuest ? `
               shortInfo = short ? { need: cost, have: dl + paid } : null;
             }
             go.disabled = cost === 0 || (currentUser && !w);
-            go.textContent = !currentUser ? (th ? 'เข้าสู่ระบบเพื่อส่งออก' : 'Sign in to export')
+            const goTxt = !currentUser ? (th ? 'เข้าสู่ระบบเพื่อส่งออก' : 'Sign in to export')
               : cost === 0 ? (th ? 'เลือกอย่างน้อย 1 หน้า' : 'Pick at least 1 page')
               : (th ? `ส่งออก ${cost} หน้า เป็น ${fmt.toUpperCase()}` : `Export ${cost} page${cost > 1 ? 's' : ''} as ${fmt.toUpperCase()}`);
+            // paying accounts see the coin on the button too: [ส่งออก 3 หน้า เป็น PDF] [● 3]
+            const showCoin = currentUser && w && !w.is_lifetime && cost > 0;
+            go.innerHTML = `<span>${escHtml(goTxt)}</span>${showCoin ? `<span class="inline-flex items-center gap-1 ml-2 pl-1.5 pr-2.5 h-7 rounded-full bg-white/15">${hlIcon('sheet', 16, '#FFFFFF')}<span class="tabular-nums">${cost}</span></span>` : ''}`;
           };
           paint();
           if (currentUser) fetchWalletStatus(true).then(x => { w = x; if (!overlay.classList.contains('hidden') && document.getElementById('expCostBox')) paint(); });
@@ -9780,6 +9805,7 @@ ${isGuest ? `
 
         const studioExpBtn = document.getElementById('studioExportBtn');
         if (studioExpBtn) studioExpBtn.addEventListener('click', openStudioExportModal);
+        document.querySelectorAll('[data-studio-paper]').forEach(b => b.addEventListener('click', () => openBillingModal()));
       }
 
 
@@ -9913,7 +9939,6 @@ ${isGuest ? `
                       <div class="text-xs text-[#6E6E73] truncate">${escHtml(currentUser.email || '')}</div>
                     </div>
                   </div>
-                  <div class="text-[10px] leading-relaxed text-[#8E8E93]">${LINELUX_SYNC_BUILD} · ${THAI_MARKS_BUILD} · ${state.lang === 'th' ? 'ซิงก์ล่าสุด' : 'last sync'} ${lastCloudPullAt ? new Date(lastCloudPullAt).toLocaleTimeString() : '-'} · Realtime: ${cloudRealtimeStatus === 'SUBSCRIBED' ? 'on' : (state.lang === 'th' ? 'ปิด (เช็กทุก 60 วินาที)' : 'off (checking every 60s)')}${lastCloudSyncError ? ' · ' + String(lastCloudSyncError).replace(/[<>&]/g, '') : ''}</div>
                   <button id="billingOpenBtn" type="button" class="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[#F5F5F7] hover:bg-[#ECECF0] transition-colors text-left">
                     <div class="min-w-0">
                       <div class="text-xs font-semibold text-[#1D1D1F]">${state.lang === 'th' ? 'กระดาษ' : 'Paper'}</div>
