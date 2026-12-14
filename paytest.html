@@ -4782,31 +4782,56 @@
         if (!status) return;
         if (status === 'cancel') { showToast(bt('ยกเลิกการชำระเงินแล้ว ยังไม่มีการตัดเงิน', 'Payment cancelled — you were not charged')); return; }
         if (status !== 'success' || !currentUser) return;
+        if (Date.now() - lastPaidCelebrateAt < 120000) return;   // already shown while signing in
         showToast(bt('ชำระเงินสำเร็จ กำลังเติมกระดาษ…', 'Payment received — adding your paper…'));
-        const key = (w) => w ? JSON.stringify([w.tokens ?? w.credits, w.is_lifetime]) : null;
-        const before = key(walletStatus);
-        const paidBefore = walletStatus ? (walletStatus.tokens ?? walletStatus.credits ?? 0) : null;
         for (let i = 0; i < 25; i++) {   // the webhook usually lands within a few seconds (PromptPay can take longer)
-          await new Promise(r => setTimeout(r, i === 0 ? 800 : 2000));
+          if (await celebrateNewPayments()) break;
+          await new Promise(r => setTimeout(r, 2000));
+        }
+        refreshPlanBadges();
+        if (state.tab === 'login' || state.tab === 'dashboard') renderAll();
+      }
+
+      // Every paid purchase gets its "ได้…แล้ว" window exactly once per device — read from the payment record itself,
+      // so it shows whether the webhook landed before or after the page opened (and for test payments too)
+      const paidSeenKey = () => `linelux_paid_seen_${currentUser ? currentUser.id : ''}`;
+      let celebratingPayments = false, lastPaidCelebrateAt = 0;
+      async function celebrateNewPayments() {
+        if (!supabaseClient || !currentUser || celebratingPayments) return false;
+        celebratingPayments = true;
+        try {
+          const since = new Date(Date.now() - 2 * 864e5).toISOString();
+          const { data, error } = await supabaseClient.from('payment_transactions')
+            .select('id, package_id, credits_added, lifetime_granted, status, created_at')
+            .eq('user_id', currentUser.id).gte('created_at', since).order('created_at', { ascending: true });
+          if (error || !Array.isArray(data)) return false;
+          let seen = null;
+          try { seen = JSON.parse(localStorage.getItem(paidSeenKey()) || 'null'); } catch (_) { seen = null; }
+          // first time on this device: anything older than 15 minutes was already celebrated somewhere else
+          if (!Array.isArray(seen)) seen = data.filter(t => Date.now() - Date.parse(t.created_at) > 15 * 60e3).map(t => t.id);
+          const fresh = data.filter(t => t.status === 'paid' && !seen.includes(t.id));
+          try { localStorage.setItem(paidSeenKey(), JSON.stringify(seen.concat(fresh.map(t => t.id)).slice(-60))); } catch (_) { /* private mode */ }
+          if (!fresh.length) return false;
           const w = await fetchWalletStatus(true);
           refreshPlanBadges();
-          if (w && before !== null && key(w) !== before) break;
-          if (w && before === null && i >= 2) break;
-        }
-        const w = walletStatus;
-        if (w) {
-          if (w.is_lifetime) {
-            showPaperReward({ kind: 'inf', icon: 'nb-infinite', title: bt('ได้สมุดไม่มีวันหมดแล้ว', 'You have the endless notebook'), sub: bt('ใช้เต็มที่ตลอดชีวิต ขอบคุณที่สนับสนุนนะ', 'Use it for life — thank you!') });
-          } else {
-            const paidNow = w.tokens ?? w.credits ?? 0;
-            const add = paidBefore != null && paidNow > paidBefore ? paidNow - paidBefore : 0;
-            const pack = walletPacks(w).slice().reverse().find(p => add >= p.tokens);
-            const look = pack ? packLook(pack) : null;
-            if (add > 0) showPaperReward({ kind: 'pack', add, icon: look ? look.icon : 'nb-book', title: look ? bt(`ได้${look.name}แล้ว`, `${look.name} added`) : bt('เติมกระดาษแล้ว', 'Paper added'), sub: bt('ชำระเงินเรียบร้อย ขอบคุณที่สนับสนุนนะ', 'Payment complete — thank you!') });
-            else showToast(bt(`ตอนนี้มีกระดาษ ${walletTotal(w)} แผ่น`, `You now have ${walletTotal(w)} sheets`));
+          for (const t of fresh) {
+            if (t.lifetime_granted) {
+              await showPaperReward({ kind: 'inf', icon: 'nb-infinite', title: bt('ได้สมุดไม่มีวันหมดแล้ว', 'You have the endless notebook'), sub: bt('ใช้เต็มที่ตลอดชีวิต ขอบคุณที่สนับสนุนนะ', 'Use it for life — thank you!') });
+            } else if (t.credits_added > 0) {
+              const pack = walletPacks(w).find(p => p.id === t.package_id) || { tokens: t.credits_added, price: 0 };
+              const look = packLook(pack);
+              await showPaperReward({ kind: 'pack', add: t.credits_added, icon: look.icon, title: bt(`ได้${look.name}แล้ว`, `${look.name} added`), sub: bt('ชำระเงินเรียบร้อย ขอบคุณที่สนับสนุนนะ', 'Payment complete — thank you!') });
+            }
           }
+          lastPaidCelebrateAt = Date.now();
+          if (state.tab === 'dashboard') renderAll();
+          return true;
+        } catch (e) {
+          noteErr(e, 'paid-celebrate');
+          return false;
+        } finally {
+          celebratingPayments = false;
         }
-        if (state.tab === 'login' || state.tab === 'dashboard') renderAll();
       }
 
       async function billingAfterLogin() {
@@ -4816,12 +4841,15 @@
         refreshPlanBadges();
         if (pendingWelcome > 0) { const n = pendingWelcome; pendingWelcome = 0; await showWelcomeModal(n); }
         await autoCheckIn();
+        await celebrateNewPayments();
       }
 
-      // Coming back to an open tab on a new day → check in again
+      // Coming back to an open tab: check in again on a new day, and celebrate a purchase that landed meanwhile
+      let lastResumeCheck = 0;
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState !== 'visible' || !currentUser) return;
         if (autoCheckinDay && autoCheckinDay !== todayKeyTH()) fetchWalletStatus(true).then(() => autoCheckIn());
+        if (Date.now() - lastResumeCheck > 5000) { lastResumeCheck = Date.now(); celebrateNewPayments(); }
       });
 
       // Light anti-capture for casual users (printing the page, long-press saving the canvas)
