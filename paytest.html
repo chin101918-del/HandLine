@@ -5111,11 +5111,19 @@
           } catch (e) { console.warn('quick preview', e); }
           finally { state.textboxes = keep.tb; state.a4PreviewMode = keep.a4; loadedPdfDoc = keep.pdf; loadedPdfBgCanvas = keep.bg; state.paperStyle = keep.paper; }
         };
-        let quickTimer = null;
+        // Draw on the next frame with whatever is typed by then (at most one draw per frame) — keeps up with fast typing.
+        // Saving the text is the only thing that waits for a pause.
+        let quickFrame = 0, quickSaveTimer = null;
+        const queueQuick = () => {
+          if (quickFrame) return;
+          quickFrame = requestAnimationFrame(() => { quickFrame = 0; drawQuick(); });
+        };
         ta.addEventListener('input', () => {
-          clearTimeout(quickTimer);
-          quickTimer = setTimeout(() => { try { localStorage.setItem(QUICK_TEXT_KEY, ta.value); } catch (_) {} drawQuick(); }, 120);
+          queueQuick();
+          clearTimeout(quickSaveTimer);
+          quickSaveTimer = setTimeout(() => { try { localStorage.setItem(QUICK_TEXT_KEY, ta.value); } catch (_) {} }, 400);
         });
+        ta.addEventListener('compositionend', queueQuick);
         requestAnimationFrame(drawQuick);
 
         document.getElementById('homeQuickStudio').addEventListener('click', () => {
