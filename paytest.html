@@ -117,9 +117,9 @@
     [data-tb-hitbox], [data-tb-resize-box] { transition: none; }
     input[type="range"] { accent-color: #1D1D1F; }
     .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
-    .scrollbar-thin::-webkit-scrollbar-thumb { background: #D2D2D7; border-radius: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #D2D2D7; border-radius: 999px; }
     .pill-hl {
-      border-radius: 4px;
+      border-radius: 6px;
       padding: 0.02em 0.28em;
       margin: 0;
       color: inherit;
@@ -397,17 +397,24 @@
       .ink-doodle-animate path:nth-of-type(2){animation-delay:0.12s;animation-duration:0.36s}
       .ink-doodle-animate path:nth-of-type(3){animation-delay:0.2s;animation-duration:0.3s}
       .ink-spark{display:inline-block;width:20px;height:20px;margin-left:-5px;vertical-align:top;margin-top:-7px;background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%231D1D1F%27 stroke-width=%271.6%27 stroke-linecap=%27round%27%3E%3Cg transform=%27translate%2824 0%29 scale%28-1 1%29%27%3E%3Cpath d=%27M5 14.5 L2.2 16.2%27/%3E%3Cpath d=%27M7.4 8.6 L5.6 4.8%27/%3E%3Cpath d=%27M12.8 7.2 L14.6 2.9%27/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
-      /* Editorial / Stationery Micro-Radius Hierarchy: 0px paper/grid, 6px controls/badges, 10px cards/modals */
-      .studio-canvas,[data-cell-card],.ink-sq,.ink-sq button,.ink-sq label,.ink-sq button>span:first-child{border-radius:0!important}
+      /* LineLux Concentric Stationery Radius System (Studio page keeps its original corners untouched) */
+      .ink-sq,.ink-sq button,.ink-sq label,.ink-sq button>span:first-child{border-radius:0!important}
       .ink-sq{border-color:#E5E5EA!important}
-      :is(button,input,select,textarea,.rounded,.rounded-md,.rounded-lg,.rounded-full,.rounded-\[10px\],.rounded-\[14px\]):not(.ink-sq):not(.ink-sq *):not([data-cell-card]):not(.studio-canvas):not(.rounded-xl):not(.rounded-2xl):not(.rounded-\[20px\]){border-radius:6px!important}
-      .rounded-full:is([style*="background"],[style*="conic-gradient"],[style*="linear-gradient"],.w-2.h-2){border-radius:9999px!important}
-      .ink-card,.glass-pop,.rounded-xl,.rounded-2xl,.rounded-\[20px\]{border-radius:10px!important}
+      /* Cards & containers (14px outer, 10px nested inset) — skip Studio cells & canvases */
+      .ink-card,.rounded-\[20px\],#mainContent .rounded-2xl:not([data-cell-card]):not(#studioGrid *):not(#studioView *){border-radius:14px!important}
+      .glass-pop,#mainContent .rounded-xl:not(.studio-canvas):not(#studioGrid *):not(#studioView *){border-radius:10px!important}
+      /* Buttons & inputs (10px standard, 12px hero CTA, 8px compact) — keep pills on tiny badges/swatches/progress */
+      #mainContent :is(button,input,select,textarea):not(.ink-sq):not(.ink-sq *):not(.rounded-full):not([data-cell-card]):not(#studioGrid *):not(#studioView *):not(.rounded-\[20px\]):not(.rounded-2xl){border-radius:10px!important}
+      .cta-hero-btn{border-radius:12px!important}
+      /* Crisp Studio-aligned hairline borders & clean flat elevation */
       .ink-card{border:1px solid #E5E5EA!important;box-shadow:none!important}
       #mainContent .bg-white.border:not(#landingPlaygroundGrid *):not(#landingPlaygroundGrid){border-color:#E5E5EA!important;box-shadow:none!important}
       #mainContent .bg-white.border.hover\:border-\[\#1D1D1F\]:hover:not(#landingPlaygroundGrid *):not(#landingPlaygroundGrid){border-color:#1D1D1F!important}
-      #mainContent :is(.shadow-sm,.shadow-md,.shadow-lg,.shadow-xl):not(#landingPlaygroundGrid *){box-shadow:none!important}
-      #modalCard{border-radius:10px!important;border:1px solid #D2D2D7!important;box-shadow:0 8px 24px rgba(0,0,0,0.08)!important}
+      #mainContent :is(.shadow-sm,.shadow-md,.shadow-lg,.shadow-xl):not(#landingPlaygroundGrid *):not(.cta-hero-btn){box-shadow:none!important}
+      /* Modals: 16px outer frame concentric with 10px inner boxes & buttons */
+      #modalCard{border-radius:16px!important;border:1px solid #E5E5EA!important;box-shadow:0 16px 40px rgba(0,0,0,0.10)!important}
+      #modalCard .rounded-2xl,#modalCard .rounded-\[20px\]{border-radius:12px!important}
+      #modalCard .rounded-xl,#modalCard .rounded-\[14px\],#modalCard button:not(.rounded-full){border-radius:10px!important}
       .ink-range{position:relative;display:inline-block;width:160px;height:24px;flex-shrink:0}
       .ink-range.ink-range-full{display:block;width:100%}
       .ink-range svg{position:absolute;left:0;top:50%;width:100%;height:8px;margin-top:-4px;pointer-events:none;overflow:visible}
@@ -475,7 +482,7 @@
         line-height: 1.4;
         text-align: left;
         border: 2px solid #1D1D1F;
-        border-radius: 8px;
+        border-radius: 12px;
         box-shadow: 2px 2px 0 #1D1D1F;
       }
       .ll-toast-tail {
@@ -484,7 +491,7 @@
         bottom: -11px;
         pointer-events: none;
       }
-      .ll-coin-drop { position:absolute; left:50%; top:-4px; pointer-events:none; z-index:40; font-size:12px; font-weight:700; color:#1D1D1F; background:#FFFFFF; border:1.4px solid #1D1D1F; border-radius:6px; padding:1px 7px; line-height:1.35; box-shadow:0 2px 6px rgba(0,0,0,0.08); white-space:nowrap; animation: llCoinDrop 0.9s cubic-bezier(0.22,1,0.36,1) both; }
+      .ll-coin-drop { position:absolute; left:50%; top:-4px; pointer-events:none; z-index:40; font-size:12px; font-weight:700; color:#1D1D1F; background:#FFFFFF; border:1.4px solid #1D1D1F; border-radius:9999px; padding:1px 7px; line-height:1.35; box-shadow:0 2px 6px rgba(0,0,0,0.08); white-space:nowrap; animation: llCoinDrop 0.9s cubic-bezier(0.22,1,0.36,1) both; }
       /* Minimal hover: avoid boxy gray fills on ghost/toolbar/icon buttons; sharpen text & icon clarity instead */
       button[class*="hover:bg-[#F2F2F7]"]:not([class*="bg-[#1D1D1F]"]):hover,
       button[class*="hover:bg-[#F5F5F7]"]:not([class*="bg-[#1D1D1F]"]):hover,
@@ -4605,7 +4612,7 @@
         const card = document.getElementById('modalCard');
         if (!overlay || !card) return null;
         setModalMaxWidth(maxW);
-        card.style.borderRadius = '10px';
+        card.style.borderRadius = '16px';
         overlay.classList.remove('hidden');
         return { overlay, card };
       }
