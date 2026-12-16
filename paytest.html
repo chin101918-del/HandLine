@@ -4362,11 +4362,86 @@
         return /PGRST202|42883|consume_export_quota|get_my_wallet_status|claim_daily_tokens|Could not find the function/i.test(s);
       }
 
+      function getTrialTokensLeft(w) {
+        if (!w || w.is_lifetime) return 0;
+        const t = Number(w.trial_tokens || 0);
+        if (t <= 0) return 0;
+        if (w.trial_expires_at) {
+          const ms = new Date(w.trial_expires_at).getTime() - Date.now();
+          if (!Number.isFinite(ms) || ms <= 0) return 0;
+        }
+        return t;
+      }
+      function getTrialDaysLeft(w) {
+        if (!w || !w.trial_expires_at) return 0;
+        const ms = new Date(w.trial_expires_at).getTime() - Date.now();
+        if (!Number.isFinite(ms) || ms <= 0) return 0;
+        return Math.max(1, Math.ceil(ms / 86400000));
+      }
+      function formatShortExpiryDate(iso) {
+        if (!iso) return '';
+        const d = new Date(iso);
+        if (!Number.isFinite(d.getTime())) return '';
+        return d.toLocaleDateString(state.lang === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short' });
+      }
+      function getFoundingOfferRemainingMs(w) {
+        if (!w || w.is_lifetime) return 0;
+        const n = Number(w.user_number || 0);
+        if (!(n >= 1 && n <= 100)) return 0;
+        if (!w.founding_offer_until) return 0;
+        const ms = new Date(w.founding_offer_until).getTime() - Date.now();
+        return Number.isFinite(ms) && ms > 0 ? ms : 0;
+      }
+      function isFounding100Eligible(w) {
+        return getFoundingOfferRemainingMs(w) > 0;
+      }
+      function formatOfferDaysOrClock(ms) {
+        const totalSec = Math.max(0, Math.floor(ms / 1000));
+        const days = Math.floor(totalSec / 86400);
+        const h = Math.floor((totalSec % 86400) / 3600);
+        if (days >= 1) return bt(`${days} วัน ${h} ชม.`, `${days}d ${h}h`);
+        return formatOfferCountdown(ms);
+      }
+      function getFirstFontQuestProgress() {
+        let best = 0;
+        let done = false;
+        const target = 44;
+        (state.projects || []).forEach(p => {
+          if (!p || p.fontType === 'ttf') return;
+          const glyphs = p.glyphs || {};
+          const drawnCount = Object.values(glyphs).filter(g => getValidInstances(g).length > 0).length;
+          if (drawnCount > best) best = drawnCount;
+          if (drawnCount >= target) done = true;
+          if (!done && Array.isArray(CATEGORIES)) {
+            for (const cat of CATEGORIES) {
+              if (cat.id === 'thai_consonants' || cat.id === 'english_upper' || cat.id === 'english_lower') {
+                const chars = cat.chars || [];
+                if (chars.length >= 26 && chars.every(ch => getValidInstances(glyphs[ch.codePointAt(0)]).length > 0)) {
+                  done = true;
+                  break;
+                }
+              }
+            }
+          }
+        });
+        return { drawn: Math.min(best, target), target, pct: Math.min(100, Math.round((best / target) * 100)), done };
+      }
+      async function saveMarketingOptIn(val) {
+        const boolVal = Boolean(val);
+        state.marketingOptIn = boolVal;
+        saveState(false);
+        if (walletStatus) walletStatus.marketing_opt_in = boolVal;
+        if (supabaseClient && currentUser) {
+          try {
+            await supabaseClient.from('user_settings').upsert({ user_id: currentUser.id, marketing_opt_in: boolVal }, { onConflict: 'user_id' });
+          } catch (_) { /* ignore if column not migrated yet */ }
+        }
+      }
       function walletTotal(w) {
         if (!w) return 0;
         if (w.is_lifetime) return Infinity;
         if (typeof w.total === 'number') return w.total;
-        return (w.tokens ?? w.credits ?? 0) + (w.daily_left || 0);
+        return (w.tokens ?? w.credits ?? 0) + getTrialTokensLeft(w);
       }
       function walletTotalText(w) { return w && w.is_lifetime ? '∞' : String(walletTotal(w)); }
       // on screen, Infinity is the hand-drawn ∞ icon (sized to the text around it)
@@ -4385,6 +4460,7 @@
               walletStatus = data; walletFetchedAt = Date.now();
               // สมุดไม่มีวันหมด turns PDF sync on: run a sync so this device's PDFs go up and others' come down
               if (data.is_lifetime && !wasLifetime) setTimeout(() => { try { runCloudSync({ silent: true }); } catch (_) {} }, 0);
+              if (typeof data.marketing_opt_in === 'boolean') state.marketingOptIn = data.marketing_opt_in;
               if (data.welcome_bonus > 0 && !welcomeShown) { welcomeShown = true; pendingWelcome = data.welcome_bonus; }
             }
             return walletStatus;
@@ -4864,9 +4940,142 @@
         closeModalOverlay();
       }
 
-      async function showWelcomeModal(amount = 20) {
-        return showPaperReward({ kind: 'welcome', add: amount, icon: 'nb-ribbon', title: bt('ยินดีต้อนรับสู่ LineLux', 'Welcome to LineLux'),
-          sub: bt('ใช้ 1 แผ่นต่อการส่งออก 1 หน้า · เปิดแอปทุกวันรับฟรีวันละ 3 แผ่น', '1 sheet exports 1 page · open the app daily for 3 free sheets'), cta: bt('เริ่มเขียนเลย', 'Start writing') });
+      async function showWelcomeModal(amount = 10) {
+        await waitModalFree();
+        const w = walletStatus || {};
+        const trialDays = getTrialDaysLeft(w) || 7;
+        const r = await billingDialog(`
+          <div class="flex flex-col items-center gap-4 text-center pt-2">
+            <div data-burst class="relative flex items-center justify-center">
+              <span class="flex w-16 h-16 rounded-2xl bg-[#F5F5F7] border border-[#E5E5EA] items-center justify-center">${hlIcon('nb-ribbon', 42, '#1D1D1F')}</span>
+            </div>
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1D1D1F] text-white text-[11px] font-semibold">
+              <span>${bt(`กระดาษทดลอง +${amount} แผ่น`, `+${amount} trial sheets`)}</span>
+              <span>·</span>
+              <span>${bt(`ใช้ได้ ${trialDays} วัน`, `${trialDays}-day expiry`)}</span>
+            </div>
+            <div class="space-y-1.5">
+              <h2 class="text-[19px] font-bold tracking-tight">${bt('ยินดีต้อนรับสู่ LineLux', 'Welcome to LineLux')}</h2>
+              <p class="text-xs sm:text-sm text-[#424245] leading-relaxed">${bt(`รับกระดาษทดลองฟรี ${amount} แผ่น สำหรับส่งออก PDF และ PNG (ระบบหักจากกระดาษทดลอง ${trialDays} วันนี้ก่อนเสมอ)`, `Enjoy ${amount} free trial sheets for PDF & PNG exports (always deducted before permanent sheets).`)}</p>
+            </div>
+            <div class="w-full rounded-2xl bg-[#F5F5F7] border border-[#E5E5EA] px-4 py-3 text-left flex items-start gap-3">
+              <span class="w-8 h-8 rounded-xl bg-white border border-[#E5E5EA] shrink-0 flex items-center justify-center">${hlIcon('sheet', 20, '#1D1D1F')}</span>
+              <div class="min-w-0 flex-1 space-y-0.5">
+                <div class="text-xs font-semibold text-[#1D1D1F]">${bt('ภารกิจฟอนต์แรก · รับ +5 แผ่นถาวร', 'First-Font Quest · Get +5 permanent sheets')}</div>
+                <p class="text-[11px] text-[#6E6E73] leading-snug">${bt('เขียนลายมือชุดแรกครบ รับกระดาษถาวรเพิ่มทันที 5 แผ่น ไม่มีวันหมดอายุ', 'Complete your first handwriting set to earn 5 permanent sheets that never expire.')}</p>
+              </div>
+            </div>
+            <label class="w-full flex items-start gap-2.5 text-left px-1 cursor-pointer select-none">
+              <input id="welcomeMarketingOpt" type="checkbox" ${state.marketingOptIn ? 'checked' : ''} class="mt-0.5 h-4 w-4 rounded border-[#C7C7CC] accent-[#1D1D1F] shrink-0" />
+              <span class="text-[11px] text-[#6E6E73] leading-snug">${bt('รับข่าวสารโปรโมชันและอัปเดตฟีเจอร์ใหม่ทางอีเมล (ยกเลิกได้ทุกเมื่อในหน้าตั้งค่า)', 'Receive promo offers & product updates by email (opt out anytime in Settings)')}</span>
+            </label>
+            <div class="w-full flex flex-col gap-2 pt-1">
+              <button type="button" data-bd="start" class="${BD_BTN_MAIN}">${bt('เริ่มเขียนฟอนต์แรกเลย', 'Start my first font')}</button>
+              <button type="button" data-bd="later" class="${BD_BTN_SUB}">${bt('ดูหน้าแรกก่อน', 'Explore home first')}</button>
+            </div>
+          </div>`, (card) => {
+          requestAnimationFrame(() => inkBurst(card.querySelector('[data-burst]'), 20, 115));
+          const cb = card.querySelector('#welcomeMarketingOpt');
+          if (cb) cb.addEventListener('change', (e) => saveMarketingOptIn(e.target.checked));
+        });
+        if (r === 'start') {
+          state.tab = 'my-fonts';
+          renderAll();
+        }
+      }
+
+      async function showFounding100Modal() {
+        await waitModalFree();
+        const w = walletStatus || {};
+        if (!isFounding100Eligible(w)) return;
+        const n = Number(w.user_number || 1);
+        const full = effectiveLifetimeFullPrice(w);
+        const rem = getFoundingOfferRemainingMs(w);
+        const pct = Math.min(100, Math.max(1, n));
+        let timerId = null;
+        const r = await billingDialog(`
+          <div class="flex flex-col items-center gap-4 text-center pt-2">
+            <div data-burst class="relative flex items-center justify-center">
+              <span class="flex w-16 h-16 rounded-2xl bg-[#1D1D1F] items-center justify-center">${hlIcon('nb-infinite', 40, '#FFFFFF')}</span>
+            </div>
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1D1D1F] text-white text-[11px] font-semibold">
+              <span>${bt(`คุณคือผู้ใช้คนที่ #${n} จาก 100 คนแรก`, `You are Early User #${n} of 100`)}</span>
+            </div>
+            <div class="space-y-1.5">
+              <h2 class="text-[19px] font-bold tracking-tight">${bt('สิทธิ์พิเศษ 100 คนแรกของ LineLux', 'Founding 100 Exclusive Offer')}</h2>
+              <p class="text-xs sm:text-sm text-[#424245] leading-relaxed">${bt('ขอบคุณที่เข้ามาทดลองใช้ตั้งแต่ช่วงแรก! รับสิทธิ์ปลดล็อกสมุดไม่มีวันหมด (ส่งออก PDF/PNG ไม่จำกัดตลอดชีวิต) ในราคาพิเศษ ฿49 · สิทธิ์นี้หมดอายุภายใน 7 วันหลังสมัคร', 'Thank you for joining early! Unlock Endless Notebook (unlimited PDF/PNG exports for life) for ฿49 · expires within 7 days of signup.')}</p>
+            </div>
+            <div class="w-full rounded-2xl bg-[#F5F5F7] border border-[#E5E5EA] p-4 space-y-2.5">
+              <div class="flex items-baseline justify-center gap-2">
+                <span class="text-base text-[#8E8E93] line-through">฿${full}</span>
+                <span class="text-[36px] font-bold tracking-tight leading-none text-[#1D1D1F]">฿49</span>
+                <span class="text-xs font-medium text-[#6E6E73]">${bt('จ่ายครั้งเดียว', 'one-time')}</span>
+              </div>
+              <div class="space-y-1">
+                <div class="flex justify-between text-[11px] text-[#6E6E73]">
+                  <span>${bt(`ลำดับสิทธิ์ของคุณ: #${n}/100`, `Your spot: #${n}/100`)}</span>
+                  <span data-f100-countdown class="font-medium text-[#1D1D1F]">${bt('หมดอายุใน ', 'Expires in ')}${formatOfferDaysOrClock(rem)}${w.founding_offer_until ? ` (${formatShortExpiryDate(w.founding_offer_until)})` : ''}</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-[#E5E5EA] overflow-hidden">
+                  <div class="h-full bg-[#1D1D1F] rounded-full" style="width:${pct}%"></div>
+                </div>
+              </div>
+            </div>
+            <div class="w-full flex flex-col gap-2 pt-1">
+              <button type="button" data-bd="unlock" class="${BD_BTN_MAIN}">${bt('รับสิทธิ์สมุดไม่มีวันหมด · ฿49', 'Claim Endless Notebook · ฿49')}</button>
+              <button type="button" data-bd="later" class="${BD_BTN_SUB}">${bt('เก็บไว้ดูก่อน (แสดงที่หน้าแรก)', 'Save for later (pinned on Home)')}</button>
+            </div>
+          </div>`, (card) => {
+          requestAnimationFrame(() => inkBurst(card.querySelector('[data-burst]'), 22, 120));
+          const cd = card.querySelector('[data-f100-countdown]');
+          timerId = setInterval(() => {
+            const left = getFoundingOfferRemainingMs(walletStatus);
+            if (!cd || !document.body.contains(cd) || left <= 0) { clearInterval(timerId); return; }
+            cd.textContent = bt('เหลือเวลา ', 'Ends in ') + formatOfferDaysOrClock(left);
+          }, 1000);
+        });
+        if (timerId) clearInterval(timerId);
+        if (r === 'unlock') openCheckoutConfirm('infinity', null, walletStatus || w);
+      }
+
+      async function showFirstFontQuestModal() {
+        await waitModalFree();
+        const w = walletStatus || {};
+        const q = getFirstFontQuestProgress();
+        const isF100 = isFounding100Eligible(w);
+        const r = await billingDialog(`
+          <div class="flex flex-col items-center gap-4 text-center pt-2">
+            <span class="flex w-16 h-16 rounded-2xl bg-[#F5F5F7] border border-[#E5E5EA] items-center justify-center">${hlIcon('sheet', 38, '#1D1D1F')}</span>
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5F5F7] text-[11px] font-semibold text-[#1D1D1F]">
+              <span>${bt('ภารกิจฟอนต์แรก', 'First-Font Quest')}</span>
+              <span>·</span>
+              <span>${bt('รับ +5 แผ่นถาวร', 'Earn +5 permanent sheets')}</span>
+            </div>
+            <div class="space-y-1.5">
+              <h2 class="text-[19px] font-bold tracking-tight">${bt('เขียนฟอนต์แรกให้ครบ รับกระดาษถาวรฟรี!', 'Finish your first font for free permanent paper!')}</h2>
+              <p class="text-xs sm:text-sm text-[#424245] leading-relaxed">${bt('เขียนพยัญชนะไทยครบ 44 ตัว (หรืออังกฤษ A–Z ครบ 26 ตัว) รับทันที +5 แผ่นถาวรที่ไม่มีวันหมดอายุ', 'Write all 44 Thai consonants (or 26 English letters) to instantly earn +5 permanent sheets that never expire.')}</p>
+            </div>
+            <div class="w-full rounded-2xl bg-[#F5F5F7] border border-[#E5E5EA] p-4 text-left space-y-2">
+              <div class="flex justify-between items-center text-xs">
+                <span class="font-semibold text-[#1D1D1F]">${bt('ความคืบหน้าฟอนต์แรก', 'First font progress')}</span>
+                <span class="font-mono font-semibold text-[#1D1D1F]">${q.drawn}/${q.target} (${q.pct}%)</span>
+              </div>
+              <div class="h-2 rounded-full bg-[#E5E5EA] overflow-hidden">
+                <div class="h-full bg-[#1D1D1F] rounded-full transition-all" style="width:${q.pct}%"></div>
+              </div>
+              <p class="text-[11px] text-[#6E6E73] leading-snug">${isF100
+                ? bt(`นอกจาก +5 แผ่นถาวร คุณยังมีสิทธิ์ #${w.user_number}/100 สมุดไม่มีวันหมดราคา ฿49 (หมดอายุภายใน 7 วันหลังสมัคร) ด้วยนะ`, `Alongside +5 permanent sheets, your Founding #${w.user_number}/100 ฿49 lifetime offer (7 days from signup) is waiting.`)
+                : bt('เมื่อเขียนครบ ยังปลดล็อกโปร 24 ชม. สมุดไม่มีวันหมดราคา ฿199 (จาก ฿249) อีกด้วย', 'Completing it also unlocks a 24-hour ฿199 Endless Notebook offer (was ฿249).')}</p>
+            </div>
+            <div class="w-full flex flex-col gap-2 pt-1">
+              <button type="button" data-bd="go" class="${BD_BTN_MAIN}">${bt('ไปเขียนฟอนต์เลย', 'Go to Font Studio')}</button>
+              <button type="button" data-bd="later" class="${BD_BTN_SUB}">${bt('ไว้ทีหลัง', 'Maybe later')}</button>
+            </div>
+          </div>`);
+        if (r === 'go') {
+          state.tab = 'my-fonts';
+          renderAll();
+        }
       }
 
       // After an export: small sheets fly off and the count drops
@@ -4922,8 +5131,8 @@
         }
       }
 
-      // ---- Promo 1: 24h First-Font Milestone Offer (฿199 lifetime) & Promo 2: First-Purchase Bonus (+7 sheets on ฿29 pack) ----
-      const FIRST_PURCHASE_BONUS = 7;
+      // ---- Promos: Founding 100 (฿49 for 7d), First-Font Quest (+5 permanent + 24h ฿199), First-Purchase Bonus (+4 on ฿29 = 22 sheets) ----
+      const FIRST_PURCHASE_BONUS = 4;
       function isFirstPurchaseEligible(w) {
         return Boolean(w && !w.is_lifetime && !w.has_paid_before);
       }
@@ -4940,6 +5149,7 @@
         return `${h}:${m}:${s}`;
       }
       function effectiveLifetimePrice(w) {
+        if (isFounding100Eligible(w)) return 49;
         const full = (w && w.lifetime_price_full) || 249;
         if (w && typeof w.lifetime_price === 'number' && w.lifetime_price > 0) {
           if (getMilestoneOfferRemainingMs(w) > 0) return Math.min(w.lifetime_price, 199);
@@ -4955,81 +5165,81 @@
       async function maybeTriggerFirstFontMilestone() {
         if (__milestoneChecking || !currentUser) return;
         const w = walletStatus;
-        if (w && (w.is_lifetime || w.milestone_offer_until)) return;
+        if (w && (w.is_lifetime || w.milestone_rewarded)) return;
         const seenKey = 'linelux_milestone_seen_' + currentUser.id;
         try { if (localStorage.getItem(seenKey) === '1') return; } catch (_) {}
-        const proj = getActiveProject && getActiveProject();
-        if (!proj || proj.fontType === 'ttf') return;
-        const glyphs = proj.glyphs || {};
-        const drawnCount = Object.values(glyphs).filter(g => getValidInstances(g).length > 0).length;
-        // Trigger when user completes at least 1 full script set (e.g. 44 Thai consonants or 26 English letters >= 26 drawn in a completed category, or >= 44 total glyphs)
-        let fullScriptDone = drawnCount >= 44;
-        if (!fullScriptDone && Array.isArray(CATEGORIES)) {
-          for (const cat of CATEGORIES) {
-            if (cat.id === 'thai_consonants' || cat.id === 'english_upper' || cat.id === 'english_lower') {
-              const chars = cat.chars || [];
-              if (chars.length >= 26 && chars.every(ch => getValidInstances(glyphs[ch.codePointAt(0)]).length > 0)) {
-                fullScriptDone = true;
-                break;
-              }
-            }
-          }
-        }
-        if (!fullScriptDone) return;
+        const q = getFirstFontQuestProgress();
+        if (!q.done) return;
         __milestoneChecking = true;
         try {
           try { localStorage.setItem(seenKey, '1'); } catch (_) {}
           let untilIso = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+          let rewardAdded = 5;
           if (supabaseClient) {
             try {
               const { data, error } = await supabaseClient.rpc('unlock_milestone_offer');
-              if (!error && data && data.milestone_offer_until) {
-                untilIso = data.milestone_offer_until;
+              if (!error && data) {
+                if (data.milestone_offer_until) untilIso = data.milestone_offer_until;
+                if (typeof data.reward_added === 'number') rewardAdded = data.reward_added;
                 setWalletFromRpc(data);
               }
             } catch (e) { noteErr(e, 'unlock_milestone_offer'); }
           }
           if (!walletStatus) walletStatus = {};
+          walletStatus.milestone_rewarded = true;
           walletStatus.milestone_offer_until = untilIso;
-          walletStatus.lifetime_price = Math.min(walletStatus.lifetime_price || 249, 199);
+          walletStatus.lifetime_price = effectiveLifetimePrice(walletStatus);
           walletStatus.lifetime_price_full = Math.max(walletStatus.lifetime_price_full || 249, 249);
-          await showMilestoneOfferModal();
+          refreshPlanBadges();
+          await showMilestoneOfferModal(rewardAdded);
         } finally {
           __milestoneChecking = false;
         }
       }
 
-      async function showMilestoneOfferModal() {
+      async function showMilestoneOfferModal(rewardAdded = 0) {
         await waitModalFree();
         const w = walletStatus || {};
-        const rem = getMilestoneOfferRemainingMs(w);
-        if (rem <= 0 || w.is_lifetime) return;
+        if (w.is_lifetime) return;
+        const isF100 = isFounding100Eligible(w);
+        const rem = isF100 ? getFoundingOfferRemainingMs(w) : getMilestoneOfferRemainingMs(w);
+        if (rem <= 0 && rewardAdded <= 0) return;
         const price = effectiveLifetimePrice(w);
         const full = effectiveLifetimeFullPrice(w);
         let timerId = null;
         const r = await billingDialog(`
           <div class="flex flex-col items-center gap-4 text-center pt-2">
-            <span class="flex w-16 h-16 rounded-2xl bg-[#1D1D1F] items-center justify-center">${hlIcon('nb-infinite', 40, '#FFFFFF')}</span>
-            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5F5F7] text-[11px] font-semibold text-[#1D1D1F]">
-              <span>${bt('ข้อเสนอพิเศษ 24 ชม.', '24-hour milestone offer')}</span>
-              <span>·</span>
-              <span data-ms-countdown class="font-mono">${formatOfferCountdown(rem)}</span>
+            <div data-burst class="relative flex items-center justify-center">
+              <span class="flex w-16 h-16 rounded-2xl bg-[#1D1D1F] items-center justify-center">${hlIcon('nb-infinite', 40, '#FFFFFF')}</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-1.5">
+              ${rewardAdded > 0 ? `<span class="px-3 py-1 rounded-full bg-[#1D1D1F] text-white text-[11px] font-semibold">${bt(`รับฟรี +${rewardAdded} แผ่นถาวรแล้ว!`, `+${rewardAdded} permanent sheets added!`)}</span>` : ''}
+              ${rem > 0 ? `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5F5F7] text-[11px] font-semibold text-[#1D1D1F]">
+                <span>${isF100 ? bt(`สิทธิ์ #${w.user_number}/100`, `Spot #${w.user_number}/100`) : bt('ข้อเสนอพิเศษ 24 ชม.', '24-hour milestone offer')}</span>
+                <span>·</span>
+                <span data-ms-countdown class="font-mono">${isF100 ? formatOfferDaysOrClock(rem) : formatOfferCountdown(rem)}</span>
+              </span>` : ''}
             </div>
             <div class="space-y-1.5">
               <h2 class="text-[19px] font-bold tracking-tight">${bt('ลายมือชุดแรกของคุณพร้อมแล้ว!', 'Your first handwriting set is ready!')}</h2>
-              <p class="text-xs sm:text-sm text-[#424245] leading-relaxed">${bt(`ฉลองเขียนครบชุดแรก ปลดล็อกสมุดไม่มีวันหมดภายใน 24 ชม. แค่ ฿${price} (จาก ฿${full}) ส่งออกได้ไม่อั้นตลอดชีวิต`, `Celebrate your first font set — unlock Endless Notebook for ฿${price} (was ฿${full}) within 24 hours.`)}</p>
+              <p class="text-xs sm:text-sm text-[#424245] leading-relaxed">${isF100
+                ? bt(`ยินดีด้วย! ${rewardAdded > 0 ? `เราเติมกระดาษถาวรให้คุณ +${rewardAdded} แผ่นแล้ว · ` : ''}อย่าลืมใช้สิทธิ์ 100 คนแรกของคุณ ปลดล็อกสมุดไม่มีวันหมดแค่ ฿${price} (จาก ฿${full})`, `Awesome! ${rewardAdded > 0 ? `+${rewardAdded} permanent sheets added · ` : ''}Your Founding 100 Endless Notebook price is still ฿${price} (was ฿${full}).`)
+                : bt(`${rewardAdded > 0 ? `รับกระดาษถาวรเพิ่ม +${rewardAdded} แผ่นแล้ว! ` : ''}ปลดล็อกสมุดไม่มีวันหมดภายใน 24 ชม. แค่ ฿${price} (จาก ฿${full}) ส่งออก PDF/PNG ได้ไม่อั้นตลอดชีวิต`, `${rewardAdded > 0 ? `+${rewardAdded} permanent sheets added! ` : ''}Unlock Endless Notebook for ฿${price} (was ฿${full}) within 24 hours.`)}</p>
             </div>
             <div class="w-full flex flex-col gap-2 pt-1">
               <button type="button" data-bd="unlock" class="${BD_BTN_MAIN}">${bt(`ปลดล็อกสมุดไม่มีวันหมด · ฿${price}`, `Unlock Endless Notebook · ฿${price}`)}</button>
               <button type="button" data-bd="later" class="${BD_BTN_SUB}">${bt('ไว้ทีหลัง', 'Maybe later')}</button>
             </div>
           </div>`, (card) => {
+          if (rewardAdded > 0) requestAnimationFrame(() => inkBurst(card.querySelector('[data-burst]'), 22, 120));
           const cd = card.querySelector('[data-ms-countdown]');
-          timerId = setInterval(() => {
-            const left = getMilestoneOfferRemainingMs(walletStatus);
-            if (!cd || !document.body.contains(cd) || left <= 0) { clearInterval(timerId); return; }
-            cd.textContent = formatOfferCountdown(left);
-          }, 1000);
+          if (cd && rem > 0) {
+            timerId = setInterval(() => {
+              const left = isF100 ? getFoundingOfferRemainingMs(walletStatus) : getMilestoneOfferRemainingMs(walletStatus);
+              if (!cd || !document.body.contains(cd) || left <= 0) { clearInterval(timerId); return; }
+              cd.textContent = isF100 ? formatOfferDaysOrClock(left) : formatOfferCountdown(left);
+            }, 1000);
+          }
         });
         if (timerId) clearInterval(timerId);
         if (r === 'unlock') openCheckoutConfirm('infinity', null, walletStatus || w);
@@ -5059,15 +5269,17 @@
         const bonus = inf ? 0 : (pack.bonus || 0);
         const sheets = inf ? 0 : (pack.totalTokens || pack.tokens);
         const look = inf ? null : packLook({ ...pack, tokens: sheets });
+        const isF100 = inf && isFounding100Eligible(w);
         const perks = inf ? [
-          bt('ส่งออก PDF, PNG และไฟล์ฟอนต์ไม่จำกัด', 'Unlimited PDF, PNG and font exports'),
+          ...(isF100 ? [bt(`ราคาพิเศษเฉพาะผู้ใช้ 100 คนแรก (คุณคือคนที่ #${w.user_number}/100)`, `Founding 100 special price (You are #${w.user_number}/100)`)] : []),
+          bt('ส่งออก PDF และ PNG ไม่จำกัด', 'Unlimited PDF and PNG exports'),
           bt('ผสมลายมือกี่ชุดก็ได้ในไฟล์เดียว', 'Mix any number of handwriting sets'),
           bt('ซิงก์ไฟล์ PDF ข้ามเครื่องได้', 'PDFs sync across your devices'),
           bt('จ่ายครั้งเดียว ไม่ต้องเติมกระดาษเพิ่มอีก', 'Pay once, never buy paper packs again')
         ] : [
           ...(bonus > 0 ? [bt(`โบนัสเติมเงินครั้งแรก แถมฟรีเพิ่ม +${bonus} แผ่น (รวม ${sheets} แผ่น)`, `First-purchase bonus: +${bonus} free sheets (${sheets} total)`)] : []),
           bt('กระดาษไม่มีวันหมดอายุ ใช้เมื่อไหร่ก็ได้', 'Paper never expires — use it any time'),
-          bt('ใช้ได้กับ PDF, PNG และไฟล์ฟอนต์', 'Works for PDF, PNG and font files')
+          bt('ใช้ได้กับไฟล์ PDF และ PNG', 'Works for PDF and PNG exports')
         ];
         const strike = inf && fullPrice > price
           ? `<span class="text-sm text-[#6E6E73] line-through mr-2">฿${fullPrice}</span>` : '';
@@ -5148,6 +5360,7 @@
                 <div class="flex flex-col gap-0.5 min-w-0">
                   <span class="text-xs text-[#6E6E73]">${isFree ? bt('กระดาษเหลือ', 'Paper left') : bt('สมุดไม่มีวันหมด', 'Endless notebook')}</span>
                   <div class="flex items-baseline gap-1.5"><span class="text-[44px] sm:text-[54px] ${isFree ? 'font-bold' : 'font-light'} tracking-tighter leading-none" data-token-total>${walletTotalHtml(w)}</span>${isFree ? `<span class="text-sm text-[#6E6E73]">${bt('แผ่น', 'sheets')}</span>` : ''}</div>
+                  ${isFree && getTrialTokensLeft(w) > 0 ? `<div class="mt-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F5F5F7] border border-[#E5E5EA] text-[11px] font-medium text-[#1D1D1F] w-fit"><span>${bt(`กระดาษทดลอง ${getTrialTokensLeft(w)} แผ่น · หมดอายุใน ${getTrialDaysLeft(w)} วัน${w.trial_expires_at ? ' (' + formatShortExpiryDate(w.trial_expires_at) + ')' : ''}`, `${getTrialTokensLeft(w)} trial sheets · expires in ${getTrialDaysLeft(w)}d${w.trial_expires_at ? ' (' + formatShortExpiryDate(w.trial_expires_at) + ')' : ''}`)}</span></div>` : ''}
                 </div>
 
               </div>
@@ -5163,9 +5376,13 @@
                   <div class="flex flex-col gap-0.5 min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
                       <span class="text-sm font-semibold truncate">${bt('สมุดไม่มีวันหมด', 'Endless notebook')}</span>
-                      ${getMilestoneOfferRemainingMs(w) > 0 ? `<span data-bm-countdown class="px-1.5 py-0.5 rounded-full bg-[#1D1D1F] text-white text-[10px] font-mono font-semibold">${formatOfferCountdown(getMilestoneOfferRemainingMs(w))}</span>` : ''}
+                      ${isFounding100Eligible(w)
+                        ? `<span class="px-1.5 py-0.5 rounded-full bg-[#1D1D1F] text-white text-[10px] font-semibold">${bt(`#${w.user_number}/100 คนแรก`, `Founding #${w.user_number}/100`)}</span>`
+                        : (getMilestoneOfferRemainingMs(w) > 0 ? `<span data-bm-countdown class="px-1.5 py-0.5 rounded-full bg-[#1D1D1F] text-white text-[10px] font-mono font-semibold">${formatOfferCountdown(getMilestoneOfferRemainingMs(w))}</span>` : '')}
                     </div>
-                    <span class="text-[11px] text-[#6E6E73] leading-snug">${getMilestoneOfferRemainingMs(w) > 0 ? bt('ข้อเสนอพิเศษ 24 ชม. หลังเขียนฟอนต์ชุดแรก', '24h first-font milestone price') : bt('จ่ายครั้งเดียว ใช้เต็มที่ตลอดชีวิต', 'Pay once, use it for life')}</span>
+                    <span class="text-[11px] text-[#6E6E73] leading-snug">${isFounding100Eligible(w)
+                      ? bt(`สิทธิ์พิเศษ 100 คนแรก (7 วันหลังสมัคร) · หมดอายุใน ${formatOfferDaysOrClock(getFoundingOfferRemainingMs(w))}${w.founding_offer_until ? ' (' + formatShortExpiryDate(w.founding_offer_until) + ')' : ''}`, `Founding 100 (7d from signup) · expires in ${formatOfferDaysOrClock(getFoundingOfferRemainingMs(w))}${w.founding_offer_until ? ' (' + formatShortExpiryDate(w.founding_offer_until) + ')' : ''}`)
+                      : (getMilestoneOfferRemainingMs(w) > 0 ? bt('ข้อเสนอพิเศษ 24 ชม. หลังเขียนฟอนต์ชุดแรก', '24h first-font milestone price') : bt('จ่ายครั้งเดียว ส่งออก PDF/PNG ตลอดชีวิต', 'Pay once, unlimited PDF/PNG for life'))}</span>
                   </div>
                 </div>
                 <button type="button" id="bmInf" class="shrink-0 h-9 px-3.5 rounded-xl border border-[#1D1D1F] bg-white hover:bg-[#F5F5F7] text-xs sm:text-sm font-semibold">${effectiveLifetimeFullPrice(w) > effectiveLifetimePrice(w) ? `<span class="line-through text-[#8E8E93] font-normal mr-1">฿${effectiveLifetimeFullPrice(w)}</span>` : ''}฿${effectiveLifetimePrice(w)}</button>
@@ -5337,6 +5554,15 @@
         await claimPendingReferral();
         refreshPlanBadges();
         if (pendingWelcome > 0) { const n = pendingWelcome; pendingWelcome = 0; await showWelcomeModal(n); }
+        if (isFounding100Eligible(walletStatus)) {
+          const fKey = 'linelux_founding100_seen_' + currentUser.id;
+          let seen = false;
+          try { seen = localStorage.getItem(fKey) === '1'; } catch (_) {}
+          if (!seen) {
+            try { localStorage.setItem(fKey, '1'); } catch (_) {}
+            await showFounding100Modal();
+          }
+        }
         await celebrateNewPayments();
       }
 
@@ -5475,27 +5701,140 @@
         const w = walletStatus;
         if (!currentUser) return '';
         const isFree = !(w && w.is_lifetime);
-        const claimed = Boolean(w && w.daily_claimed);
         const left = w ? walletTotal(w) : 0;
+        const trialLeft = getTrialTokensLeft(w);
+        const trialDays = getTrialDaysLeft(w);
         const low = isFree && w && left <= 3;
         const pile = !w ? '' : !isFree ? hlIcon('nb-infinite', 72, '#1D1D1F') : low ? LOW_PILE_SVG : paperStackSvg(left);
+        const trialExpDate = w && w.trial_expires_at ? formatShortExpiryDate(w.trial_expires_at) : '';
         const tokenCard = `
-          <div class="rounded-[20px] bg-white border border-[#E5E5EA] px-5 py-[18px] flex items-end justify-between gap-3">
-            <div class="flex flex-col gap-1 min-w-0">
-              <span class="text-[12px] text-[#6E6E73]">${!isFree ? (th ? 'สมุดไม่มีวันหมด' : 'Endless notebook') : low ? (th ? 'กระดาษใกล้หมด' : 'Running low') : (th ? 'กระดาษเหลือ' : 'Paper left')}</span>
-              <div class="flex items-baseline gap-1.5"><span class="text-[36px] ${isFree ? 'font-bold' : 'font-light'} tracking-tight leading-none" data-token-total>${w ? walletTotalHtml(w) : '–'}</span>${isFree ? `<span class="text-[13px] text-[#6E6E73]">${th ? 'แผ่น' : 'sheets'}</span>` : ''}</div>
-              <button type="button" data-home-tokens class="mt-2.5 self-start h-9 px-3.5 rounded-[10px] text-[13px] font-semibold ${low ? 'bg-[#1D1D1F] hover:bg-black text-white' : 'border border-[#1D1D1F] bg-white hover:bg-[#F5F5F7]'}">${isFree ? (th ? 'เติมกระดาษ' : 'Get paper') : (th ? 'ดูรายละเอียด' : 'Details')}</button>
+          <div class="rounded-[20px] bg-white border border-[#E5E5EA] px-5 py-[18px] flex flex-col gap-3">
+            <div class="flex items-end justify-between gap-3">
+              <div class="flex flex-col gap-1 min-w-0">
+                <span class="text-[12px] text-[#6E6E73]">${!isFree ? (th ? 'สมุดไม่มีวันหมด' : 'Endless notebook') : low ? (th ? 'กระดาษใกล้หมด' : 'Running low') : (th ? 'กระดาษเหลือ' : 'Paper left')}</span>
+                <div class="flex items-baseline gap-1.5"><span class="text-[36px] ${isFree ? 'font-bold' : 'font-light'} tracking-tight leading-none" data-token-total>${w ? walletTotalHtml(w) : '–'}</span>${isFree ? `<span class="text-[13px] text-[#6E6E73]">${th ? 'แผ่น' : 'sheets'}</span>` : ''}</div>
+                <button type="button" data-home-tokens class="mt-2 self-start h-9 px-3.5 rounded-[10px] text-[13px] font-semibold ${low ? 'bg-[#1D1D1F] hover:bg-black text-white' : 'border border-[#1D1D1F] bg-white hover:bg-[#F5F5F7]'}">${isFree ? (th ? 'เติมกระดาษ' : 'Get paper') : (th ? 'ดูรายละเอียด' : 'Details')}</button>
+              </div>
+              <div aria-hidden="true" class="w-24 shrink-0 flex items-end justify-center">${pile}</div>
             </div>
-            <div aria-hidden="true" class="w-24 shrink-0 flex items-end justify-center">${pile}</div>
+            ${isFree && trialLeft > 0 ? `
+              <div class="rounded-xl bg-[#F5F5F7] border border-[#E5E5EA] px-3 py-2 flex items-center justify-between gap-2 text-[11px] leading-snug">
+                <span class="font-medium text-[#1D1D1F]">${th ? `กระดาษทดลอง ${trialLeft} แผ่น` : `${trialLeft} trial sheets`}</span>
+                <span class="font-semibold text-[#1D1D1F] shrink-0">${th ? `หมดอายุใน ${trialDays} วัน${trialExpDate ? ' (' + trialExpDate + ')' : ''}` : `Expires in ${trialDays}d${trialExpDate ? ' (' + trialExpDate + ')' : ''}`}</span>
+              </div>` : ''}
           </div>`;
-        return tokenCard;
+
+        // Right-column promo slot (replaces the old 7-day check-in card)
+        const promoCards = [];
+        if (w && isFree) {
+          if (isFounding100Eligible(w)) {
+            const rem = getFoundingOfferRemainingMs(w);
+            promoCards.push(`
+              <button type="button" data-home-promo="founding100" class="w-full text-left rounded-[20px] bg-[#1D1D1F] hover:bg-black text-white px-5 py-4 flex flex-col gap-2 transition-colors">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-semibold">${th ? `ผู้ใช้คนที่ #${w.user_number}/100 คนแรก` : `Founding User #${w.user_number}/100`}</span>
+                  <span data-home-f100-cd class="text-[11px] text-white/75 font-mono">${formatOfferDaysOrClock(rem)}</span>
+                </div>
+                <div class="flex items-end justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-sm font-semibold leading-snug">${th ? 'สมุดไม่มีวันหมด เฉพาะ 100 คนแรก' : 'Founding 100 Endless Notebook'}</div>
+                    <div class="text-[11px] text-white/75 mt-0.5">${th ? `หมดอายุภายใน 7 วันหลังสมัคร${w.founding_offer_until ? ' (' + formatShortExpiryDate(w.founding_offer_until) + ')' : ''}` : `Expires 7d after signup${w.founding_offer_until ? ' (' + formatShortExpiryDate(w.founding_offer_until) + ')' : ''}`}</div>
+                  </div>
+                  <div class="shrink-0 text-right">
+                    <div class="text-[11px] text-white/60 line-through">฿${effectiveLifetimeFullPrice(w)}</div>
+                    <div class="text-xl font-bold leading-none">฿49</div>
+                  </div>
+                </div>
+              </button>`);
+          } else if (getMilestoneOfferRemainingMs(w) > 0) {
+            const rem = getMilestoneOfferRemainingMs(w);
+            promoCards.push(`
+              <button type="button" data-home-promo="milestone24h" class="w-full text-left rounded-[20px] bg-[#1D1D1F] hover:bg-black text-white px-5 py-4 flex flex-col gap-2 transition-colors">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-semibold">${th ? 'โปรพิเศษ 24 ชม.' : '24-hour offer'}</span>
+                  <span data-home-ms-cd class="text-[11px] text-white/80 font-mono">${formatOfferCountdown(rem)}</span>
+                </div>
+                <div class="flex items-end justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-sm font-semibold leading-snug">${th ? 'ปลดล็อกสมุดไม่มีวันหมด' : 'Unlock Endless Notebook'}</div>
+                    <div class="text-[11px] text-white/75 mt-0.5">${th ? 'ฉลองเขียนฟอนต์แรกครบ' : 'First-font completion reward'}</div>
+                  </div>
+                  <div class="shrink-0 text-right">
+                    <div class="text-[11px] text-white/60 line-through">฿${effectiveLifetimeFullPrice(w)}</div>
+                    <div class="text-xl font-bold leading-none">฿${effectiveLifetimePrice(w)}</div>
+                  </div>
+                </div>
+              </button>`);
+          }
+
+          if (!w.milestone_rewarded) {
+            const q = getFirstFontQuestProgress();
+            promoCards.push(`
+              <button type="button" data-home-promo="quest" class="w-full text-left rounded-[20px] bg-white border border-[#E5E5EA] hover:border-[#1D1D1F] px-5 py-4 flex flex-col gap-2.5 transition-colors">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-semibold text-[#1D1D1F]">${th ? 'ภารกิจฟอนต์แรก' : 'First-Font Quest'}</span>
+                  <span class="px-2 py-0.5 rounded-full bg-[#F5F5F7] text-[11px] font-semibold text-[#1D1D1F]">${th ? '+5 แผ่นถาวร' : '+5 permanent'}</span>
+                </div>
+                <p class="text-[12px] text-[#6E6E73] leading-snug">${th ? 'เขียนลายมือชุดแรกครบ รับกระดาษถาวรเพิ่มฟรี ไม่มีวันหมดอายุ' : 'Complete your first handwriting set to earn 5 permanent sheets.'}</p>
+                <div class="space-y-1">
+                  <div class="h-1.5 rounded-full bg-[#F2F2F7] overflow-hidden"><div class="h-full bg-[#1D1D1F] rounded-full" style="width:${q.pct}%"></div></div>
+                  <div class="flex justify-between text-[11px] text-[#6E6E73]">
+                    <span>${th ? `${q.drawn}/${q.target} ตัวอักษร` : `${q.drawn}/${q.target} chars`}</span>
+                    <span class="font-medium text-[#1D1D1F]">${th ? 'ดูรายละเอียด →' : 'Details →'}</span>
+                  </div>
+                </div>
+              </button>`);
+          }
+
+          if (promoCards.length === 0) {
+            if (isFirstPurchaseEligible(w)) {
+              promoCards.push(`
+                <button type="button" data-home-tokens class="w-full text-left rounded-[20px] bg-white border border-[#E5E5EA] hover:border-[#1D1D1F] px-5 py-4 flex items-center justify-between gap-3 transition-colors">
+                  <div class="min-w-0">
+                    <span class="inline-block px-2 py-0.5 rounded-full bg-[#1D1D1F] text-white text-[10px] font-semibold mb-1">${th ? `โปรบิลแรก +${FIRST_PURCHASE_BONUS} แผ่น` : `1st pack +${FIRST_PURCHASE_BONUS}`}</span>
+                    <div class="text-sm font-semibold text-[#1D1D1F]">${th ? 'เติม ฿29 ได้ 22 แผ่น' : '22 sheets for ฿29'}</div>
+                    <div class="text-[11px] text-[#6E6E73] mt-0.5">${th ? 'กระดาษถาวร ไม่มีวันหมดอายุ' : 'Permanent sheets, never expire'}</div>
+                  </div>
+                  <span class="text-xs font-semibold text-[#1D1D1F] shrink-0">${th ? 'เติมเลย →' : 'Get →'}</span>
+                </button>`);
+            } else {
+              promoCards.push(`
+                <button type="button" data-home-tokens class="w-full text-left rounded-[20px] bg-white border border-[#E5E5EA] hover:border-[#1D1D1F] px-5 py-4 flex items-center justify-between gap-3 transition-colors">
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold text-[#1D1D1F]">${th ? 'ชวนเพื่อนรับกระดาษฟรี' : 'Invite friends for free paper'}</div>
+                    <div class="text-[11px] text-[#6E6E73] mt-0.5">${th ? 'คุณได้ +3 แผ่นถาวร · เพื่อนได้ +2 แผ่น' : 'You get +3 permanent · friend gets +2'}</div>
+                  </div>
+                  <span class="text-xs font-semibold text-[#1D1D1F] shrink-0">${th ? 'ชวนเพื่อน →' : 'Invite →'}</span>
+                </button>`);
+            }
+          }
+        }
+        return tokenCard + promoCards.join('');
       }
 
       function wireHomeTokenCards(root) {
         if (!root) return;
         root.querySelectorAll('[data-home-login]').forEach(b => b.addEventListener('click', () => { state.tab = 'login'; renderAll(); }));
         root.querySelectorAll('[data-home-tokens]').forEach(b => b.addEventListener('click', () => openBillingModal()));
-        root.querySelectorAll('[data-home-claim], [data-checkin-today]').forEach(b => b.addEventListener('click', () => { if (!b.disabled) claimDailyTokens(); }));
+        root.querySelectorAll('[data-home-promo="founding100"]').forEach(b => b.addEventListener('click', () => showFounding100Modal()));
+        root.querySelectorAll('[data-home-promo="milestone24h"]').forEach(b => b.addEventListener('click', () => showMilestoneOfferModal(0)));
+        root.querySelectorAll('[data-home-promo="quest"]').forEach(b => b.addEventListener('click', () => showFirstFontQuestModal()));
+        if (window.__homePromoTimer) { clearInterval(window.__homePromoTimer); window.__homePromoTimer = null; }
+        const msEl = root.querySelector('[data-home-ms-cd]');
+        const f100El = root.querySelector('[data-home-f100-cd]');
+        if (msEl || f100El) {
+          window.__homePromoTimer = setInterval(() => {
+            if (!document.body.contains(root)) { clearInterval(window.__homePromoTimer); window.__homePromoTimer = null; return; }
+            if (msEl) {
+              const left = getMilestoneOfferRemainingMs(walletStatus);
+              if (left > 0) msEl.textContent = formatOfferCountdown(left);
+            }
+            if (f100El) {
+              const left = getFoundingOfferRemainingMs(walletStatus);
+              if (left > 0) f100El.textContent = formatOfferDaysOrClock(left);
+            }
+          }, 1000);
+        }
       }
 
       function refreshHomeTokenCards() {
@@ -6063,10 +6402,6 @@
                     <span>${state.lang === 'th' ? 'นำเข้า' : 'Import'}</span>
                     <input id="libImportFontInput" type="file" accept=".json,.ttf,.otf,application/json,font/ttf" class="hidden" />
                   </label>
-                  <button id="libExportFontBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#D2D2D7] hover:bg-[#F5F5F7] text-xs font-medium">
-                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                    <span>${state.lang === 'th' ? 'ส่งออก' : 'Export'}</span>
-                  </button>
                   <button id="newFontBtn" type="button" class="px-4 py-2 rounded-xl bg-[#1D1D1F] text-white text-xs font-medium hover:bg-black">${state.lang === 'th' ? '+ สร้างฟอนต์ใหม่' : '+ New Font'}</button>
                 `) : (activeLibTab === 'docs' ? `
                   <button id="newBlankDocBtn" type="button" class="px-4 py-2 rounded-xl bg-[#1D1D1F] text-white text-xs font-medium hover:bg-black">${state.lang === 'th' ? '+ เพิ่มเอกสาร' : '+ New Document'}</button>
@@ -6193,11 +6528,6 @@
             });
           } else {
             document.getElementById('newFontBtn').addEventListener('click', openNewProjectModal);
-            document.getElementById('libExportFontBtn').addEventListener('click', () => {
-              isFontSelectMode = true;
-              selectedExportFontIds = new Set();
-              renderAll();
-            });
 
             // Import .JSON or .TTF directly into Font Library
             document.getElementById('libImportFontInput').addEventListener('change', async (e) => {
@@ -11040,6 +11370,18 @@ ${isGuest ? `
               <label class="flex items-center justify-between"><span>Ascender: <strong id="setAscVal">${Math.round(state.guides.ascender*100)}%</strong></span><span class="ink-range">${inkTrackSvg}<input id="setAscSlider" type="range" min="0.08" max="0.24" step="0.01" value="${state.guides.ascender}" /></span></label>
               <label class="flex items-center justify-between"><span>Descender: <strong id="setDescVal">${Math.round(state.guides.descender*100)}%</strong></span><span class="ink-range">${inkTrackSvg}<input id="setDescSlider" type="range" min="0.84" max="0.96" step="0.01" value="${state.guides.descender}" /></span></label>
             </div>
+
+            <!-- Email & Notifications (PDPA) -->
+            <div class="bg-white rounded-2xl border border-[#E5E5EA] p-5 space-y-3 text-sm">
+              <div class="text-xs font-semibold uppercase tracking-wider text-[#8E8E93]">${state.lang === 'th' ? 'อีเมลและโปรโมชัน' : 'Email & Promotions'}</div>
+              <label class="flex items-center justify-between gap-4 cursor-pointer">
+                <div class="min-w-0">
+                  <div>${state.lang === 'th' ? 'รับข่าวสารโปรโมชันและอัปเดตทางอีเมล' : 'Receive promotional offers & updates via email'}</div>
+                  <div class="text-xs text-[#6E6E73] mt-0.5">${state.lang === 'th' ? 'เลือกเปิดหรือปิดได้ทุกเมื่อ (ค่าเริ่มต้นปิดตาม PDPA)' : 'Opt in or out anytime (off by default per PDPA)'}</div>
+                </div>
+                <span class="ink-check shrink-0"><input id="setMarketingOptIn" type="checkbox" ${state.marketingOptIn ? 'checked' : ''} />${inkCheckSvg}</span>
+              </label>
+            </div>
           </div>
         `;
 
@@ -11054,6 +11396,8 @@ ${isGuest ? `
         document.getElementById('setXSlider').addEventListener('input', (e) => { state.guides.xHeight = Number(e.target.value); document.getElementById('setXVal').textContent = Math.round(state.guides.xHeight*100)+'%'; saveState(false); });
         document.getElementById('setAscSlider').addEventListener('input', (e) => { state.guides.ascender = Number(e.target.value); document.getElementById('setAscVal').textContent = Math.round(state.guides.ascender*100)+'%'; saveState(false); });
         document.getElementById('setDescSlider').addEventListener('input', (e) => { state.guides.descender = Number(e.target.value); document.getElementById('setDescVal').textContent = Math.round(state.guides.descender*100)+'%'; saveState(false); });
+        const mktCb = document.getElementById('setMarketingOptIn');
+        if (mktCb) mktCb.addEventListener('change', (e) => { saveMarketingOptIn(e.target.checked); showToast(state.lang === 'th' ? (e.target.checked ? 'เปิดรับข่าวสารโปรโมชันทางอีเมลแล้ว' : 'ปิดรับข่าวสารโปรโมชันทางอีเมลแล้ว') : (e.target.checked ? 'Promotional emails enabled' : 'Promotional emails disabled')); });
       }
 
       function renderFullAccessGate(main) {
