@@ -343,6 +343,7 @@
       .ink-card{border-color:transparent!important;border-radius:18px!important}
       #mainContent .bg-white.border:is(.rounded-2xl,.rounded-\[20px\]):not(#landingPlaygroundGrid *):not(#landingPlaygroundGrid){border-color:transparent!important}
       .ink-range{position:relative;display:inline-block;width:160px;height:24px;flex-shrink:0}
+      .ink-range.ink-range-full{display:block;width:100%}
       .ink-range svg{position:absolute;left:0;top:50%;width:100%;height:8px;margin-top:-4px;pointer-events:none;overflow:visible}
       .ink-range input{-webkit-appearance:none;appearance:none;position:relative;display:block;width:100%;height:24px;margin:0;background:transparent;cursor:pointer}
       .ink-range input::-webkit-slider-runnable-track{height:24px;background:transparent}
@@ -391,29 +392,30 @@
       }
       .ink-pen-nib-bob { animation: inkNibWiggle 0.55s ease-in-out infinite; }
       @keyframes llToastPop {
-        0% { opacity: 0; transform: translate(-50%, 10px) scale(0.92); }
-        65% { opacity: 1; transform: translate(-50%, -2px) scale(1.02); }
-        100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+        0% { opacity: 0; transform: translate(6px, 10px) scale(0.92); }
+        65% { opacity: 1; transform: translate(0, -2px) scale(1.02); }
+        100% { opacity: 1; transform: translate(0, 0) scale(1); }
       }
+      #toast { transform-origin: bottom right; }
       #toast.ll-toast-show { animation: llToastPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
       .ll-toast-bubble {
         position: relative;
-        max-width: min(90vw, 420px);
-        padding: 10px 18px;
+        max-width: min(88vw, 380px);
+        padding: 10px 16px;
         background: #FFFFFF;
         color: #1D1D1F;
         font-size: 13px;
         font-weight: 600;
         line-height: 1.4;
-        text-align: center;
+        text-align: left;
         border: 2px solid #1D1D1F;
-        border-radius: 20px 24px 22px 18px / 18px 22px 24px 20px;
+        border-radius: 20px 22px 6px 20px / 18px 20px 6px 20px;
         box-shadow: 3px 3px 0 #1D1D1F, 0 12px 28px rgba(0,0,0,0.14);
       }
       .ll-toast-tail {
         position: absolute;
-        left: 22px;
-        bottom: -10px;
+        right: 10px;
+        bottom: -11px;
         pointer-events: none;
       }
       .ll-coin-drop { position:absolute; left:50%; top:-4px; pointer-events:none; z-index:40; font-size:12px; font-weight:700; color:#1D1D1F; background:#FFFFFF; border:1.4px solid #1D1D1F; border-radius:9999px; padding:1px 7px; line-height:1.35; box-shadow:0 2px 6px rgba(0,0,0,0.08); white-space:nowrap; animation: llCoinDrop 0.9s cubic-bezier(0.22,1,0.36,1) both; }
@@ -468,8 +470,8 @@
           <div class="text-base font-semibold tracking-tight leading-none text-[#1D1D1F]">LineLux</div>
         </div>
         <div class="flex items-center gap-1">
-          <button id="collapseDesktopSidebarBtn" type="button" class="hidden lg:inline-flex p-1.5 rounded-lg text-[#6E6E73] hover:text-[#1D1D1F] transition-colors" title="ซ่อนแถบด้านข้าง" aria-label="ซ่อนแถบด้านข้าง">
-            <i data-lucide="panel-left-close" class="w-4 h-4"></i>
+          <button id="collapseDesktopSidebarBtn" type="button" class="hidden lg:inline-flex w-8 h-8 items-center justify-center rounded-lg text-[#424245] hover:text-[#1D1D1F] transition-colors" title="ซ่อนแถบด้านข้าง" aria-label="ซ่อนแถบด้านข้าง">
+            <i data-lucide="panel-left-close" class="w-5 h-5"></i>
           </button>
           <button id="closeSidebarBtn" type="button" class="lg:hidden p-1.5 rounded-lg hover:bg-[#F5F5F7]">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="x" class="lucide lucide-x w-4 h-4"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
@@ -513,7 +515,7 @@
   </aside>
 
   <div id="sidebarBackdrop" class="fixed inset-0 z-30 bg-black/25 lg:hidden hidden"></div>
-  <button id="floatingSidebarOpenBtn" type="button" class="hidden fixed top-3 left-3 z-30 w-9 h-9 rounded-xl bg-white/95 backdrop-blur border border-[#E5E5EA] shadow-sm items-center justify-center text-[#424245] hover:text-[#1D1D1F] hover:border-[#1D1D1F] transition-colors" title="เปิดแถบด้านข้าง" aria-label="เปิดแถบด้านข้าง"><i data-lucide="panel-left-open" class="w-4 h-4"></i></button>
+  <button id="floatingSidebarOpenBtn" type="button" class="hidden fixed top-3 left-3 z-30 w-10 h-10 rounded-xl bg-white/95 backdrop-blur border border-[#E5E5EA] shadow-sm items-center justify-center text-[#1D1D1F] hover:border-[#1D1D1F] transition-colors" title="เปิดแถบด้านข้าง" aria-label="เปิดแถบด้านข้าง"><i data-lucide="panel-left-open" class="w-5 h-5"></i></button>
   <main id="mainContent" class="flex-1 w-full min-w-0 p-3 sm:p-5 lg:p-6 xl:p-8 overflow-y-auto scrollbar-thin">
           <div class="min-h-[70dvh] flex flex-col items-center justify-center gap-3 text-[#8E8E93]">
             <svg class="w-40 h-5 overflow-visible ink-pen-loader-indet" viewBox="0 0 220 18" fill="none" aria-label="Loading">
@@ -606,7 +608,7 @@
   </div>
 
   <!-- Toast -->
-  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] hidden pointer-events-none"><div class="ll-toast-bubble"><span id="toastText"></span><svg class="ll-toast-tail" width="18" height="12" viewBox="0 0 18 12" fill="none" aria-hidden="true"><path d="M2 0 C 3 5, 5 9, 1.5 11 C 6.5 9.5, 11 6, 15 0 Z" fill="#FFFFFF"/><path d="M2.2 0.4 C 3.2 5.2, 4.9 8.7, 1.8 10.7 C 6.4 9.2, 10.6 5.9, 14.5 0.4" stroke="#1D1D1F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+  <div id="toast" class="fixed bottom-5 right-4 sm:bottom-6 sm:right-6 z-[90] hidden pointer-events-none"><div class="ll-toast-bubble"><span id="toastText"></span><svg class="ll-toast-tail" width="18" height="12" viewBox="0 0 18 12" fill="none" aria-hidden="true"><path d="M3 0 C 6.8 5.8, 11.4 9.2, 16.4 10.8 C 13.4 8.2, 14.6 4.8, 15.8 0 Z" fill="#FFFFFF"/><path d="M3.4 0.4 C 7.1 5.9, 11.5 9.1, 16.1 10.6 C 13.4 8.1, 14.4 4.8, 15.5 0.4" stroke="#1D1D1F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
 
   <script>
     (() => {
@@ -4413,7 +4415,7 @@
       function studioPaperPillInner() {
         const w = walletStatus;
         const inf = Boolean(w && w.is_lifetime);
-        return `${hlIcon(inf ? 'nb-infinite' : 'sheet', 22, '#1D1D1F', 'shrink-0')}<span data-studio-paper-num class="text-[15px] font-bold tabular-nums min-w-[1.25rem] text-left">${w ? walletTotalHtml(w) : '–'}</span>${inf ? '<span class="w-1"></span>' : `<span aria-hidden="true" class="w-7 h-7 rounded-full bg-[#1D1D1F] text-white flex items-center justify-center">${hlIcon('plus', 14, '#FFFFFF')}</span>`}`;
+        return `${hlIcon(inf ? 'nb-infinite' : 'sheet', 20, '#1D1D1F', 'shrink-0')}<span data-studio-paper-num class="text-[14px] font-bold tabular-nums min-w-[1.1rem] text-left">${w ? walletTotalHtml(w) : '–'}</span>${inf ? '<span class="w-0.5"></span>' : `<span aria-hidden="true" class="w-5 h-5 flex items-center justify-center text-[#8E8E93] group-hover:text-[#1D1D1F] transition-colors">${hlIcon('plus', 12, 'currentColor')}</span>`}`;
       }
 
       function kindLabel(kind) {
@@ -5141,7 +5143,7 @@
           <button type="button" data-nav="${item.id}" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-colors ${
             state.tab === item.id ? 'ink-nav' : 'text-[#6E6E73] hover:text-[#1D1D1F]'
           }">
-            <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
+            <i data-lucide="${item.icon}" class="w-5 h-5 shrink-0"></i>
             <span>${item[state.lang]}</span>
           </button>
         `).join('');
@@ -5178,33 +5180,44 @@
         const floatBtn = document.getElementById('floatingSidebarOpenBtn');
         if (!sidebarEl) return;
         if (!currentUser) {
-          sidebarEl.classList.remove('lg:flex');
+          sidebarEl.classList.remove('lg:flex', 'flex');
           sidebarEl.classList.add('hidden');
-          if (floatBtn) { floatBtn.classList.add('hidden'); floatBtn.classList.remove('lg:flex'); }
+          sidebarEl.style.display = 'none';
+          if (floatBtn) { floatBtn.classList.add('hidden'); floatBtn.classList.remove('lg:flex'); floatBtn.style.display = 'none'; }
           return;
         }
-        if (desktopSidebarCollapsed) {
-          sidebarEl.classList.remove('lg:flex');
-          if (window.innerWidth >= 1024) {
+        if (window.innerWidth >= 1024) {
+          if (desktopSidebarCollapsed) {
+            sidebarEl.classList.remove('lg:flex', 'flex');
             sidebarEl.classList.add('hidden');
-            sidebarEl.classList.remove('flex');
-          }
-          if (floatBtn) {
-            if (state.tab === 'preview') {
-              floatBtn.classList.add('hidden');
-              floatBtn.classList.remove('lg:flex');
-            } else {
-              floatBtn.classList.remove('hidden');
-              floatBtn.classList.add('lg:flex');
+            sidebarEl.style.display = 'none';
+            if (floatBtn) {
+              if (state.tab === 'preview') {
+                floatBtn.classList.add('hidden');
+                floatBtn.style.display = 'none';
+              } else {
+                floatBtn.classList.remove('hidden');
+                floatBtn.style.display = 'flex';
+              }
             }
+          } else {
+            sidebarEl.classList.remove('hidden');
+            sidebarEl.classList.add('lg:flex');
+            sidebarEl.style.display = '';
+            if (floatBtn) { floatBtn.classList.add('hidden'); floatBtn.style.display = 'none'; }
           }
         } else {
-          sidebarEl.classList.add('lg:flex');
-          if (floatBtn) { floatBtn.classList.add('hidden'); floatBtn.classList.remove('lg:flex'); }
+          sidebarEl.style.display = '';
+          if (floatBtn) { floatBtn.classList.add('hidden'); floatBtn.style.display = 'none'; }
         }
       }
       function toggleDesktopSidebar() {
-        if (window.innerWidth < 1024) { openMobileSidebar(); return; }
+        const sidebarEl = document.getElementById('sidebar');
+        if (window.innerWidth < 1024) {
+          if (sidebarEl && !sidebarEl.classList.contains('hidden')) closeMobileSidebar();
+          else openMobileSidebar();
+          return;
+        }
         desktopSidebarCollapsed = !desktopSidebarCollapsed;
         try { localStorage.setItem('linelux_sidebar_collapsed', desktopSidebarCollapsed ? '1' : '0'); } catch (_) {}
         applySidebarLayout();
@@ -6487,11 +6500,20 @@
               </div>
 
               <div class="space-y-3">
-                <label class="block space-y-1"><div class="flex justify-between text-[#6E6E73]"><span>Intensity</span><strong id="mIntVal" class="text-[#1D1D1F]">${cfg.intensity}%</strong></div><input id="mInt" type="range" min="0" max="100" value="${cfg.intensity}" class="w-full" /></label>
-                <label class="block space-y-1"><div class="flex justify-between text-[#6E6E73]"><span>Size Variation</span><strong id="mSizeVal" class="text-[#1D1D1F]">${cfg.sizeVariation}%</strong></div><input id="mSize" type="range" min="0" max="50" value="${cfg.sizeVariation}" class="w-full" /></label>
-                <label class="block space-y-1"><div class="flex justify-between text-[#6E6E73]"><span>Slant</span><strong id="mSlantVal" class="text-[#1D1D1F]">${cfg.slantAngle}°</strong></div><input id="mSlant" type="range" min="-25" max="25" value="${cfg.slantAngle}" class="w-full" /></label>
-                <label class="block space-y-1"><div class="flex justify-between text-[#6E6E73]"><span>Char Spacing</span><strong id="mCharVal" class="text-[#1D1D1F]">${cfg.charSpacing}%</strong></div><input id="mChar" type="range" min="0" max="50" value="${cfg.charSpacing}" class="w-full" /></label>
-                <label class="block space-y-1"><div class="flex justify-between text-[#6E6E73]"><span>Word Spacing</span><strong id="mWordVal" class="text-[#1D1D1F]">${cfg.wordSpacing}%</strong></div><input id="mWord" type="range" min="0" max="50" value="${cfg.wordSpacing}" class="w-full" /></label>
+                ${(() => {
+                  const varTrackSvg = '<svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 160 8" stroke="#1D1D1F" stroke-linecap="round"><path d="M2 4.2Q20 3.2 40 4.1T80 4.3T120 3.8T158 4.2" stroke-width="1.7" vector-effect="non-scaling-stroke"></path><path d="M3 3.8Q24 4.8 44 3.9T86 4.1T124 4.5T157 3.7" opacity="0.4" stroke-width="1.1" vector-effect="non-scaling-stroke"></path></svg>';
+                  return [
+                    ['mInt', 'mIntVal', 'Intensity', cfg.intensity, 0, 100, '%'],
+                    ['mSize', 'mSizeVal', 'Size Variation', cfg.sizeVariation, 0, 50, '%'],
+                    ['mSlant', 'mSlantVal', 'Slant', cfg.slantAngle, -25, 25, '°'],
+                    ['mChar', 'mCharVal', 'Char Spacing', cfg.charSpacing, 0, 50, '%'],
+                    ['mWord', 'mWordVal', 'Word Spacing', cfg.wordSpacing, 0, 50, '%']
+                  ].map(([id, valId, lbl, val, min, max, suf]) => `
+                    <label class="block space-y-1">
+                      <div class="flex justify-between text-[#6E6E73]"><span>${lbl}</span><strong id="${valId}" class="text-[#1D1D1F]">${val}${suf}</strong></div>
+                      <span class="ink-range ink-range-full">${varTrackSvg}<input id="${id}" type="range" min="${min}" max="${max}" value="${val}" /></span>
+                    </label>`).join('');
+                })()}
               </div>
 
 
@@ -7198,8 +7220,8 @@
             ` : `
               <!-- Compact Row 1: Sidebar Toggle + Document Tabs -->
               <div class="shrink-0 flex items-center gap-2 shadow-[inset_0_-1px_0_#E5E5EA] pb-0.5">
-                <button id="studioSidebarToggleBtn" type="button" aria-label="${state.lang === 'th' ? 'สลับแถบด้านข้าง' : 'Toggle sidebar'}" title="${state.lang === 'th' ? 'เปิด/ปิดแถบด้านข้าง' : 'Toggle sidebar'}" class="w-8 h-8 shrink-0 flex items-center justify-center rounded-lg text-[#6E6E73] hover:text-[#1D1D1F] transition-colors">
-                  <i data-lucide="${desktopSidebarCollapsed ? 'panel-left-open' : 'panel-left-close'}" class="w-4 h-4"></i>
+                <button id="studioSidebarToggleBtn" type="button" aria-label="${state.lang === 'th' ? 'สลับแถบด้านข้าง' : 'Toggle sidebar'}" title="${state.lang === 'th' ? 'เปิด/ปิดแถบด้านข้าง' : 'Toggle sidebar'}" class="w-9 h-9 shrink-0 flex items-center justify-center rounded-lg text-[#1D1D1F] opacity-80 hover:opacity-100 transition-opacity">
+                  <i data-lucide="${desktopSidebarCollapsed ? 'panel-left-open' : 'panel-left-close'}" class="w-5 h-5"></i>
                 </button>
                 <div class="flex-1 min-w-0 flex items-end gap-4 overflow-x-auto scrollbar-thin">
                   ${openDocs.map(d => {
@@ -7255,10 +7277,14 @@
                       <div id="paperStylePopover" class="hidden fixed z-[95] w-72 p-3.5 rounded-2xl glass-pop space-y-3">
                         <div class="text-[11px] font-medium text-[#8E8E93]">${state.lang === 'th' ? 'แนวกระดาษ' : 'Orientation'}</div>
                         <div role="radiogroup" class="grid grid-cols-2 gap-2">
-                          ${[['portrait', state.lang === 'th' ? 'แนวตั้ง' : 'Portrait', 'w-3.5 h-[19px]'], ['landscape', state.lang === 'th' ? 'แนวนอน' : 'Landscape', 'w-[19px] h-3.5']].map(([o, lbl, box]) => {
-                            const on = (o === 'landscape') === paperIsLandscape(state.paperStyle);
-                            return `<button type="button" role="radio" aria-checked="${on}" data-pick-orient="${o}" class="min-h-[40px] inline-flex items-center justify-center gap-2 rounded-xl text-xs font-semibold border ${on ? 'bg-[#1D1D1F] text-white border-[#1D1D1F]' : 'bg-white text-[#424245] border-[#E5E5EA] hover:border-[#1D1D1F]'}"><span class="${box} rounded-[3px] border-[1.5px] border-current"></span>${lbl}</button>`;
-                          }).join('')}
+                          ${(() => {
+                            const portSvg = '<svg width="16" height="21" viewBox="0 0 18 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true"><path d="M3.2 2.6 Q 9 2.1, 14.8 2.8 Q 15.4 12, 14.6 21.2 Q 9 21.8, 3.1 21.1 Q 2.5 11.8, 3.2 2.6 Z"/><path d="M5.6 8.2 Q 9 7.8, 12.4 8.3" stroke-width="1.2" opacity="0.65"/><path d="M5.6 12.4 Q 9.2 12.1, 12.2 12.5" stroke-width="1.2" opacity="0.65"/><path d="M5.7 16.5 Q 8.4 16.2, 10.6 16.6" stroke-width="1.2" opacity="0.65"/></svg>';
+                            const landSvg = '<svg width="21" height="16" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true"><path d="M2.6 3.2 Q 12 2.5, 21.3 3.3 Q 21.8 9, 21.1 14.8 Q 11.8 15.5, 2.7 14.7 Q 2.1 9, 2.6 3.2 Z"/><path d="M6.2 7.1 Q 12 6.7, 17.8 7.2" stroke-width="1.2" opacity="0.65"/><path d="M6.2 11.1 Q 11.2 10.8, 15.6 11.2" stroke-width="1.2" opacity="0.65"/></svg>';
+                            return [['portrait', state.lang === 'th' ? 'แนวตั้ง' : 'Portrait', portSvg], ['landscape', state.lang === 'th' ? 'แนวนอน' : 'Landscape', landSvg]].map(([o, lbl, svg]) => {
+                              const on = (o === 'landscape') === paperIsLandscape(state.paperStyle);
+                              return `<button type="button" role="radio" aria-checked="${on}" data-pick-orient="${o}" class="min-h-[40px] inline-flex items-center justify-center gap-2 rounded-xl text-xs font-semibold border ${on ? 'bg-[#1D1D1F] text-white border-[#1D1D1F]' : 'bg-white text-[#424245] border-[#E5E5EA] hover:border-[#1D1D1F]'}">${svg}<span>${lbl}</span></button>`;
+                            }).join('');
+                          })()}
                         </div>
                         <div class="h-px bg-[#F2F2F7]"></div>
                         <div class="text-[11px] font-medium text-[#8E8E93]">${state.lang === 'th' ? 'รูปแบบกระดาษ' : 'Paper Template'}</div>
@@ -7293,7 +7319,7 @@
                         : `<button type="button" aria-pressed="true" class="h-8 px-2.5 rounded-[9px] text-xs ink-o cursor-default">${state.lang === 'th' ? 'แบ่งจอ' : 'Split'}</button>
                            <button id="toggleA4PreviewBtn" type="button" class="h-8 px-2.5 rounded-[9px] text-xs font-medium text-[#424245] hover:text-[#1D1D1F]">${state.lang === 'th' ? 'กระดาษ' : 'Paper'}</button>`}
                     </div>` : ''}
-                  ${currentUser ? `<button type="button" data-studio-paper aria-label="${state.lang === 'th' ? 'กระดาษ · เติมกระดาษ' : 'Paper · get more'}" class="relative overflow-visible inline-flex items-center gap-1 h-9 pl-2 pr-1 rounded-full border border-[#E5E5EA] bg-white hover:border-[#1D1D1F] transition-colors">${studioPaperPillInner()}</button>` : ''}
+                  ${currentUser ? `<button type="button" data-studio-paper aria-label="${state.lang === 'th' ? 'กระดาษ · เติมกระดาษ' : 'Paper · get more'}" class="group relative overflow-visible inline-flex items-center gap-1 h-9 pl-2 pr-1.5 border border-[#E5E5EA] bg-white hover:border-[#1D1D1F] transition-colors">${studioPaperPillInner()}</button>` : ''}
                   <label title="${escHtml(pdfNoteText())}" aria-label="${state.lang === 'th' ? 'นำเข้า PDF' : 'Import PDF'}" class="cursor-pointer inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-xl border border-[#E5E5EA] bg-white hover:border-[#1D1D1F] text-xs font-medium text-[#1D1D1F] transition-colors">
                     <i data-lucide="file-down" class="w-4 h-4"></i>
                     <span class="hidden lg:inline">PDF</span>
