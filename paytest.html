@@ -242,13 +242,14 @@
         color: transparent !important;
       }
 
-      /* Fixed Viewport Sidebar Rail (Desktop/iPad) */
+      /* Fixed Viewport Sidebar Rail (Desktop/iPad) — extends past bottom edge to prevent Safari overscroll gap */
       #sidebar {
         position: fixed;
         top: 0;
         left: 0;
-        bottom: 0;
-        height: 100dvh;
+        bottom: -80px;
+        height: auto;
+        padding-bottom: calc(1rem + 80px + env(safe-area-inset-bottom, 0px));
         overscroll-behavior: contain;
         transition: width 0.2s ease, padding 0.2s ease;
       }
@@ -520,7 +521,7 @@
   </header>
 
   <!-- Sidebar -->
-  <aside id="sidebar" class="fixed top-0 left-0 bottom-0 z-40 h-[100dvh] w-60 shrink-0 bg-white border-r border-[#E5E5EA] flex-col justify-between p-4 hidden overflow-y-auto">
+  <aside id="sidebar" class="fixed top-0 left-0 z-40 w-60 shrink-0 bg-white border-r border-[#E5E5EA] flex-col justify-between p-4 hidden overflow-y-auto">
     <div>
       <div id="sidebarHeaderRow" class="flex items-center justify-between px-2 py-2.5 mb-5">
         <div class="sb-expanded-only flex items-center min-w-0">
@@ -4316,6 +4317,7 @@
           setGlyphStrokes(spec.codepoint, spec, next);
           rebuildBaseCache();
           updateCardChrome();
+          if (typeof maybeTriggerFirstFontMilestone === 'function') maybeTriggerFirstFontMilestone();
         };
 
         canvas.addEventListener('pointerup', finishStroke);
@@ -4482,13 +4484,21 @@
       const CLOSE_BTN = (id) => `<button type="button" ${id ? `id="${id}"` : 'data-bd="cancel"'} aria-label="${bt('ปิด', 'Close')}" class="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-[#6E6E73] hover:text-[#1D1D1F] opacity-65 hover:opacity-100 transition-[color,opacity]">${hlIcon('x', 16, 'currentColor')}</button>`;
       const SHEETS = (n) => bt(`${n} แผ่น`, `${n} sheet${n === 1 ? '' : 's'}`);
 
-      // Packs are paper: 60 = ปึกกระดาษ, 150 = สมุด, 400 = กองสมุด (price per sheet shown in satang)
-      const PACK_LOOK = { 60: ['ปึกกระดาษ', 'Ream', 'nb-ream'], 150: ['สมุด', 'Notebook', 'nb-book'], 400: ['กองสมุด', 'Notebook pile', 'nb-stack'] };
+      // Packs are paper: 18 = ปึกกระดาษ, 40 = สมุด, 100 = กองสมุด (also keeps legacy sizes mapped)
+      const PACK_LOOK = {
+        18: ['ปึกกระดาษ', 'Ream', 'nb-ream'], 40: ['สมุด', 'Notebook', 'nb-book'], 100: ['กองสมุด', 'Notebook pile', 'nb-stack'],
+        60: ['ปึกกระดาษ', 'Ream', 'nb-ream'], 150: ['สมุด', 'Notebook', 'nb-book'], 400: ['กองสมุด', 'Notebook pile', 'nb-stack']
+      };
       function packLook(p) {
         const n = PACK_LOOK[p.tokens] || [`กระดาษ ${p.tokens} แผ่น`, `${p.tokens} sheets`, 'nb-book'];
-        return { name: bt(n[0], n[1]), icon: n[2], satang: Math.floor((p.price * 100) / p.tokens) + 1 };
+        return { name: bt(n[0], n[1]), icon: n[2], satang: Math.floor((p.price * 100) / Math.max(1, p.tokens)) + 1 };
       }
-      const satangText = (p) => bt(`แผ่นละไม่ถึง ${packLook(p).satang} สตางค์`, `under ${packLook(p).satang} satang a sheet`);
+      const satangText = (p) => {
+        const per = p.price / Math.max(1, p.tokens);
+        return per < 1
+          ? bt(`แผ่นละไม่ถึง ${packLook(p).satang} สตางค์`, `under ${packLook(p).satang} satang/sheet`)
+          : bt(`แผ่นละ ~฿${per.toFixed(2)}`, `~฿${per.toFixed(2)}/sheet`);
+      };
 
       // The pile on the home card: the top sheet, plus one hand-drawn edge under it for every other sheet left (up to 40)
       const STACK_TOP_SVG = `<path d="M13.8 0.6 L22.9 7.8 L10.1 17.3 L1.0 10.0 Z" fill="#FFFFFF" stroke="none"></path><path d="M13.6 0.8Q13.9 1.0 14.0 1.1Q14.1 1.2 14.3 1.3Q14.4 1.4 14.6 1.5Q14.7 1.6 14.8 1.7Q15.0 1.8 15.1 1.9Q15.3 2.0 15.4 2.1Q15.6 2.2 15.7 2.3Q15.8 2.4 16.0 2.5Q16.1 2.6 16.3 2.7Q16.4 2.8 16.6 2.9Q16.7 3.1 16.8 3.2Q17.0 3.3 17.1 3.4Q17.3 3.5 17.4 3.6Q17.6 3.7 17.7 3.8Q17.8 3.9 18.0 4.0Q18.1 4.1 18.3 4.2Q18.4 4.3 18.5 4.4Q18.7 4.5 18.8 4.6Q19.0 4.7 19.1 4.8Q19.2 5.0 19.4 5.1Q19.5 5.2 19.7 5.3Q19.8 5.4 19.9 5.5Q20.1 5.6 20.2 5.7Q20.3 5.8 20.5 5.9Q20.6 6.1 20.7 6.2Q20.9 6.3 21.0 6.4Q21.1 6.5 21.3 6.6Q21.4 6.7 21.5 6.9Q21.7 7.0 21.8 7.1Q21.9 7.2 22.1 7.3Q22.2 7.4 22.3 7.6Q22.5 7.7 22.6 7.8Q22.7 7.9 22.6 8.0Q22.4 8.0 22.3 8.1Q22.1 8.2 22.0 8.3Q21.8 8.4 21.7 8.5Q21.5 8.6 21.4 8.7Q21.2 8.8 21.1 8.9Q20.9 9.0 20.8 9.1Q20.6 9.2 20.5 9.3Q20.3 9.4 20.2 9.5Q20.0 9.6 19.9 9.7Q19.8 9.8 19.6 9.9Q19.5 10.0 19.3 10.1Q19.2 10.2 19.1 10.3Q18.9 10.5 18.8 10.6Q18.7 10.7 18.5 10.8Q18.4 10.9 18.3 11.1Q18.1 11.2 18.0 11.3Q17.9 11.4 17.7 11.6Q17.6 11.7 17.5 11.8Q17.4 11.9 17.2 12.1Q17.1 12.2 17.0 12.3Q16.9 12.4 16.7 12.6Q16.6 12.7 16.5 12.8Q16.3 12.9 16.2 13.1Q16.1 13.2 15.9 13.3Q15.8 13.4 15.7 13.5Q15.5 13.6 15.4 13.7Q15.3 13.9 15.1 14.0Q15.0 14.1 14.8 14.2Q14.7 14.3 14.5 14.3Q14.4 14.4 14.2 14.5Q14.1 14.6 13.9 14.7Q13.7 14.8 13.6 14.9Q13.4 14.9 13.3 15.0Q13.1 15.1 12.9 15.2Q12.8 15.3 12.6 15.3Q12.4 15.4 12.3 15.5Q12.1 15.6 12.0 15.7Q11.8 15.7 11.6 15.8Q11.5 15.9 11.3 16.0Q11.2 16.1 11.0 16.2Q10.9 16.3 10.7 16.3Q10.6 16.4 10.4 16.5Q10.3 16.6 10.1 16.7Q10.0 16.8 9.9 16.9Q9.9 17.0 9.9 16.9Q9.8 16.9 9.7 16.8Q9.5 16.7 9.4 16.6Q9.2 16.5 9.1 16.4Q8.9 16.3 8.8 16.2Q8.6 16.1 8.5 16.0Q8.3 15.9 8.2 15.8Q8.0 15.7 7.9 15.6Q7.7 15.6 7.6 15.5Q7.4 15.4 7.3 15.3Q7.1 15.2 6.9 15.1Q6.8 15.0 6.6 14.9Q6.5 14.8 6.3 14.7Q6.2 14.6 6.1 14.5Q5.9 14.4 5.8 14.3Q5.6 14.2 5.5 14.1Q5.3 14.0 5.2 13.9Q5.1 13.8 4.9 13.7Q4.8 13.6 4.6 13.4Q4.5 13.3 4.4 13.2Q4.2 13.1 4.1 13.0Q4.0 12.9 3.8 12.7Q3.7 12.6 3.6 12.5Q3.5 12.4 3.3 12.3Q3.2 12.1 3.1 12.0Q2.9 11.9 2.8 11.8Q2.7 11.7 2.5 11.5Q2.4 11.4 2.3 11.3Q2.2 11.2 2.0 11.1Q1.9 10.9 1.8 10.8Q1.6 10.7 1.5 10.6Q1.4 10.4 1.3 10.3Q1.1 10.2 1.0 10.1Q0.9 10.0 1.0 10.0Q1.2 9.9 1.3 9.8Q1.5 9.7 1.6 9.6Q1.8 9.5 1.9 9.5Q2.1 9.4 2.2 9.3Q2.4 9.2 2.5 9.1Q2.6 9.0 2.8 8.9Q2.9 8.8 3.1 8.7Q3.2 8.5 3.4 8.4Q3.5 8.3 3.6 8.2Q3.8 8.1 3.9 8.0Q4.1 7.9 4.2 7.8Q4.3 7.7 4.5 7.6Q4.6 7.4 4.7 7.3Q4.9 7.2 5.0 7.1Q5.1 7.0 5.3 6.8Q5.4 6.7 5.5 6.6Q5.7 6.5 5.8 6.4Q5.9 6.2 6.0 6.1Q6.2 6.0 6.3 5.9Q6.4 5.8 6.6 5.6Q6.7 5.5 6.8 5.4Q7.0 5.3 7.1 5.2Q7.2 5.1 7.4 5.0Q7.5 4.8 7.7 4.7Q7.8 4.6 7.9 4.5Q8.1 4.4 8.2 4.3Q8.4 4.2 8.5 4.1Q8.7 4.0 8.8 3.9Q9.0 3.8 9.1 3.8Q9.3 3.7 9.4 3.6Q9.6 3.5 9.8 3.4Q9.9 3.3 10.1 3.2Q10.2 3.1 10.4 3.1Q10.5 3.0 10.7 2.9Q10.8 2.8 11.0 2.7Q11.2 2.6 11.3 2.5Q11.5 2.4 11.6 2.3Q11.8 2.3 11.9 2.2Q12.1 2.1 12.2 2.0Q12.3 1.9 12.5 1.8Q12.6 1.7 12.8 1.5Q12.9 1.4 13.1 1.3Q13.2 1.2 13.3 1.1Q13.5 1.0 13.6 0.9Q13.7 0.8 13.8 0.9Q13.9 1.0 14.0 1.0L14.2 1.1" stroke-width="1.0"></path><path d="M4.9 9.0Q5.3 9.2 5.4 9.3Q5.6 9.5 5.7 9.6Q5.8 9.7 5.9 9.8Q6.1 10.0 6.2 10.1Q6.3 10.2 6.4 10.3Q6.6 10.5 6.7 10.6Q6.8 10.7 6.9 10.8Q7.1 11.0 7.2 11.1Q7.3 11.2 7.4 11.3Q7.6 11.4 7.7 11.6Q7.8 11.7 8.0 11.8Q8.1 11.9 8.2 12.0Q8.4 12.2 8.5 12.3Q8.6 12.4 8.8 12.5Q8.9 12.6 9.0 12.7Q9.2 12.8 9.3 12.9Q9.5 13.0 9.6 13.1Q9.7 13.3 9.9 13.4Q10.0 13.5 10.2 13.6Q10.3 13.7 10.4 13.8Q10.6 13.9 10.7 14.0Q10.9 14.1 11.0 14.2Q11.2 14.3 11.3 14.5L11.4 14.6" stroke-width="0.9"></path><path d="M7.5 6.9Q7.7 7.3 7.8 7.5Q7.9 7.6 8.0 7.7Q8.1 7.9 8.3 8.0Q8.4 8.1 8.5 8.2Q8.6 8.4 8.8 8.5Q8.9 8.6 9.0 8.7Q9.2 8.8 9.3 8.9Q9.5 9.0 9.6 9.1Q9.7 9.3 9.9 9.4Q10.0 9.4 10.2 9.5Q10.3 9.6 10.5 9.7Q10.7 9.8 10.8 9.9Q11.0 10.0 11.1 10.1Q11.3 10.2 11.4 10.3Q11.6 10.4 11.7 10.5Q11.9 10.5 12.1 10.6Q12.2 10.7 12.4 10.8Q12.5 10.9 12.6 11.0Q12.8 11.1 12.9 11.3Q13.1 11.4 13.2 11.5Q13.3 11.6 13.5 11.7Q13.6 11.8 13.7 12.0Q13.8 12.1 13.9 12.1L14.0 12.2" stroke-width="0.9"></path><path d="M10.4 5.1Q10.5 5.3 10.6 5.4Q10.8 5.5 10.9 5.7Q11.1 5.8 11.2 5.9Q11.3 6.0 11.5 6.1Q11.6 6.2 11.7 6.3Q11.9 6.4 12.0 6.6Q12.1 6.7 12.3 6.8Q12.4 6.9 12.5 7.0Q12.7 7.2 12.8 7.3Q13.0 7.4 13.1 7.5Q13.2 7.6 13.4 7.7Q13.5 7.9 13.6 8.0Q13.8 8.1 13.9 8.2Q14.0 8.3 14.2 8.4Q14.3 8.5 14.5 8.7Q14.6 8.8 14.7 8.9Q14.9 9.0 15.0 9.1Q15.2 9.2 15.3 9.3Q15.4 9.4 15.6 9.5Q15.7 9.6 15.9 9.8Q16.0 9.9 16.1 10.0Q16.3 10.1 16.4 10.2Q16.6 10.3 16.7 10.5L16.8 10.6" stroke-width="0.9"></path><path d="M12.5 2.9Q12.6 3.0 12.8 3.1Q12.9 3.2 13.1 3.3Q13.2 3.4 13.4 3.5Q13.5 3.6 13.7 3.7Q13.8 3.8 14.0 3.9Q14.1 4.0 14.3 4.1Q14.4 4.2 14.6 4.3Q14.7 4.4 14.9 4.5Q15.0 4.6 15.1 4.7Q15.3 4.8 15.4 5.0Q15.6 5.1 15.7 5.2Q15.9 5.3 16.0 5.4Q16.1 5.5 16.3 5.6Q16.4 5.7 16.5 5.8Q16.7 5.9 16.8 6.1Q16.9 6.2 17.1 6.3Q17.2 6.4 17.3 6.5Q17.5 6.7 17.6 6.8Q17.7 6.9 17.9 7.0Q18.0 7.1 18.1 7.3Q18.2 7.4 18.4 7.5Q18.5 7.7 18.6 7.8Q18.7 7.9 18.9 8.0L19.0 8.1" stroke-width="0.9"></path><g opacity="0.3" stroke-width="0.7" transform="translate(.25 .2)"><path d="M5.3 9.1Q5.4 9.1 5.6 9.2Q5.7 9.3 5.9 9.4Q6.0 9.5 6.2 9.5Q6.4 9.6 6.5 9.7Q6.7 9.8 6.9 9.9Q7.0 9.9 7.2 10.0Q7.3 10.1 7.5 10.2Q7.6 10.3 7.7 10.4Q7.9 10.6 8.0 10.7Q8.1 10.8 8.2 10.9Q8.4 11.1 8.5 11.2Q8.6 11.4 8.7 11.5Q8.8 11.6 8.9 11.8Q9.0 11.9 9.1 12.1Q9.2 12.2 9.3 12.4Q9.4 12.5 9.5 12.7Q9.6 12.8 9.7 13.0Q9.9 13.1 10.0 13.2Q10.1 13.4 10.2 13.5Q10.3 13.6 10.5 13.7Q10.6 13.9 10.8 14.0Q10.9 14.1 11.0 14.2Q11.2 14.3 11.3 14.3L11.4 14.4"></path><path d="M8.2 6.8Q8.3 6.9 8.4 7.0Q8.5 7.1 8.7 7.2Q8.8 7.4 8.9 7.5Q9.0 7.6 9.1 7.8Q9.3 7.9 9.4 8.1Q9.5 8.2 9.6 8.3Q9.7 8.5 9.8 8.6Q9.9 8.8 10.0 8.9Q10.1 9.1 10.2 9.2Q10.3 9.4 10.4 9.5Q10.5 9.7 10.7 9.8Q10.8 9.9 10.9 10.1Q11.0 10.2 11.2 10.3Q11.3 10.4 11.5 10.5Q11.6 10.6 11.7 10.7Q11.9 10.8 12.1 10.9Q12.2 11.0 12.4 11.1Q12.5 11.1 12.7 11.2Q12.9 11.3 13.0 11.4Q13.2 11.5 13.4 11.5Q13.5 11.6 13.7 11.7Q13.9 11.8 14.0 11.9Q14.2 12.0 14.3 12.0L14.3 12.1"></path><path d="M10.3 4.7Q10.4 4.8 10.5 4.9Q10.7 5.0 10.8 5.1Q11.0 5.2 11.1 5.3Q11.2 5.4 11.4 5.5Q11.5 5.6 11.7 5.8Q11.8 5.9 11.9 6.0Q12.0 6.1 12.2 6.3Q12.3 6.4 12.4 6.5Q12.5 6.6 12.7 6.8Q12.8 6.9 12.9 7.1Q13.0 7.2 13.1 7.3Q13.3 7.5 13.4 7.6Q13.5 7.7 13.6 7.9Q13.7 8.0 13.9 8.1Q14.0 8.3 14.1 8.4Q14.2 8.5 14.4 8.6Q14.5 8.8 14.6 8.9Q14.7 9.0 14.9 9.2Q15.0 9.3 15.1 9.4Q15.2 9.5 15.4 9.7Q15.5 9.8 15.6 9.9Q15.8 10.0 15.9 10.1Q16.0 10.3 16.0 10.3L16.1 10.4"></path><path d="M12.1 3.1Q12.3 3.2 12.5 3.3Q12.7 3.4 12.9 3.4Q13.0 3.5 13.2 3.6Q13.4 3.6 13.5 3.7Q13.7 3.8 13.9 3.9Q14.0 4.0 14.2 4.1Q14.3 4.2 14.5 4.3Q14.6 4.4 14.7 4.5Q14.9 4.6 15.0 4.7Q15.1 4.9 15.2 5.0Q15.4 5.1 15.5 5.3Q15.6 5.4 15.7 5.5Q15.8 5.7 15.9 5.8Q16.1 5.9 16.2 6.1Q16.3 6.2 16.4 6.3Q16.5 6.5 16.7 6.6Q16.8 6.7 16.9 6.8Q17.1 6.9 17.2 7.0Q17.4 7.1 17.5 7.2Q17.7 7.3 17.8 7.4Q18.0 7.5 18.1 7.6Q18.3 7.7 18.4 7.8Q18.6 7.9 18.6 8.0L18.7 8.1"></path></g>`;
@@ -4573,9 +4583,9 @@
       async function showNotEnoughTokens(need, have, opts = {}) {
         const w = walletStatus;
         const gap = Math.max(1, need - have);
-        const fit = walletPacks(w).find(p => p.tokens >= gap);
-        const look = fit ? packLook(fit) : null;
-        const price = fit ? fit.price : ((w && w.lifetime_price) || 299);
+        const fit = walletPacks(w).find(p => (p.totalTokens || p.tokens) >= gap);
+        const look = fit ? packLook({ ...fit, tokens: fit.totalTokens || fit.tokens }) : null;
+        const price = fit ? fit.price : effectiveLifetimePrice(w);
         const name = fit ? look.name : bt('สมุดไม่มีวันหมด', 'Endless notebook');
         const fewer = opts.fewer && have > 0;
         const r = await billingDialog(`
@@ -4589,7 +4599,7 @@
               ${hlIcon(fit ? look.icon : 'nb-infinite', 40, '#1D1D1F', 'shrink-0')}
               <div class="flex-1 min-w-0 flex flex-col gap-0.5">
                 <span class="text-[15px] font-semibold">${bt(`${name} ก็พอแล้ว`, `${name} is enough`)}</span>
-                <span class="text-xs text-[#6E6E73]">${fit ? `${SHEETS(fit.tokens)} · ${satangText(fit)}` : bt('ใช้ได้ไม่จำกัดตลอดชีวิต', 'Unlimited, for life')}</span>
+                <span class="text-xs text-[#6E6E73]">${fit ? `${fit.bonus > 0 ? bt(`บิลแรก ${fit.tokens}+${fit.bonus} แผ่น`, `1st order ${fit.tokens}+${fit.bonus} sheets`) : SHEETS(fit.tokens)} · ${satangText({ ...fit, tokens: fit.totalTokens || fit.tokens })}` : bt('ใช้ได้ไม่จำกัดตลอดชีวิต', 'Unlimited, for life')}</span>
               </div>
               <span class="text-lg font-bold">฿${price}</span>
             </div>
@@ -4912,35 +4922,161 @@
         }
       }
 
+      // ---- Promo 1: 24h First-Font Milestone Offer (฿199 lifetime) & Promo 2: First-Purchase Bonus (+7 sheets on ฿29 pack) ----
+      const FIRST_PURCHASE_BONUS = 7;
+      function isFirstPurchaseEligible(w) {
+        return Boolean(w && !w.is_lifetime && !w.has_paid_before);
+      }
+      function getMilestoneOfferRemainingMs(w) {
+        if (!w || w.is_lifetime || !w.milestone_offer_until) return 0;
+        const ms = new Date(w.milestone_offer_until).getTime() - Date.now();
+        return Number.isFinite(ms) && ms > 0 ? ms : 0;
+      }
+      function formatOfferCountdown(ms) {
+        const totalSec = Math.max(0, Math.floor(ms / 1000));
+        const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+        const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+        const s = String(totalSec % 60).padStart(2, '0');
+        return `${h}:${m}:${s}`;
+      }
+      function effectiveLifetimePrice(w) {
+        const full = (w && w.lifetime_price_full) || 249;
+        if (w && typeof w.lifetime_price === 'number' && w.lifetime_price > 0) {
+          if (getMilestoneOfferRemainingMs(w) > 0) return Math.min(w.lifetime_price, 199);
+          return w.lifetime_price;
+        }
+        return getMilestoneOfferRemainingMs(w) > 0 ? 199 : full;
+      }
+      function effectiveLifetimeFullPrice(w) {
+        return Math.max((w && w.lifetime_price_full) || 249, effectiveLifetimePrice(w));
+      }
+
+      let __milestoneChecking = false;
+      async function maybeTriggerFirstFontMilestone() {
+        if (__milestoneChecking || !currentUser) return;
+        const w = walletStatus;
+        if (w && (w.is_lifetime || w.milestone_offer_until)) return;
+        const seenKey = 'linelux_milestone_seen_' + currentUser.id;
+        try { if (localStorage.getItem(seenKey) === '1') return; } catch (_) {}
+        const proj = getActiveProject && getActiveProject();
+        if (!proj || proj.fontType === 'ttf') return;
+        const glyphs = proj.glyphs || {};
+        const drawnCount = Object.values(glyphs).filter(g => getValidInstances(g).length > 0).length;
+        // Trigger when user completes at least 1 full script set (e.g. 44 Thai consonants or 26 English letters >= 26 drawn in a completed category, or >= 44 total glyphs)
+        let fullScriptDone = drawnCount >= 44;
+        if (!fullScriptDone && Array.isArray(CATEGORIES)) {
+          for (const cat of CATEGORIES) {
+            if (cat.id === 'thai_consonants' || cat.id === 'english_upper' || cat.id === 'english_lower') {
+              const chars = cat.chars || [];
+              if (chars.length >= 26 && chars.every(ch => getValidInstances(glyphs[ch.codePointAt(0)]).length > 0)) {
+                fullScriptDone = true;
+                break;
+              }
+            }
+          }
+        }
+        if (!fullScriptDone) return;
+        __milestoneChecking = true;
+        try {
+          try { localStorage.setItem(seenKey, '1'); } catch (_) {}
+          let untilIso = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+          if (supabaseClient) {
+            try {
+              const { data, error } = await supabaseClient.rpc('unlock_milestone_offer');
+              if (!error && data && data.milestone_offer_until) {
+                untilIso = data.milestone_offer_until;
+                setWalletFromRpc(data);
+              }
+            } catch (e) { noteErr(e, 'unlock_milestone_offer'); }
+          }
+          if (!walletStatus) walletStatus = {};
+          walletStatus.milestone_offer_until = untilIso;
+          walletStatus.lifetime_price = Math.min(walletStatus.lifetime_price || 249, 199);
+          walletStatus.lifetime_price_full = Math.max(walletStatus.lifetime_price_full || 249, 249);
+          await showMilestoneOfferModal();
+        } finally {
+          __milestoneChecking = false;
+        }
+      }
+
+      async function showMilestoneOfferModal() {
+        await waitModalFree();
+        const w = walletStatus || {};
+        const rem = getMilestoneOfferRemainingMs(w);
+        if (rem <= 0 || w.is_lifetime) return;
+        const price = effectiveLifetimePrice(w);
+        const full = effectiveLifetimeFullPrice(w);
+        let timerId = null;
+        const r = await billingDialog(`
+          <div class="flex flex-col items-center gap-4 text-center pt-2">
+            <span class="flex w-16 h-16 rounded-2xl bg-[#1D1D1F] items-center justify-center">${hlIcon('nb-infinite', 40, '#FFFFFF')}</span>
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5F5F7] text-[11px] font-semibold text-[#1D1D1F]">
+              <span>${bt('ข้อเสนอพิเศษ 24 ชม.', '24-hour milestone offer')}</span>
+              <span>·</span>
+              <span data-ms-countdown class="font-mono">${formatOfferCountdown(rem)}</span>
+            </div>
+            <div class="space-y-1.5">
+              <h2 class="text-[19px] font-bold tracking-tight">${bt('ลายมือชุดแรกของคุณพร้อมแล้ว!', 'Your first handwriting set is ready!')}</h2>
+              <p class="text-xs sm:text-sm text-[#424245] leading-relaxed">${bt(`ฉลองเขียนครบชุดแรก ปลดล็อกสมุดไม่มีวันหมดภายใน 24 ชม. แค่ ฿${price} (จาก ฿${full}) ส่งออกได้ไม่อั้นตลอดชีวิต`, `Celebrate your first font set — unlock Endless Notebook for ฿${price} (was ฿${full}) within 24 hours.`)}</p>
+            </div>
+            <div class="w-full flex flex-col gap-2 pt-1">
+              <button type="button" data-bd="unlock" class="${BD_BTN_MAIN}">${bt(`ปลดล็อกสมุดไม่มีวันหมด · ฿${price}`, `Unlock Endless Notebook · ฿${price}`)}</button>
+              <button type="button" data-bd="later" class="${BD_BTN_SUB}">${bt('ไว้ทีหลัง', 'Maybe later')}</button>
+            </div>
+          </div>`, (card) => {
+          const cd = card.querySelector('[data-ms-countdown]');
+          timerId = setInterval(() => {
+            const left = getMilestoneOfferRemainingMs(walletStatus);
+            if (!cd || !document.body.contains(cd) || left <= 0) { clearInterval(timerId); return; }
+            cd.textContent = formatOfferCountdown(left);
+          }, 1000);
+        });
+        if (timerId) clearInterval(timerId);
+        if (r === 'unlock') openCheckoutConfirm('infinity', null, walletStatus || w);
+      }
+
       function walletPacks(w) {
         const p = (w && Array.isArray(w.packages) && w.packages.length) ? w.packages : [
-          { id: 'tok_60', tokens: 60, price: 49 }, { id: 'tok_150', tokens: 150, price: 99 }, { id: 'tok_400', tokens: 400, price: 199 }];
-        return p.map((x, i) => ({ ...x, badge: i === 1 ? bt('ยอดนิยม', 'Popular') : i === 2 ? bt('คุ้มสุด', 'Best value') : '' }));
+          { id: 'tok_18', tokens: 18, price: 29 }, { id: 'tok_40', tokens: 40, price: 59 }, { id: 'tok_100', tokens: 100, price: 129 }];
+        const firstBonus = isFirstPurchaseEligible(w);
+        return p.map((x, i) => {
+          const bonus = (i === 0 && firstBonus) ? FIRST_PURCHASE_BONUS : 0;
+          const totalTokens = x.tokens + bonus;
+          return {
+            ...x,
+            bonus,
+            totalTokens,
+            badge: (i === 0 && bonus > 0) ? bt(`บิลแรก +${bonus}`, `1st +${bonus}`) : i === 1 ? bt('ยอดนิยม', 'Popular') : i === 2 ? bt('คุ้มสุด', 'Best value') : ''
+          };
+        });
       }
 
       // Shows what the purchase gives before going to Stripe. kind: 'pack' | 'infinity'
       async function openCheckoutConfirm(kind, pack, w) {
         const inf = kind === 'infinity';
-        const price = inf ? (w.lifetime_price || 299) : pack.price;
-        const sheets = inf ? 0 : pack.tokens;
-        const look = inf ? null : packLook(pack);
+        const price = inf ? effectiveLifetimePrice(w) : pack.price;
+        const fullPrice = inf ? effectiveLifetimeFullPrice(w) : pack.price;
+        const bonus = inf ? 0 : (pack.bonus || 0);
+        const sheets = inf ? 0 : (pack.totalTokens || pack.tokens);
+        const look = inf ? null : packLook({ ...pack, tokens: sheets });
         const perks = inf ? [
           bt('ส่งออก PDF, PNG และไฟล์ฟอนต์ไม่จำกัด', 'Unlimited PDF, PNG and font exports'),
           bt('ผสมลายมือกี่ชุดก็ได้ในไฟล์เดียว', 'Mix any number of handwriting sets'),
           bt('ซิงก์ไฟล์ PDF ข้ามเครื่องได้', 'PDFs sync across your devices'),
-          bt('ไม่ต้องรอหยิบกระดาษรายวันอีก', 'No more daily check-ins')
+          bt('จ่ายครั้งเดียว ไม่ต้องเติมกระดาษเพิ่มอีก', 'Pay once, never buy paper packs again')
         ] : [
+          ...(bonus > 0 ? [bt(`โบนัสเติมเงินครั้งแรก แถมฟรีเพิ่ม +${bonus} แผ่น (รวม ${sheets} แผ่น)`, `First-purchase bonus: +${bonus} free sheets (${sheets} total)`)] : []),
           bt('กระดาษไม่มีวันหมดอายุ ใช้เมื่อไหร่ก็ได้', 'Paper never expires — use it any time'),
           bt('ใช้ได้กับ PDF, PNG และไฟล์ฟอนต์', 'Works for PDF, PNG and font files')
         ];
-        const strike = inf && w.lifetime_price_full && w.lifetime_price < w.lifetime_price_full
-          ? `<span class="text-sm text-[#6E6E73] line-through mr-2">฿${w.lifetime_price_full}</span>` : '';
+        const strike = inf && fullPrice > price
+          ? `<span class="text-sm text-[#6E6E73] line-through mr-2">฿${fullPrice}</span>` : '';
         const r = await billingDialog(`
           <div class="flex flex-col gap-[22px]">
             <div class="flex flex-col items-center gap-2 pt-2 text-center">
               ${hlIcon(inf ? 'nb-infinite' : look.icon, 64, '#1D1D1F')}
               <div class="flex items-baseline gap-1.5"><span class="text-[44px] font-bold tracking-tighter leading-none">${inf ? '∞' : '+' + sheets}</span>${inf ? '' : `<span class="text-[15px] text-[#6E6E73]">${bt('แผ่น', 'sheets')}</span>`}</div>
-              <h2 class="text-sm font-medium text-[#424245]">${inf ? bt('จ่ายครั้งเดียว ใช้เต็มที่ตลอดชีวิต', 'Pay once, use it for life') : `${look.name} · ${satangText(pack)}`}</h2>
+              <h2 class="text-sm font-medium text-[#424245]">${inf ? bt('จ่ายครั้งเดียว ใช้เต็มที่ตลอดชีวิต', 'Pay once, use it for life') : `${look.name}${bonus > 0 ? bt(` (${pack.tokens}+${bonus} แผ่น)`, ` (${pack.tokens}+${bonus} sheets)`) : ''} · ${satangText({ ...pack, tokens: sheets })}`}</h2>
             </div>
             <div class="flex flex-col gap-3 p-4 bg-[#F5F5F7] rounded-[18px]">
               <span class="text-xs font-semibold text-[#6E6E73]">${bt('สิ่งที่จะได้รับ', "What you get")}</span>
@@ -4992,9 +5128,9 @@
               ${p.badge ? `<span class="absolute -top-2.5 left-2 sm:left-3 z-10 px-1.5 sm:px-2 py-0.5 rounded-full bg-[#1D1D1F] text-white text-[10px] font-semibold whitespace-nowrap">${p.badge}</span>` : ''}
               ${hlIcon(look.icon, 30, '#1D1D1F')}
               <span class="mt-1.5 text-xs sm:text-sm font-semibold truncate w-full">${look.name}</span>
-              <span class="text-[11px] sm:text-xs text-[#6E6E73] truncate w-full">${SHEETS(p.tokens)}</span>
+              <span class="text-[11px] sm:text-xs text-[#6E6E73] truncate w-full">${p.bonus > 0 ? bt(`${p.tokens}+${p.bonus} แผ่น`, `${p.tokens}+${p.bonus} sheets`) : SHEETS(p.tokens)}</span>
               <span class="mt-1.5 text-[15px] sm:text-[17px] font-semibold">฿${p.price}</span>
-              <span class="text-[10px] sm:text-[11px] text-[#6E6E73] leading-tight break-words">${satangText(p)}</span>
+              <span class="text-[10px] sm:text-[11px] text-[#6E6E73] leading-tight break-words">${satangText({ ...p, tokens: p.totalTokens || p.tokens })}</span>
               ${on ? UI_INK_SVGS.hand_select_frame : ''}
             </button>`;
         }).join('');
@@ -5013,10 +5149,7 @@
                   <span class="text-xs text-[#6E6E73]">${isFree ? bt('กระดาษเหลือ', 'Paper left') : bt('สมุดไม่มีวันหมด', 'Endless notebook')}</span>
                   <div class="flex items-baseline gap-1.5"><span class="text-[44px] sm:text-[54px] ${isFree ? 'font-bold' : 'font-light'} tracking-tighter leading-none" data-token-total>${walletTotalHtml(w)}</span>${isFree ? `<span class="text-sm text-[#6E6E73]">${bt('แผ่น', 'sheets')}</span>` : ''}</div>
                 </div>
-                ${isFree ? `<button type="button" id="bmGift" ${claimed ? 'disabled' : ''} aria-label="${claimed ? nextClaimLabel() : bt('รับกระดาษฟรีวันนี้', "Get today's free paper")}" class="shrink-0 h-[50px] pl-3 pr-3.5 rounded-2xl flex items-center gap-2 text-left transition-colors ${claimed ? 'bg-[#F5F5F7] cursor-default' : 'bg-white border-[1.5px] border-[#1D1D1F] hover:bg-[#F5F5F7]'}">
-                  ${hlIcon('paper-free', 22, claimed ? '#AEAEB2' : '#1D1D1F')}
-                  <span class="flex flex-col gap-px"><span class="text-xs sm:text-sm font-semibold ${claimed ? 'text-[#8E8E93]' : ''}">${claimed ? bt('รับแล้ววันนี้', 'Taken today') : bt('รับกระดาษฟรี', 'Free paper')}</span><span class="text-[11px] text-[#6E6E73]">${claimed ? bt('พรุ่งนี้มาใหม่', 'Back tomorrow') : bt(`วันนี้ +${CHECKIN_DAY_AMOUNT(checkinToday(w))} แผ่น`, `+${CHECKIN_DAY_AMOUNT(checkinToday(w))} today`)}</span></span>
-                </button>` : ''}
+
               </div>
               ${isFree ? `
               <div class="flex flex-col gap-2.5 min-w-0">
@@ -5028,14 +5161,17 @@
                 <div class="flex items-center gap-3 min-w-0 flex-1">
                   <span aria-hidden="true" class="w-10 h-10 shrink-0 rounded-xl bg-[#1D1D1F] flex items-center justify-center">${hlIcon('nb-infinite', 26, '#FFFFFF')}</span>
                   <div class="flex flex-col gap-0.5 min-w-0">
-                    <span class="text-sm font-semibold truncate">${bt('สมุดไม่มีวันหมด', 'Endless notebook')}</span>
-                    <span class="text-[11px] text-[#6E6E73] leading-snug">${bt('จ่ายครั้งเดียว ใช้เต็มที่ตลอดชีวิต', 'Pay once, use it for life')}</span>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-sm font-semibold truncate">${bt('สมุดไม่มีวันหมด', 'Endless notebook')}</span>
+                      ${getMilestoneOfferRemainingMs(w) > 0 ? `<span data-bm-countdown class="px-1.5 py-0.5 rounded-full bg-[#1D1D1F] text-white text-[10px] font-mono font-semibold">${formatOfferCountdown(getMilestoneOfferRemainingMs(w))}</span>` : ''}
+                    </div>
+                    <span class="text-[11px] text-[#6E6E73] leading-snug">${getMilestoneOfferRemainingMs(w) > 0 ? bt('ข้อเสนอพิเศษ 24 ชม. หลังเขียนฟอนต์ชุดแรก', '24h first-font milestone price') : bt('จ่ายครั้งเดียว ใช้เต็มที่ตลอดชีวิต', 'Pay once, use it for life')}</span>
                   </div>
                 </div>
-                <button type="button" id="bmInf" class="shrink-0 h-9 px-3.5 rounded-xl border border-[#1D1D1F] bg-white hover:bg-[#F5F5F7] text-xs sm:text-sm font-semibold">฿${w.lifetime_price || 299}</button>
+                <button type="button" id="bmInf" class="shrink-0 h-9 px-3.5 rounded-xl border border-[#1D1D1F] bg-white hover:bg-[#F5F5F7] text-xs sm:text-sm font-semibold">${effectiveLifetimeFullPrice(w) > effectiveLifetimePrice(w) ? `<span class="line-through text-[#8E8E93] font-normal mr-1">฿${effectiveLifetimeFullPrice(w)}</span>` : ''}฿${effectiveLifetimePrice(w)}</button>
               </div>` : `<p class="text-[13px] text-[#424245] -mt-2">${bt('ส่งออกไม่จำกัด · ซิงก์ไฟล์ PDF ข้ามเครื่อง', 'Unlimited exports · PDFs sync across devices')}</p>`}
               <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
-                <span class="flex-1 min-w-0 text-xs text-[#424245] leading-snug">${bt('แชร์แอพให้เพื่อน ได้กระดาษเพิ่มคนละ 20 แผ่น', 'Share the app — you and your friend each get 20 sheets')}</span>
+                <span class="flex-1 min-w-0 text-xs text-[#424245] leading-snug">${bt('ชวนเพื่อนรับ +3 แผ่น · เพื่อนได้ +2 แผ่น และสมุดไม่มีวันหมดราคา ฿199', 'Invite friends for +3 sheets · they get +2 sheets & ฿199 lifetime')}</span>
                 <button type="button" id="bmCopyRef" class="shrink-0 h-9 px-3 rounded-xl bg-[#F5F5F7] hover:bg-[#ECECF0] text-xs font-semibold">${bt('คัดลอกลิงก์', 'Copy link')}</button>
               </div>
               <div class="flex justify-center gap-4 text-[11px] text-[#6E6E73]">
@@ -5047,12 +5183,19 @@
           document.getElementById('bmClose').addEventListener('click', closeModalOverlay);
           card.querySelectorAll('[data-pack]').forEach(b => b.addEventListener('click', () => { sel = b.getAttribute('data-pack'); render(); }));
           requestAnimationFrame(() => hydrateInkStrokes(card, { force: false }));
+          if (window.__bmCdTimer) { clearInterval(window.__bmCdTimer); window.__bmCdTimer = null; }
+          if (getMilestoneOfferRemainingMs(w) > 0) {
+            window.__bmCdTimer = setInterval(() => {
+              const el = card.querySelector('[data-bm-countdown]');
+              const left = getMilestoneOfferRemainingMs(w);
+              if (!el || !document.body.contains(el) || left <= 0) { clearInterval(window.__bmCdTimer); window.__bmCdTimer = null; return; }
+              el.textContent = formatOfferCountdown(left);
+            }, 1000);
+          }
           const buy = document.getElementById('bmBuy');
           if (buy) buy.addEventListener('click', () => openCheckoutConfirm('pack', packs.find(p => p.id === sel) || packs[0], w));
           const inf = document.getElementById('bmInf');
           if (inf) inf.addEventListener('click', () => openCheckoutConfirm('infinity', null, w));
-          const gift = document.getElementById('bmGift');
-          if (gift && !claimed) gift.addEventListener('click', () => claimDailyTokens());
           document.getElementById('bmCopyRef').addEventListener('click', async () => {
             if (!w.referral_code) {
               showToast(bt('ยังไม่มีรหัสแนะนำ ลองรีเฟรชหน้าเว็บแล้วกดใหม่นะ', 'Referral code not ready yet — please refresh'));
@@ -5114,7 +5257,7 @@
             setWalletFromRpc(data);
             await fetchWalletStatus(true);
             refreshPlanBadges();
-            showPaperReward({ kind: 'friend', add: data.bonus || 20, icon: 'sheet', title: bt('ได้กระดาษจากเพื่อน', 'Paper from a friend'), sub: bt('ขอบคุณที่มาตามลิงก์ชวนนะ', 'Thanks for joining with an invite link') });
+            showPaperReward({ kind: 'friend', add: data.bonus || 2, icon: 'sheet', title: bt('ได้กระดาษจากเพื่อน', 'Paper from a friend'), sub: bt('รับฟรี +2 แผ่น พร้อมสิทธิ์สมุดไม่มีวันหมดราคา ฿199', 'Got +2 sheets plus special ฿199 lifetime pricing') });
           }
         } catch (e) {
           noteErr(e, 'claim_referral');   // network/server problem → keep it and try next time
@@ -5194,7 +5337,6 @@
         await claimPendingReferral();
         refreshPlanBadges();
         if (pendingWelcome > 0) { const n = pendingWelcome; pendingWelcome = 0; await showWelcomeModal(n); }
-        await autoCheckIn();
         await celebrateNewPayments();
       }
 
@@ -5202,7 +5344,7 @@
       let lastResumeCheck = 0;
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState !== 'visible' || !currentUser) return;
-        if (autoCheckinDay && autoCheckinDay !== todayKeyTH()) fetchWalletStatus(true).then(() => autoCheckIn());
+        // Daily check-in removed
         if (Date.now() - lastResumeCheck > 5000) { lastResumeCheck = Date.now(); celebrateNewPayments(); }
       });
 
@@ -5346,20 +5488,7 @@
             </div>
             <div aria-hidden="true" class="w-24 shrink-0 flex items-end justify-center">${pile}</div>
           </div>`;
-        if (!isFree) return tokenCard;
-        const day = checkinToday(w);
-        const nextAmt = day === 7 ? 3 : CHECKIN_DAY_AMOUNT(day + 1);
-        const checkin = `
-          <div class="flex-1 rounded-[20px] bg-white border border-[#E5E5EA] px-5 py-[18px] flex flex-col gap-3.5">
-            <span class="text-[15px] font-semibold">${th ? `เช็คอินต่อเนื่องวันที่ ${day}` : `Check-in streak: day ${day}`}</span>
-            ${checkinGridHtml(day, claimed, !claimed, 76)}
-            ${claimed ? `
-            <div class="h-[46px] rounded-[14px] bg-[#F5F5F7] flex items-center justify-center gap-2 text-[13px] text-[#424245]">
-              ${CHECK_SM(16)}${day === 7 ? (th ? 'ครบ 7 วันแล้ว พรุ่งนี้เริ่มรอบใหม่' : 'Week complete — a new round starts tomorrow') : (th ? `หยิบแล้ววันนี้ · พรุ่งนี้มีอีก ${nextAmt} แผ่น` : `Taken today · ${nextAmt} more tomorrow`)}
-            </div>` : `
-            <button type="button" data-home-claim class="h-[46px] rounded-[14px] bg-[#1D1D1F] hover:bg-black text-white text-[15px] font-semibold">${th ? `หยิบกระดาษ ${CHECKIN_DAY_AMOUNT(day)} แผ่น` : `Take ${CHECKIN_DAY_AMOUNT(day)} sheets`}</button>`}
-          </div>`;
-        return tokenCard + checkin;
+        return tokenCard;
       }
 
       function wireHomeTokenCards(root) {
@@ -10804,6 +10933,7 @@ ${isGuest ? `
                 : 'Your fonts, documents, trash and cloud account will be deleted. This cannot be undone. Export your fonts as JSON first if you want to keep them.'}</p>
               <p class="text-xs text-[#1D1D1F]">${state.lang === 'th' ? 'พิมพ์อีเมลของคุณเพื่อยืนยัน' : 'Type your email to confirm'}: <b>${escHtml(email)}</b></p>
               <input id="delAccEmailInp" type="email" autocomplete="off" autocapitalize="off" class="w-full px-3 py-2 rounded-xl border border-[#D2D2D7] text-sm outline-none focus:border-red-600" />
+              <p id="delAccErr" class="hidden text-xs text-red-600 leading-snug"></p>
               <div class="flex justify-end gap-2 pt-1">
                 <button id="delAccCancel" type="button" class="px-4 py-2 rounded-xl border border-[#E5E5EA] text-xs font-medium">${state.lang === 'th' ? 'ยกเลิก' : 'Cancel'}</button>
                 <button id="delAccGo" type="button" disabled class="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-medium disabled:opacity-40">${state.lang === 'th' ? 'ลบถาวร' : 'Delete forever'}</button>
@@ -10841,10 +10971,18 @@ ${isGuest ? `
               showToast(state.lang === 'th' ? 'ลบบัญชีและข้อมูลเรียบร้อยแล้ว' : 'Your account and data were deleted');
             } catch (e) {
               noteErr(e, 'delete-account');
-              const missing = /delete_my_account|PGRST202|function/i.test(String((e && (e.message || e.code)) || ''));
+              const rawMsg = String((e && (e.message || e.details || e.code)) || '');
+              const missing = /PGRST202|42883|Could not find the function/i.test(rawMsg + ' ' + String((e && e.code) || ''));
+              const errEl = document.getElementById('delAccErr');
+              if (errEl) {
+                errEl.textContent = missing
+                  ? (state.lang === 'th' ? 'ยังไม่พบฟังก์ชัน delete_my_account ใน Supabase (ลองรัน SQL และรีโหลด schema)' : 'Function delete_my_account not found in Supabase schema cache.')
+                  : ((state.lang === 'th' ? 'ลบไม่สำเร็จ: ' : 'Delete failed: ') + (rawMsg || 'Unknown error'));
+                errEl.classList.remove('hidden');
+              }
               showToast(state.lang === 'th'
-                ? (missing ? 'ระบบลบบัญชียังไม่พร้อม ส่งอีเมลขอลบได้ที่ chin101918@gmail.com' : 'ลบไม่สำเร็จ ลองใหม่อีกครั้ง หรือส่งอีเมลขอลบ')
-                : (missing ? 'Self-delete is not available yet. Email chin101918@gmail.com' : 'Could not delete. Try again or email us.'));
+                ? (missing ? 'ยังไม่พบฟังก์ชันลบบัญชีใน Supabase (ลองรีโหลด schema)' : ('ลบไม่สำเร็จ: ' + (rawMsg || 'ลองใหม่อีกครั้ง')))
+                : (missing ? 'Delete function not found in Supabase schema.' : ('Could not delete: ' + (rawMsg || 'Please try again.'))));
               go.disabled = false;
               go.textContent = state.lang === 'th' ? 'ลบถาวร' : 'Delete forever';
             }
@@ -10862,7 +11000,7 @@ ${isGuest ? `
 
 
       }
-      const UI_INK_SVGS = {"doodle_home_bang": "<svg aria-hidden=\"true\" fill=\"none\" height=\"40\" viewBox=\"0 0 14 40\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"3.1\" style=\"position:absolute;pointer-events:none;overflow:visible;left:calc(100% + 2px);top:-13px\" width=\"14\"><path d=\"M7.5 2.2Q7.2 4.2 7.2 5.2Q7.2 6.1 7.4 7.1Q7.6 8.1 7.7 9.1Q7.8 10.1 7.8 11Q7.9 12 7.9 13Q7.9 14 7.8 14.9Q7.6 15.9 7.8 16.8Q7.9 17.8 8 18.7Q8.1 19.6 7.8 20.6Q7.6 21.5 7.5 22.4Q7.5 23.4 7.3 24.3Q7.2 25.2 7.3 26.2Q7.5 27.1 7.3 28.1Q7.1 29 7.1 29\"></path><path d=\"M6.9 37.2Q6 36.5 6.9 35.7Q8 35.3 8.3 36.3Q8.3 37.5 6.9 37.2\"></path></svg>", "doodle_library": "<svg aria-hidden=\"true\" fill=\"none\" height=\"28\" viewBox=\"0 0 28 28\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2.5\" style=\"position:absolute;pointer-events:none;overflow:visible;left:calc(100% + 7px);top:-1px\" width=\"28\"><path d=\"M1.8 6.8Q3.4 6.9 4.2 6.6Q5.1 6.3 5.9 6.1Q6.7 5.9 7.5 6.1Q8.3 6.3 9.1 6.3Q9.9 6.4 10.8 6.4Q11.6 6.4 12.4 6.2Q13.2 6 14 6.1Q14.8 6.1 15.6 6.1Q16.4 6.1 17.3 6Q18.1 6 18.9 5.8Q19.7 5.6 20.5 5.6Q21.3 5.6 22.1 5.6Q22.9 5.5 23.8 5.6Q24.6 5.7 25.2 5.7Q25.8 5.6 25.7 6.6Q25.7 7.5 25.8 8.4Q25.9 9.3 26.2 10.3Q26.4 11.2 25.6 11.3Q24.8 11.5 23.9 11.6Q23.1 11.8 22.3 11.9Q21.5 12 20.6 11.9Q19.8 11.8 19 11.8Q18.1 11.8 17.3 11.8Q16.5 11.8 15.7 11.6Q14.8 11.4 14 11.4Q13.2 11.4 12.3 11.4Q11.5 11.5 10.7 11.6Q9.9 11.8 9 11.9Q8.2 12.1 7.4 12.1Q6.6 12.1 5.7 12.2Q4.9 12.3 4.1 12.2Q3.3 12.1 2.6 12Q2 11.8 2.1 10.8Q2.2 9.8 2.1 8.8Q2 7.8 2.1 6.8Q2.2 5.8 2.2 5.8\"></path><path d=\"M4 12.2Q3.9 13.9 4 14.7Q4.1 15.6 4 16.4Q4 17.3 3.9 18.2Q3.9 19 4.1 19.8Q4.3 20.7 4.5 21.5Q4.7 22.4 4.4 23.2Q4.2 24.1 4.2 24.9Q4.2 25.6 5 25.6Q5.9 25.5 6.7 25.8Q7.5 26.1 8.4 26Q9.2 26 10 26.1Q10.9 26.3 11.7 26.2Q12.5 26.1 13.4 26.2Q14.2 26.2 15 26.1Q15.9 25.9 16.7 26Q17.5 26.1 18.4 26.2Q19.2 26.4 20 26.4Q20.9 26.3 21.7 26.4Q22.5 26.5 23.4 26.3Q24.3 26.2 24.1 25.3Q24 24.4 24.1 23.5Q24.3 22.7 24.3 21.8Q24.4 20.9 24.3 20Q24.2 19.1 24 18.2Q23.9 17.3 24.1 16.4Q24.4 15.6 24.4 14.7Q24.4 13.8 24.4 12.9Q24.4 12 24.4 12\"></path><path d=\"M10.8 18.3Q12.4 18.1 13.3 18.1Q14.1 18.1 14.9 18Q15.7 17.9 16.6 18Q17.4 18.1 17.4 18.1\"></path></svg>", "doodle_studio": "<svg aria-hidden=\"true\" fill=\"none\" height=\"40\" viewBox=\"0 0 28 40\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"3.4\" style=\"position: absolute; pointer-events: none; overflow: visible; top: -15px; left: calc(100% + 2px)\" width=\"28\"><path d=\"M1 14.6Q1.2 12.7 1.3 11.8Q1.3 10.8 1.3 9.9Q1.3 8.9 1.2 8Q1.2 7.1 1.3 6.1Q1.4 5.2 1.5 4.2Q1.6 3.3 1.5 2.3Q1.4 1.4 2 2Q2.6 2.7 3.3 3.2Q4 3.8 4.7 4.3Q5.4 4.9 6 5.5Q6.6 6.2 7.2 6.9Q7.7 7.6 8.4 8.1Q9.1 8.7 9.7 9.4Q10.2 10.1 10.7 10.7Q11.3 11.3 11.9 10.7Q12.5 10.1 13.1 9.5Q13.8 8.8 14.6 8.5Q15.4 8.1 16.1 7.6Q16.8 7.1 17.5 6.6Q18.2 6.1 18.8 5.5Q19.5 4.9 20.1 4.3Q20.8 3.7 20.4 4.5Q19.9 5.3 19.4 6Q18.9 6.8 18.6 7.6Q18.2 8.4 17.6 9.1Q16.9 9.8 16.5 10.6Q16.1 11.4 15.8 12.2Q15.4 13 14.8 13.7Q14.3 14.4 13.9 15.3Q13.6 16.1 13 16.8Q12.4 17.5 12 18.3Q11.6 19.1 11.1 19.8Q10.6 20.6 10.2 21.4Q9.8 22.1 10.7 22Q11.5 21.8 12.4 21.6Q13.2 21.4 14.1 21.1Q14.9 20.9 15.8 20.9Q16.7 20.9 17.6 20.7Q18.4 20.5 19.3 20.4Q20.2 20.4 21.1 20.1Q21.9 19.9 22.8 19.9Q23.7 19.9 24.5 19.6Q25.2 19.2 24.5 19.8Q23.8 20.3 23.1 20.9Q22.4 21.5 21.7 22.1Q21 22.7 20.3 23.3Q19.6 23.8 19 24.6Q18.4 25.3 17.6 25.9Q16.9 26.4 16.2 26.9Q15.4 27.4 14.7 28.1Q14.1 28.8 13.3 29.3Q12.5 29.7 11.8 30.3Q11 30.8 10.4 31.5Q9.7 32.1 9.1 32.7Q8.4 33.3 9.3 33.5Q10.1 33.7 10.9 33.9Q11.8 34.1 12.6 34.5Q13.4 34.8 14.2 34.9Q15.1 35.1 16 35.1Q16.9 35.2 17.7 35.3Q18.6 35.4 19.4 35.8Q20.2 36.1 21 36.5Q21.8 36.8 22.6 37Q23.5 37.1 24.3 37.3Q25.2 37.4 25.2 37.4\"></path></svg>", "doodle_settings": "<svg aria-hidden=\"true\" fill=\"none\" height=\"30\" viewBox=\"0 0 30 30\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2.4\" style=\"position: absolute; pointer-events: none; overflow: visible; top: -10px; transform: rotate(33deg); left: calc(100% + 4px)\" width=\"30\"><path d=\"M3.7 22.7Q1.6 22.4 0.6 21.9Q-0.4 21.5 -0.1 20.6Q0.2 19.8 1.1 19.6Q2 19.4 3.1 19.2Q4.1 19 4.2 18Q4.3 17.1 3.9 16.5Q3.4 15.9 3 15.1Q2.6 14.4 2.1 13.9Q1.5 13.4 2.3 12.5Q3.1 11.6 3.8 12.1Q4.5 12.5 5.3 12.7Q6.1 12.9 6.6 13Q7.2 13.1 8.4 12.2Q9.5 11.3 9.2 10.4Q8.9 9.5 9 8.4Q9 7.2 10 7.4Q11 7.5 11.9 7.5Q12.8 7.5 12.9 8.3Q13 9.1 13.3 10.1Q13.6 11 14.7 11.3Q15.8 11.7 16.1 10.9Q16.4 10.2 16.8 9.5Q17.2 8.8 17.8 8.4Q18.4 8.1 19.2 8.3Q20 8.4 20.8 8.9Q21.6 9.3 21.5 10.2Q21.3 11 21.1 11.8Q20.9 12.7 20.4 13.2Q19.9 13.7 20.7 14.4Q21.4 15.2 22.4 14.8Q23.3 14.4 24.5 14.3Q25.6 14.3 25.6 15.4Q25.6 16.6 26.1 17.7Q26.5 18.9 25.6 19.3Q24.7 19.7 23.9 20.2Q23 20.8 23 21.9Q23 23.1 24 23.7Q24.9 24.2 25.8 24.7Q26.7 25.1 26.2 26Q25.7 27 25.2 28.1Q24.7 29.2 23.7 28.9Q22.7 28.6 21.6 28.1Q20.5 27.6 21.1 26.5Q21.6 25.3 21.6 25.3\"></path><path d=\"M9 22.2Q9.2 20.6 9.4 19.7Q9.5 18.9 9.8 18Q10 17.1 10.8 16.6Q11.5 16.2 12.4 16.1Q13.3 16.1 14.1 16.5Q15 16.9 15.9 17.1Q16.8 17.3 17.2 18.1Q17.6 19 17.7 19.7Q17.7 20.5 17.7 21.4Q17.8 22.3 17.8 22.3\"></path></svg>", "hand_select_frame": "<svg aria-hidden=\"true\" class=\"absolute pointer-events-none\" fill=\"none\" preserveAspectRatio=\"none\" viewBox=\"0 0 100 100\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"left:-4px;top:-4px;width:calc(100% + 8px);height:calc(100% + 8px);overflow:visible\"><path d=\"M10 3.2C40 1.4 70 2.2 92 4Q98 5 98.2 12C99.2 40 98.6 70 97.2 90Q96.4 97.2 89 97.4C60 99 32 98.6 9 97Q3 96.2 3 89C1.6 62 2.2 35 3.4 11Q4.2 3.4 14 2.6L23 2.4\" stroke-width=\"1.8\" vector-effect=\"non-scaling-stroke\"></path><path d=\"M11 4.4C41 2.6 69 3.4 91 5.2Q97 6.4 97 13C98 41 97.6 69 96.4 89Q95.4 96 88 96.2C59 97.8 33 97.6 10 96Q4.2 95 4.2 88C3 61 3.4 36 4.6 12Q5.6 4.8 13 3.8\" opacity=\"0.35\" stroke-width=\"1.1\" vector-effect=\"non-scaling-stroke\"></path></svg>"};
+      const UI_INK_SVGS = {"doodle_home_bang": "<svg aria-hidden=\"true\" fill=\"none\" height=\"40\" viewBox=\"0 0 14 40\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"3.1\" style=\"position:absolute;pointer-events:none;overflow:visible;left:calc(100% + 2px);top:-13px\" width=\"14\"><path d=\"M7.5 2.2Q7.2 4.2 7.2 5.2Q7.2 6.1 7.4 7.1Q7.6 8.1 7.7 9.1Q7.8 10.1 7.8 11Q7.9 12 7.9 13Q7.9 14 7.8 14.9Q7.6 15.9 7.8 16.8Q7.9 17.8 8 18.7Q8.1 19.6 7.8 20.6Q7.6 21.5 7.5 22.4Q7.5 23.4 7.3 24.3Q7.2 25.2 7.3 26.2Q7.5 27.1 7.3 28.1Q7.1 29 7.1 29\"></path><path d=\"M6.9 37.2Q6 36.5 6.9 35.7Q8 35.3 8.3 36.3Q8.3 37.5 6.9 37.2\"></path></svg>", "doodle_library": "<svg aria-hidden=\"true\" fill=\"none\" height=\"28\" viewBox=\"0 0 28 28\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2.5\" style=\"position:absolute;pointer-events:none;overflow:visible;left:calc(100% + 7px);top:-1px\" width=\"28\"><path d=\"M1.8 6.8Q3.4 6.9 4.2 6.6Q5.1 6.3 5.9 6.1Q6.7 5.9 7.5 6.1Q8.3 6.3 9.1 6.3Q9.9 6.4 10.8 6.4Q11.6 6.4 12.4 6.2Q13.2 6 14 6.1Q14.8 6.1 15.6 6.1Q16.4 6.1 17.3 6Q18.1 6 18.9 5.8Q19.7 5.6 20.5 5.6Q21.3 5.6 22.1 5.6Q22.9 5.5 23.8 5.6Q24.6 5.7 25.2 5.7Q25.8 5.6 25.7 6.6Q25.7 7.5 25.8 8.4Q25.9 9.3 26.2 10.3Q26.4 11.2 25.6 11.3Q24.8 11.5 23.9 11.6Q23.1 11.8 22.3 11.9Q21.5 12 20.6 11.9Q19.8 11.8 19 11.8Q18.1 11.8 17.3 11.8Q16.5 11.8 15.7 11.6Q14.8 11.4 14 11.4Q13.2 11.4 12.3 11.4Q11.5 11.5 10.7 11.6Q9.9 11.8 9 11.9Q8.2 12.1 7.4 12.1Q6.6 12.1 5.7 12.2Q4.9 12.3 4.1 12.2Q3.3 12.1 2.6 12Q2 11.8 2.1 10.8Q2.2 9.8 2.1 8.8Q2 7.8 2.1 6.8Q2.2 5.8 2.2 5.8\"></path><path d=\"M4 12.2Q3.9 13.9 4 14.7Q4.1 15.6 4 16.4Q4 17.3 3.9 18.2Q3.9 19 4.1 19.8Q4.3 20.7 4.5 21.5Q4.7 22.4 4.4 23.2Q4.2 24.1 4.2 24.9Q4.2 25.6 5 25.6Q5.9 25.5 6.7 25.8Q7.5 26.1 8.4 26Q9.2 26 10 26.1Q10.9 26.3 11.7 26.2Q12.5 26.1 13.4 26.2Q14.2 26.2 15 26.1Q15.9 25.9 16.7 26Q17.5 26.1 18.4 26.2Q19.2 26.4 20 26.4Q20.9 26.3 21.7 26.4Q22.5 26.5 23.4 26.3Q24.3 26.2 24.1 25.3Q24 24.4 24.1 23.5Q24.3 22.7 24.3 21.8Q24.4 20.9 24.3 20Q24.2 19.1 24 18.2Q23.9 17.3 24.1 16.4Q24.4 15.6 24.4 14.7Q24.4 13.8 24.4 12.9Q24.4 12 24.4 12\"></path><path d=\"M10.8 18.3Q12.4 18.1 13.3 18.1Q14.1 18.1 14.9 18Q15.7 17.9 16.6 18Q17.4 18.1 17.4 18.1\"></path></svg>", "doodle_studio": "<svg aria-hidden=\"true\" fill=\"none\" height=\"40\" viewBox=\"0 0 28 40\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"3.4\" style=\"position: absolute; pointer-events: none; overflow: visible; top: -15px; left: calc(100% + 2px)\" width=\"28\"><path d=\"M1 14.6Q1.2 12.7 1.3 11.8Q1.3 10.8 1.3 9.9Q1.3 8.9 1.2 8Q1.2 7.1 1.3 6.1Q1.4 5.2 1.5 4.2Q1.6 3.3 1.5 2.3Q1.4 1.4 2 2Q2.6 2.7 3.3 3.2Q4 3.8 4.7 4.3Q5.4 4.9 6 5.5Q6.6 6.2 7.2 6.9Q7.7 7.6 8.4 8.1Q9.1 8.7 9.7 9.4Q10.2 10.1 10.7 10.7Q11.3 11.3 11.9 10.7Q12.5 10.1 13.1 9.5Q13.8 8.8 14.6 8.5Q15.4 8.1 16.1 7.6Q16.8 7.1 17.5 6.6Q18.2 6.1 18.8 5.5Q19.5 4.9 20.1 4.3Q20.8 3.7 20.4 4.5Q19.9 5.3 19.4 6Q18.9 6.8 18.6 7.6Q18.2 8.4 17.6 9.1Q16.9 9.8 16.5 10.6Q16.1 11.4 15.8 12.2Q15.4 13 14.8 13.7Q14.3 14.4 13.9 15.3Q13.6 16.1 13 16.8Q12.4 17.5 12 18.3Q11.6 19.1 11.1 19.8Q10.6 20.6 10.2 21.4Q9.8 22.1 10.7 22Q11.5 21.8 12.4 21.6Q13.2 21.4 14.1 21.1Q14.9 20.9 15.8 20.9Q16.7 20.9 17.6 20.7Q18.4 20.5 19.3 20.4Q20.2 20.4 21.1 20.1Q21.9 19.9 22.8 19.9Q23.7 19.9 24.5 19.6Q25.2 19.2 24.5 19.8Q23.8 20.3 23.1 20.9Q22.4 21.5 21.7 22.1Q21 22.7 20.3 23.3Q19.6 23.8 19 24.6Q18.4 25.3 17.6 25.9Q16.9 26.4 16.2 26.9Q15.4 27.4 14.7 28.1Q14.1 28.8 13.3 29.3Q12.5 29.7 11.8 30.3Q11 30.8 10.4 31.5Q9.7 32.1 9.1 32.7Q8.4 33.3 9.3 33.5Q10.1 33.7 10.9 33.9Q11.8 34.1 12.6 34.5Q13.4 34.8 14.2 34.9Q15.1 35.1 16 35.1Q16.9 35.2 17.7 35.3Q18.6 35.4 19.4 35.8Q20.2 36.1 21 36.5Q21.8 36.8 22.6 37Q23.5 37.1 24.3 37.3Q25.2 37.4 25.2 37.4\"></path></svg>", "doodle_settings": "<svg aria-hidden=\"true\" fill=\"none\" height=\"30\" viewBox=\"0 0 30 30\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2.4\" style=\"position: absolute; pointer-events: none; overflow: visible; top: -7px; transform: rotate(33deg); left: calc(100% - 7px)\" width=\"30\"><path d=\"M3.7 22.7Q1.6 22.4 0.6 21.9Q-0.4 21.5 -0.1 20.6Q0.2 19.8 1.1 19.6Q2 19.4 3.1 19.2Q4.1 19 4.2 18Q4.3 17.1 3.9 16.5Q3.4 15.9 3 15.1Q2.6 14.4 2.1 13.9Q1.5 13.4 2.3 12.5Q3.1 11.6 3.8 12.1Q4.5 12.5 5.3 12.7Q6.1 12.9 6.6 13Q7.2 13.1 8.4 12.2Q9.5 11.3 9.2 10.4Q8.9 9.5 9 8.4Q9 7.2 10 7.4Q11 7.5 11.9 7.5Q12.8 7.5 12.9 8.3Q13 9.1 13.3 10.1Q13.6 11 14.7 11.3Q15.8 11.7 16.1 10.9Q16.4 10.2 16.8 9.5Q17.2 8.8 17.8 8.4Q18.4 8.1 19.2 8.3Q20 8.4 20.8 8.9Q21.6 9.3 21.5 10.2Q21.3 11 21.1 11.8Q20.9 12.7 20.4 13.2Q19.9 13.7 20.7 14.4Q21.4 15.2 22.4 14.8Q23.3 14.4 24.5 14.3Q25.6 14.3 25.6 15.4Q25.6 16.6 26.1 17.7Q26.5 18.9 25.6 19.3Q24.7 19.7 23.9 20.2Q23 20.8 23 21.9Q23 23.1 24 23.7Q24.9 24.2 25.8 24.7Q26.7 25.1 26.2 26Q25.7 27 25.2 28.1Q24.7 29.2 23.7 28.9Q22.7 28.6 21.6 28.1Q20.5 27.6 21.1 26.5Q21.6 25.3 21.6 25.3\"></path><path d=\"M9 22.2Q9.2 20.6 9.4 19.7Q9.5 18.9 9.8 18Q10 17.1 10.8 16.6Q11.5 16.2 12.4 16.1Q13.3 16.1 14.1 16.5Q15 16.9 15.9 17.1Q16.8 17.3 17.2 18.1Q17.6 19 17.7 19.7Q17.7 20.5 17.7 21.4Q17.8 22.3 17.8 22.3\"></path></svg>", "hand_select_frame": "<svg aria-hidden=\"true\" class=\"absolute pointer-events-none\" fill=\"none\" preserveAspectRatio=\"none\" viewBox=\"0 0 100 100\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"left:-4px;top:-4px;width:calc(100% + 8px);height:calc(100% + 8px);overflow:visible\"><path d=\"M10 3.2C40 1.4 70 2.2 92 4Q98 5 98.2 12C99.2 40 98.6 70 97.2 90Q96.4 97.2 89 97.4C60 99 32 98.6 9 97Q3 96.2 3 89C1.6 62 2.2 35 3.4 11Q4.2 3.4 14 2.6L23 2.4\" stroke-width=\"1.8\" vector-effect=\"non-scaling-stroke\"></path><path d=\"M11 4.4C41 2.6 69 3.4 91 5.2Q97 6.4 97 13C98 41 97.6 69 96.4 89Q95.4 96 88 96.2C59 97.8 33 97.6 10 96Q4.2 95 4.2 88C3 61 3.4 36 4.6 12Q5.6 4.8 13 3.8\" opacity=\"0.35\" stroke-width=\"1.1\" vector-effect=\"non-scaling-stroke\"></path></svg>"};
 
       // --- 7. Settings (Clean & Minimal) ---
       function renderSettings(main) {
