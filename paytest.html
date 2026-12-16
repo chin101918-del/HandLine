@@ -5054,6 +5054,10 @@
           const gift = document.getElementById('bmGift');
           if (gift && !claimed) gift.addEventListener('click', () => claimDailyTokens());
           document.getElementById('bmCopyRef').addEventListener('click', async () => {
+            if (!w.referral_code) {
+              showToast(bt('ยังไม่มีรหัสแนะนำ ลองรีเฟรชหน้าเว็บแล้วกดใหม่นะ', 'Referral code not ready yet — please refresh'));
+              return;
+            }
             const toastMsg = bt('คัดลอกลิงก์ไปยังคลิปบอร์ดแล้ว', 'Link copied to clipboard');
             try {
               await navigator.clipboard.writeText(refLink);
@@ -5080,12 +5084,14 @@
       }
 
       // ---- Referral link (?ref=CODE): remember it before Google sign-in, claim once after ----
+      let __capturedFreshRefCode = '';
       (function captureReferralFromUrl() {
         try {
           const u = new URL(window.location.href);
           const code = (u.searchParams.get('ref') || '').trim().toUpperCase();
-          if (code && /^[A-Z0-9]{4,12}$/.test(code)) {
+          if (code && /^[A-Z0-9_-]{4,24}$/.test(code)) {
             localStorage.setItem(REF_STORE_KEY, JSON.stringify({ code, at: Date.now() }));
+            __capturedFreshRefCode = code;
           }
           if (u.searchParams.has('ref')) {
             u.searchParams.delete('ref');
@@ -5106,6 +5112,8 @@
           localStorage.removeItem(REF_STORE_KEY);   // any definite answer → don't retry
           if (data && data.ok) {
             setWalletFromRpc(data);
+            await fetchWalletStatus(true);
+            refreshPlanBadges();
             showPaperReward({ kind: 'friend', add: data.bonus || 20, icon: 'sheet', title: bt('ได้กระดาษจากเพื่อน', 'Paper from a friend'), sub: bt('ขอบคุณที่มาตามลิงก์ชวนนะ', 'Thanks for joining with an invite link') });
           }
         } catch (e) {
@@ -10823,6 +10831,9 @@ ${isGuest ? `
               state.lastCloudSyncedIds = { projects: [], documents: [] };
               await idbMetaPut('acct_stash_' + uid, null);
               persistNow(true);
+              walletStatus = null;
+              walletFetchedAt = 0;
+              try { localStorage.removeItem(REF_STORE_KEY); } catch (_) {}
               try { await supabaseClient.auth.signOut(); } catch (e2) { noteErr(e2, 'signout-after-delete'); }
               currentUser = null;
               closeM();
