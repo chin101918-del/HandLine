@@ -117,9 +117,9 @@
     [data-tb-hitbox], [data-tb-resize-box] { transition: none; }
     input[type="range"] { accent-color: #1D1D1F; }
     .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
-    .scrollbar-thin::-webkit-scrollbar-thumb { background: #D2D2D7; border-radius: 999px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #D2D2D7; border-radius: 0; }
     .pill-hl {
-      border-radius: 999px;
+      border-radius: 0;
       padding: 0.02em 0.28em;
       margin: 0;
       color: inherit;
@@ -146,11 +146,11 @@
       pointer-events: none;
     }
     .glass-pop {
-      background: rgba(255, 255, 255, 0.88);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(229, 229, 234, 0.9);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid #D2D2D7;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
     }
     button, label, input { touch-action: manipulation; }
     [data-tb-drag], [data-cp-sv], [data-cp-hue] { touch-action: none; }
@@ -397,28 +397,33 @@
       .ink-doodle-animate path:nth-of-type(2){animation-delay:0.12s;animation-duration:0.36s}
       .ink-doodle-animate path:nth-of-type(3){animation-delay:0.2s;animation-duration:0.3s}
       .ink-spark{display:inline-block;width:20px;height:20px;margin-left:-5px;vertical-align:top;margin-top:-7px;background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%231D1D1F%27 stroke-width=%271.6%27 stroke-linecap=%27round%27%3E%3Cg transform=%27translate%2824 0%29 scale%28-1 1%29%27%3E%3Cpath d=%27M5 14.5 L2.2 16.2%27/%3E%3Cpath d=%27M7.4 8.6 L5.6 4.8%27/%3E%3Cpath d=%27M12.8 7.2 L14.6 2.9%27/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
+      /* Global zero rounded corners + unified Studio card/frame styling */
+      *, *::before, *::after { border-radius: 0 !important; }
       .ink-sq,.ink-sq button,.ink-sq label,.ink-sq button>span:first-child{border-radius:0!important}
       .ink-sq{border-color:#E5E5EA!important}
-      .ink-card{border-color:transparent!important;border-radius:18px!important}
-      #mainContent .bg-white.border:is(.rounded-2xl,.rounded-\[20px\]):not(#landingPlaygroundGrid *):not(#landingPlaygroundGrid){border-color:transparent!important}
+      .ink-card{border:1px solid #E5E5EA!important;border-radius:0!important;box-shadow:none!important}
+      #mainContent .bg-white.border:not(#landingPlaygroundGrid *):not(#landingPlaygroundGrid){border-color:#E5E5EA!important;box-shadow:none!important}
+      #mainContent .bg-white.border.hover\:border-\[\#1D1D1F\]:hover:not(#landingPlaygroundGrid *):not(#landingPlaygroundGrid){border-color:#1D1D1F!important}
+      #mainContent :is(.shadow-sm,.shadow-md,.shadow-lg,.shadow-xl):not(#landingPlaygroundGrid *){box-shadow:none!important}
+      #modalCard{border-radius:0!important;border:1px solid #D2D2D7!important;box-shadow:0 8px 24px rgba(0,0,0,0.08)!important}
       .ink-range{position:relative;display:inline-block;width:160px;height:24px;flex-shrink:0}
       .ink-range.ink-range-full{display:block;width:100%}
       .ink-range svg{position:absolute;left:0;top:50%;width:100%;height:8px;margin-top:-4px;pointer-events:none;overflow:visible}
       .ink-range input{-webkit-appearance:none;appearance:none;position:relative;display:block;width:100%;height:24px;margin:0;background:transparent;cursor:pointer}
       .ink-range input::-webkit-slider-runnable-track{height:24px;background:transparent}
       .ink-range input::-moz-range-track{height:24px;background:transparent}
-      .ink-range input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:4px;background:#FFFFFF;border:1.6px solid #1D1D1F;border-radius:55% 45% 52% 48% / 46% 54% 46% 54%;box-shadow:1px 1px 0 #1D1D1F}
-      .ink-range input::-moz-range-thumb{width:14px;height:14px;background:#FFFFFF;border:1.6px solid #1D1D1F;border-radius:55% 45% 52% 48% / 46% 54% 46% 54%;box-shadow:1px 1px 0 #1D1D1F}
+      .ink-range input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:4px;background:#FFFFFF;border:1.6px solid #1D1D1F;border-radius:0;box-shadow:none}
+      .ink-range input::-moz-range-thumb{width:14px;height:14px;background:#FFFFFF;border:1.6px solid #1D1D1F;border-radius:0;box-shadow:none}
       .ink-range input:focus-visible{outline:2px solid #1D1D1F;outline-offset:2px}
       .ink-check{position:relative;display:inline-block;width:20px;height:20px;flex-shrink:0}
-      .ink-check input{-webkit-appearance:none;appearance:none;display:block;margin:0;width:20px;height:20px;box-sizing:border-box;background:#FFFFFF;border:1.6px solid #1D1D1F;border-radius:6px 3px 7px 4px / 4px 7px 3px 6px;box-shadow:1px 1px 0 #1D1D1F;cursor:pointer}
+      .ink-check input{-webkit-appearance:none;appearance:none;display:block;margin:0;width:20px;height:20px;box-sizing:border-box;background:#FFFFFF;border:1.6px solid #1D1D1F;border-radius:0;box-shadow:none;cursor:pointer}
       .ink-check svg{position:absolute;left:-1px;top:-5px;width:26px;height:26px;pointer-events:none;opacity:0;overflow:visible;transition:opacity 0.12s ease}
       .ink-check svg path{stroke-dasharray:104;stroke-dashoffset:104;transition:stroke-dashoffset 0.3s cubic-bezier(0.22,1,0.36,1)}
       .ink-check svg path:nth-of-type(2){transition-delay:0.06s}
       .ink-check input:checked+svg{opacity:1}
       .ink-check input:checked+svg path{stroke-dashoffset:0}
       .ink-check input:focus-visible{outline:2px solid #1D1D1F;outline-offset:3px}
-      .ink-check-box{position:relative;display:inline-block;width:20px;height:20px;flex-shrink:0;box-sizing:border-box;background:#FFFFFF;border:1.6px solid #1D1D1F;border-radius:6px 3px 7px 4px / 4px 7px 3px 6px;box-shadow:1px 1px 0 #1D1D1F}
+      .ink-check-box{position:relative;display:inline-block;width:20px;height:20px;flex-shrink:0;box-sizing:border-box;background:#FFFFFF;border:1.6px solid #1D1D1F;border-radius:0;box-shadow:none}
       .ink-check-box svg{position:absolute;left:-2px;top:-6px;width:26px;height:26px;pointer-events:none;opacity:0;overflow:visible;transition:opacity 0.12s ease}
       .ink-check-box svg path{stroke-dasharray:104;stroke-dashoffset:104;transition:stroke-dashoffset 0.3s cubic-bezier(0.22,1,0.36,1)}
       .ink-check-box svg path:nth-of-type(2){transition-delay:0.06s}
@@ -468,8 +473,8 @@
         line-height: 1.4;
         text-align: left;
         border: 2px solid #1D1D1F;
-        border-radius: 20px 22px 6px 20px / 18px 20px 6px 20px;
-        box-shadow: 3px 3px 0 #1D1D1F, 0 12px 28px rgba(0,0,0,0.14);
+        border-radius: 0;
+        box-shadow: 2px 2px 0 #1D1D1F;
       }
       .ll-toast-tail {
         position: absolute;
@@ -477,7 +482,7 @@
         bottom: -11px;
         pointer-events: none;
       }
-      .ll-coin-drop { position:absolute; left:50%; top:-4px; pointer-events:none; z-index:40; font-size:12px; font-weight:700; color:#1D1D1F; background:#FFFFFF; border:1.4px solid #1D1D1F; border-radius:9999px; padding:1px 7px; line-height:1.35; box-shadow:0 2px 6px rgba(0,0,0,0.08); white-space:nowrap; animation: llCoinDrop 0.9s cubic-bezier(0.22,1,0.36,1) both; }
+      .ll-coin-drop { position:absolute; left:50%; top:-4px; pointer-events:none; z-index:40; font-size:12px; font-weight:700; color:#1D1D1F; background:#FFFFFF; border:1.4px solid #1D1D1F; border-radius:0; padding:1px 7px; line-height:1.35; box-shadow:0 2px 6px rgba(0,0,0,0.08); white-space:nowrap; animation: llCoinDrop 0.9s cubic-bezier(0.22,1,0.36,1) both; }
       /* Minimal hover: avoid boxy gray fills on ghost/toolbar/icon buttons; sharpen text & icon clarity instead */
       button[class*="hover:bg-[#F2F2F7]"]:not([class*="bg-[#1D1D1F]"]):hover,
       button[class*="hover:bg-[#F5F5F7]"]:not([class*="bg-[#1D1D1F]"]):hover,
@@ -4598,7 +4603,7 @@
         const card = document.getElementById('modalCard');
         if (!overlay || !card) return null;
         setModalMaxWidth(maxW);
-        card.style.borderRadius = '28px';
+        card.style.borderRadius = '0px';
         overlay.classList.remove('hidden');
         return { overlay, card };
       }
