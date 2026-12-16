@@ -632,11 +632,11 @@
               </div>
 
               <div class="space-y-3">
-                <label class="block space-y-1"><div class="flex justify-between text-[#6E6E73]"><span>Intensity</span><strong id="mIntVal" class="text-[#1D1D1F]">45%</strong></div><input id="mInt" type="range" min="0" max="100" value="45" class="w-full"></label>
-                <label class="block space-y-1"><div class="flex justify-between text-[#6E6E73]"><span>Size Variation</span><strong id="mSizeVal" class="text-[#1D1D1F]">12%</strong></div><input id="mSize" type="range" min="0" max="50" value="12" class="w-full"></label>
-                <label class="block space-y-1"><div class="flex justify-between text-[#6E6E73]"><span>Slant</span><strong id="mSlantVal" class="text-[#1D1D1F]">0°</strong></div><input id="mSlant" type="range" min="-25" max="25" value="0" class="w-full"></label>
-                <label class="block space-y-1"><div class="flex justify-between text-[#6E6E73]"><span>Char Spacing</span><strong id="mCharVal" class="text-[#1D1D1F]">14%</strong></div><input id="mChar" type="range" min="0" max="50" value="14" class="w-full"></label>
-                <label class="block space-y-1"><div class="flex justify-between text-[#6E6E73]"><span>Word Spacing</span><strong id="mWordVal" class="text-[#1D1D1F]">16%</strong></div><input id="mWord" type="range" min="0" max="50" value="16" class="w-full"></label>
+                <label class="block space-y-1"><div class="flex justify-between text-[#6E6E73]"><span>Intensity</span><strong id="mIntVal" class="text-[#1D1D1F]">45%</strong></div><span class="ink-range ink-range-full"><svg viewBox="0 0 160 8" preserveAspectRatio="none" aria-hidden="true"><path d="M2 4.6 Q 42 2.4, 82 4.4 T 158 3.9" fill="none" stroke="#B8B8BF" stroke-width="1.8" stroke-linecap="round"/><path d="M4 5.2 Q 55 3.6, 108 5.1 T 156 4.4" fill="none" stroke="#1D1D1F" stroke-width="0.9" stroke-linecap="round" opacity="0.28"/></svg><input id="mInt" type="range" min="0" max="100" value="45"></span></label>
+                <label class="block space-y-1"><div class="flex justify-between text-[#6E6E73]"><span>Size Variation</span><strong id="mSizeVal" class="text-[#1D1D1F]">12%</strong></div><span class="ink-range ink-range-full"><svg viewBox="0 0 160 8" preserveAspectRatio="none" aria-hidden="true"><path d="M2 4.6 Q 42 2.4, 82 4.4 T 158 3.9" fill="none" stroke="#B8B8BF" stroke-width="1.8" stroke-linecap="round"/><path d="M4 5.2 Q 55 3.6, 108 5.1 T 156 4.4" fill="none" stroke="#1D1D1F" stroke-width="0.9" stroke-linecap="round" opacity="0.28"/></svg><input id="mSize" type="range" min="0" max="50" value="12"></span></label>
+                <label class="block space-y-1"><div class="flex justify-between text-[#6E6E73]"><span>Slant</span><strong id="mSlantVal" class="text-[#1D1D1F]">0°</strong></div><span class="ink-range ink-range-full"><svg viewBox="0 0 160 8" preserveAspectRatio="none" aria-hidden="true"><path d="M2 4.6 Q 42 2.4, 82 4.4 T 158 3.9" fill="none" stroke="#B8B8BF" stroke-width="1.8" stroke-linecap="round"/><path d="M4 5.2 Q 55 3.6, 108 5.1 T 156 4.4" fill="none" stroke="#1D1D1F" stroke-width="0.9" stroke-linecap="round" opacity="0.28"/></svg><input id="mSlant" type="range" min="-25" max="25" value="0"></span></label>
+                <label class="block space-y-1"><div class="flex justify-between text-[#6E6E73]"><span>Char Spacing</span><strong id="mCharVal" class="text-[#1D1D1F]">14%</strong></div><span class="ink-range ink-range-full"><svg viewBox="0 0 160 8" preserveAspectRatio="none" aria-hidden="true"><path d="M2 4.6 Q 42 2.4, 82 4.4 T 158 3.9" fill="none" stroke="#B8B8BF" stroke-width="1.8" stroke-linecap="round"/><path d="M4 5.2 Q 55 3.6, 108 5.1 T 156 4.4" fill="none" stroke="#1D1D1F" stroke-width="0.9" stroke-linecap="round" opacity="0.28"/></svg><input id="mChar" type="range" min="0" max="50" value="14"></span></label>
+                <label class="block space-y-1"><div class="flex justify-between text-[#6E6E73]"><span>Word Spacing</span><strong id="mWordVal" class="text-[#1D1D1F]">16%</strong></div><span class="ink-range ink-range-full"><svg viewBox="0 0 160 8" preserveAspectRatio="none" aria-hidden="true"><path d="M2 4.6 Q 42 2.4, 82 4.4 T 158 3.9" fill="none" stroke="#B8B8BF" stroke-width="1.8" stroke-linecap="round"/><path d="M4 5.2 Q 55 3.6, 108 5.1 T 156 4.4" fill="none" stroke="#1D1D1F" stroke-width="0.9" stroke-linecap="round" opacity="0.28"/></svg><input id="mWord" type="range" min="0" max="50" value="16"></span></label>
               </div>
 
 
@@ -5054,13 +5054,25 @@
           const gift = document.getElementById('bmGift');
           if (gift && !claimed) gift.addEventListener('click', () => claimDailyTokens());
           document.getElementById('bmCopyRef').addEventListener('click', async () => {
+            const toastMsg = bt('คัดลอกลิงก์ไปยังคลิปบอร์ดแล้ว', 'Link copied to clipboard');
             try {
-              if (navigator.share && isTouchDevice()) { await navigator.share({ title: 'LineLux', text: bt('ลองเปลี่ยนตัวพิมพ์เป็นลายมือตัวเองดู สมัครผ่านลิงก์นี้ได้กระดาษฟรี 20 แผ่น', 'Turn typing into your own handwriting — join with this link for 20 free sheets'), url: refLink }); return; }
               await navigator.clipboard.writeText(refLink);
-              showToast(bt('คัดลอกลิงก์แล้ว', 'Link copied'));
-            } catch (e) {
-              if (e && e.name === 'AbortError') return;
-              try { const ta = document.createElement('textarea'); ta.value = refLink; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); showToast(bt('คัดลอกลิงก์แล้ว', 'Link copied')); } catch (_) { showToast(refLink); }
+              showToast(toastMsg);
+            } catch (_) {
+              try {
+                const ta = document.createElement('textarea');
+                ta.value = refLink;
+                ta.setAttribute('readonly', '');
+                ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+                document.body.appendChild(ta);
+                ta.select();
+                ta.setSelectionRange(0, refLink.length);
+                document.execCommand('copy');
+                ta.remove();
+                showToast(toastMsg);
+              } catch (__) {
+                showToast(refLink);
+              }
             }
           });
         };
@@ -6441,13 +6453,13 @@
                   <button type="button" data-studio-filter="todo" class="px-2.5 py-1 rounded-lg font-medium ${state.filterMode === 'todo' ? 'ink-o' : 'text-[#6E6E73]'}">${state.lang === 'th' ? 'ยังไม่เขียน' : 'Todo'}</button>
                   <button type="button" data-studio-filter="done" class="px-2.5 py-1 rounded-lg font-medium ${state.filterMode === 'done' ? 'ink-o' : 'text-[#6E6E73]'}">${state.lang === 'th' ? 'เขียนแล้ว' : 'Done'}</button>
                 </div>
-                <label class="flex items-center gap-1.5 text-[#6E6E73]" title="${state.lang === 'th' ? 'ปรับขนาดบอร์ดการวาดให้ตรงกับขนาดลายมือจริง' : 'Adjust writing board size'}">
+                <label class="flex items-center gap-2 text-[#6E6E73]" title="${state.lang === 'th' ? 'ปรับขนาดบอร์ดการวาดให้ตรงกับขนาดลายมือจริง' : 'Adjust writing board size'}">
                   <span>${state.lang === 'th' ? 'ขนาดช่อง' : 'Board'} <strong id="studioBoardSizeVal" class="text-[#1D1D1F]">${state.cellWidth}px</strong></span>
-                  <input id="studioBoardSizeSlider" type="range" min="60" max="160" step="4" value="${state.cellWidth}" class="w-20" />
+                  <span class="ink-range" style="width:92px"><svg viewBox="0 0 160 8" preserveAspectRatio="none" aria-hidden="true"><path d="M2 4.6 Q 42 2.4, 82 4.4 T 158 3.9" fill="none" stroke="#B8B8BF" stroke-width="1.8" stroke-linecap="round"/><path d="M4 5.2 Q 55 3.6, 108 5.1 T 156 4.4" fill="none" stroke="#1D1D1F" stroke-width="0.9" stroke-linecap="round" opacity="0.28"/></svg><input id="studioBoardSizeSlider" type="range" min="60" max="160" step="4" value="${state.cellWidth}" /></span>
                 </label>
-                <label class="flex items-center gap-1.5 text-[#6E6E73]" title="${state.lang === 'th' ? 'ขนาดหัวปากกาทั้งชุดฟอนต์นี้' : 'Uniform pen width for entire font'}">
+                <label class="flex items-center gap-2 text-[#6E6E73]" title="${state.lang === 'th' ? 'ขนาดหัวปากกาทั้งชุดฟอนต์นี้' : 'Uniform pen width for entire font'}">
                   <span>${state.lang === 'th' ? 'หัวปากกา' : 'Pen'} <strong id="studioStrokeVal" class="text-[#1D1D1F]">${(proj.strokeWidth || 3.2).toFixed(1)}px</strong></span>
-                  <input id="strokeWidthSlider" type="range" min="1.5" max="6.5" step="0.2" value="${proj.strokeWidth || 3.2}" class="w-16" />
+                  <span class="ink-range" style="width:82px"><svg viewBox="0 0 160 8" preserveAspectRatio="none" aria-hidden="true"><path d="M2 4.6 Q 42 2.4, 82 4.4 T 158 3.9" fill="none" stroke="#B8B8BF" stroke-width="1.8" stroke-linecap="round"/><path d="M4 5.2 Q 55 3.6, 108 5.1 T 156 4.4" fill="none" stroke="#1D1D1F" stroke-width="0.9" stroke-linecap="round" opacity="0.28"/></svg><input id="strokeWidthSlider" type="range" min="1.5" max="6.5" step="0.2" value="${proj.strokeWidth || 3.2}" /></span>
                 </label>
               </div>
             </div>
