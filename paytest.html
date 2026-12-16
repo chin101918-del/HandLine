@@ -313,19 +313,58 @@
       }
     </style>
     <style id="ink-theme">
-      /* LineLux ink layer: minimal surfaces + a few hand-drawn marks. Text is never slanted. */
-      .ink-o{position:relative;background:transparent!important;color:#1D1D1F!important;box-shadow:none!important;font-weight:600}
-      .ink-o::after{content:'';position:absolute;inset:-3px -6px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 120 50%27 preserveAspectRatio=%27none%27%3E%3Cpath d=%27M63 5 C 96 3.5, 117 13, 115.5 26 C 114 40, 86 47, 56 46.5 C 24 46, 4 38, 4.5 24.5 C 5 11, 30 3.6, 70 7.2%27 fill=%27none%27 stroke=%27%231D1D1F%27 stroke-width=%271.6%27 stroke-linecap=%27round%27 vector-effect=%27non-scaling-stroke%27/%3E%3C/svg%3E") center/100% 100% no-repeat}
+      /* LineLux ink layer: minimal surfaces + hand-drawn marks with pen-drawing animations. Text is never slanted. */
+      @keyframes inkPenDraw {
+        0% { stroke-dashoffset: var(--ink-len, 320px); opacity: 0.25; }
+        12% { opacity: 1; }
+        100% { stroke-dashoffset: 0; opacity: 1; }
+      }
+      .ink-o{position:relative;background:transparent!important;color:#1D1D1F!important;box-shadow:none!important;font-weight:600;overflow:visible}
       .ink-seg{background:transparent!important;gap:10px;padding:3px 6px!important;border-color:transparent!important}
-      .ink-tab::after{content:'';position:absolute;left:0;right:30px;bottom:1px;height:8px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 10%27 preserveAspectRatio=%27none%27%3E%3Cpath d=%27M2 6.5 C 22 3.5, 41 7.5, 62 5 S 90 3.2, 98 5.6%27 fill=%27none%27 stroke=%27%231D1D1F%27 stroke-width=%271.7%27 stroke-linecap=%27round%27 vector-effect=%27non-scaling-stroke%27/%3E%3C/svg%3E") center/100% 100% no-repeat}
+      .ink-tab{overflow:visible}
       .ink-nav{background:transparent!important;color:#1D1D1F!important;font-weight:600}
-      .ink-nav>span{position:relative}
-      .ink-nav>span::after{content:'';position:absolute;left:-6%;right:-6%;bottom:-5px;height:7px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 10%27 preserveAspectRatio=%27none%27%3E%3Cpath d=%27M2 6.5 C 22 3.5, 41 7.5, 62 5 S 90 3.2, 98 5.6%27 fill=%27none%27 stroke=%27%231D1D1F%27 stroke-width=%271.7%27 stroke-linecap=%27round%27 vector-effect=%27non-scaling-stroke%27/%3E%3C/svg%3E") center/100% 100% no-repeat}
+      .ink-nav>span{position:relative;display:inline-block}
+      .ink-stroke-svg{position:absolute;pointer-events:none;overflow:visible;z-index:1}
+      .ink-stroke-oval{inset:-3px -6px;width:calc(100% + 12px);height:calc(100% + 6px)}
+      .ink-stroke-tab{left:0;bottom:1px;height:8px;width:calc(100% - 20px)}
+      .ink-stroke-tab.ink-stroke-tab-full{width:100%}
+      .ink-stroke-nav{left:-6%;width:112%;bottom:-5px;height:7px}
+      .ink-stroke-svg path{stroke-dasharray:none;stroke-dashoffset:0}
+      .ink-stroke-svg.ink-stroke-animate path{stroke-dasharray:var(--ink-len,260px);stroke-dashoffset:var(--ink-len,260px);animation:inkPenDraw 0.44s cubic-bezier(0.22,1,0.36,1) both}
+      .ink-stroke-oval.ink-stroke-animate path{animation-duration:0.48s}
+      .ink-stroke-nav.ink-stroke-animate path,.ink-stroke-tab.ink-stroke-animate path{animation-duration:0.38s}
+      .ink-frame-animate path{stroke-dasharray:var(--ink-len,520px);stroke-dashoffset:var(--ink-len,520px);animation:inkPenDraw 0.54s cubic-bezier(0.22,1,0.36,1) both}
+      .ink-frame-animate path:nth-of-type(2){animation-delay:0.08s;animation-duration:0.48s}
+      .ink-doodle-animate path{stroke-dasharray:var(--ink-len,240px);stroke-dashoffset:var(--ink-len,240px);animation:inkPenDraw 0.56s cubic-bezier(0.22,1,0.36,1) both}
+      .ink-doodle-animate path:nth-of-type(2){animation-delay:0.12s;animation-duration:0.36s}
+      .ink-doodle-animate path:nth-of-type(3){animation-delay:0.2s;animation-duration:0.3s}
       .ink-spark{display:inline-block;width:20px;height:20px;margin-left:-5px;vertical-align:top;margin-top:-7px;background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%231D1D1F%27 stroke-width=%271.6%27 stroke-linecap=%27round%27%3E%3Cg transform=%27translate%2824 0%29 scale%28-1 1%29%27%3E%3Cpath d=%27M5 14.5 L2.2 16.2%27/%3E%3Cpath d=%27M7.4 8.6 L5.6 4.8%27/%3E%3Cpath d=%27M12.8 7.2 L14.6 2.9%27/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
       .ink-sq,.ink-sq button,.ink-sq label,.ink-sq button>span:first-child{border-radius:0!important}
-      .ink-sq{border-color:#1D1D1F!important}
+      .ink-sq{border-color:#E5E5EA!important}
       .ink-card{border-color:transparent!important;border-radius:18px!important}
       #mainContent .bg-white.border:is(.rounded-2xl,.rounded-\[20px\]):not(#landingPlaygroundGrid *):not(#landingPlaygroundGrid){border-color:transparent!important}
+      .ink-range{position:relative;display:inline-block;width:160px;height:24px;flex-shrink:0}
+      .ink-range svg{position:absolute;left:0;top:50%;width:100%;height:8px;margin-top:-4px;pointer-events:none;overflow:visible}
+      .ink-range input{-webkit-appearance:none;appearance:none;position:relative;display:block;width:100%;height:24px;margin:0;background:transparent;cursor:pointer}
+      .ink-range input::-webkit-slider-runnable-track{height:24px;background:transparent}
+      .ink-range input::-moz-range-track{height:24px;background:transparent}
+      .ink-range input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:4px;background:#FFFFFF;border:1.6px solid #1D1D1F;border-radius:55% 45% 52% 48% / 46% 54% 46% 54%;box-shadow:1px 1px 0 #1D1D1F}
+      .ink-range input::-moz-range-thumb{width:14px;height:14px;background:#FFFFFF;border:1.6px solid #1D1D1F;border-radius:55% 45% 52% 48% / 46% 54% 46% 54%;box-shadow:1px 1px 0 #1D1D1F}
+      .ink-range input:focus-visible{outline:2px solid #1D1D1F;outline-offset:2px}
+      .ink-check{position:relative;display:inline-block;width:20px;height:20px;flex-shrink:0}
+      .ink-check input{-webkit-appearance:none;appearance:none;display:block;margin:0;width:20px;height:20px;box-sizing:border-box;background:#FFFFFF;border:1.6px solid #1D1D1F;border-radius:6px 3px 7px 4px / 4px 7px 3px 6px;box-shadow:1px 1px 0 #1D1D1F;cursor:pointer}
+      .ink-check svg{position:absolute;left:-1px;top:-5px;width:26px;height:26px;pointer-events:none;opacity:0;overflow:visible;transition:opacity 0.12s ease}
+      .ink-check svg path{stroke-dasharray:104;stroke-dashoffset:104;transition:stroke-dashoffset 0.3s cubic-bezier(0.22,1,0.36,1)}
+      .ink-check svg path:nth-of-type(2){transition-delay:0.06s}
+      .ink-check input:checked+svg{opacity:1}
+      .ink-check input:checked+svg path{stroke-dashoffset:0}
+      .ink-check input:focus-visible{outline:2px solid #1D1D1F;outline-offset:3px}
+      @media (prefers-reduced-motion: reduce) {
+        .ink-stroke-svg.ink-stroke-animate path,
+        .ink-frame-animate path,
+        .ink-doodle-animate path { animation: none !important; stroke-dashoffset: 0 !important; opacity: 1 !important; }
+        .ink-check svg path { transition: none !important; }
+      }
     </style>
   </head>
 <body class="min-h-[100dvh] w-full flex flex-col lg:flex-row bg-[#F5F5F7] text-[#1D1D1F]">
@@ -4671,13 +4710,14 @@
           const on = p.id === sel;
           const look = packLook(p);
           return `
-            <button type="button" role="radio" aria-checked="${on}" data-pack="${p.id}" class="relative text-left pt-4 px-3.5 pb-3.5 rounded-2xl flex flex-col gap-0.5 transition-colors ${on ? 'bg-white border-2 border-[#1D1D1F]' : 'bg-[#FAFAFA] border border-[#E5E5EA] hover:border-[#8E8E93]'}">
-              ${p.badge ? `<span class="absolute -top-2.5 left-3 px-2 py-0.5 rounded-full bg-[#1D1D1F] text-white text-[11px] font-semibold">${p.badge}</span>` : ''}
+            <button type="button" role="radio" aria-checked="${on}" data-pack="${p.id}" class="relative text-left pt-4 px-3.5 pb-3.5 rounded-2xl flex flex-col gap-0.5 transition-colors ${on ? 'bg-white border border-transparent' : 'bg-[#FAFAFA] border border-[#E5E5EA] hover:border-[#8E8E93]'}">
+              ${p.badge ? `<span class="absolute -top-2.5 left-3 z-10 px-2 py-0.5 rounded-full bg-[#1D1D1F] text-white text-[11px] font-semibold">${p.badge}</span>` : ''}
               ${hlIcon(look.icon, 36, '#1D1D1F')}
               <span class="mt-2 text-sm font-semibold">${look.name}</span>
               <span class="text-xs text-[#6E6E73]">${SHEETS(p.tokens)}</span>
               <span class="mt-2.5 text-[17px] font-semibold">฿${p.price}</span>
               <span class="text-[11px] text-[#6E6E73] leading-tight">${satangText(p)}</span>
+              ${on ? UI_INK_SVGS.hand_select_frame : ''}
             </button>`;
         }).join('');
 
@@ -4728,6 +4768,7 @@
             </div>`;
           document.getElementById('bmClose').addEventListener('click', closeModalOverlay);
           card.querySelectorAll('[data-pack]').forEach(b => b.addEventListener('click', () => { sel = b.getAttribute('data-pack'); render(); }));
+          requestAnimationFrame(() => hydrateInkStrokes(card, { force: false }));
           const buy = document.getElementById('bmBuy');
           if (buy) buy.addEventListener('click', () => openCheckoutConfirm('pack', packs.find(p => p.id === sel) || packs[0], w));
           const inf = document.getElementById('bmInf');
@@ -4741,7 +4782,7 @@
               showToast(bt('คัดลอกลิงก์แล้ว', 'Link copied'));
             } catch (e) {
               if (e && e.name === 'AbortError') return;
-              window.prompt(bt('คัดลอกลิงก์นี้', 'Copy this link'), refLink);
+              try { const ta = document.createElement('textarea'); ta.value = refLink; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); showToast(bt('คัดลอกลิงก์แล้ว', 'Link copied')); } catch (_) { showToast(refLink); }
             }
           });
         };
@@ -5055,7 +5096,7 @@
           <div class="w-full max-w-[1180px] mx-auto flex flex-col gap-5">
             <div class="flex items-end justify-between gap-3">
               <div class="flex flex-col gap-0.5">
-                <h1 class="text-[26px] font-bold tracking-tight leading-tight">${th ? `สวัสดี${firstName ? ' ' + escHtml(firstName) : ''}` : `Hello${firstName ? ', ' + escHtml(firstName) : ''}`}<span class="ink-spark" aria-hidden="true"></span></h1>
+                <h1 class="text-[26px] font-bold tracking-tight leading-tight" style="position:relative"><span style="position:relative;display:inline-block;padding-right:12px">${th ? `สวัสดี${firstName ? ' ' + escHtml(firstName) : ''}` : `Hello${firstName ? ', ' + escHtml(firstName) : ''}`}${UI_INK_SVGS.doodle_home_bang}</span></h1>
               </div>
             </div>
 
@@ -5521,7 +5562,7 @@
           <div class="w-full max-w-[1440px] mx-auto space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="flex items-center gap-3">
-                <h1 class="text-2xl font-semibold tracking-tight">${state.lang === 'th' ? 'คลัง' : 'Library'}<span class="ink-spark" aria-hidden="true"></span></h1>
+                <h1 class="text-2xl font-semibold tracking-tight" style="position:relative"><span style="position:relative;display:inline-block;padding-right:6px">${state.lang === 'th' ? 'คลัง' : 'Library'}</span>${UI_INK_SVGS.doodle_library}</h1>
                 <div class="inline-flex rounded-xl bg-[#EAEAEF]/80 p-0.5 ink-seg text-xs">
                   <button type="button" id="libTabFonts" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-medium transition-colors ${activeLibTab === 'fonts' ? 'ink-o' : 'text-[#6E6E73] hover:text-[#1D1D1F]'}">${hlIcon('lib-fonts', 14, 'currentColor')}<span>${state.lang === 'th' ? 'คลังฟอนต์' : 'Fonts'} (${state.projects.length})</span></button>
                   <button type="button" id="libTabDocs" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-medium transition-colors ${activeLibTab === 'docs' ? 'ink-o' : 'text-[#6E6E73] hover:text-[#1D1D1F]'}">${hlIcon('lib-docs', 14, 'currentColor')}<span>${state.lang === 'th' ? 'คลังเอกสาร' : 'Documents'} (${docs.length})</span></button>
@@ -6163,6 +6204,7 @@
             </div>
           `;
           if (window.lucide) window.lucide.createIcons();
+          hydrateInkStrokes(modal);
 
           document.getElementById('closeVarModalBtn').addEventListener('click', () => overlay.classList.add('hidden'));
           document.getElementById('mVarThai').addEventListener('click', () => { state.varScriptTab = 'thai'; drawModal(); });
@@ -6713,7 +6755,7 @@
           .filter(Boolean);
 
         main.innerHTML = `
-          <div class="w-full ${isGuest ? 'min-h-[calc(100dvh-3rem)] flex flex-col gap-4 pb-8' : 'md:h-[calc(100dvh-4.25rem)] lg:h-[calc(100dvh-3.5rem)] flex flex-col gap-3 md:overflow-hidden pb-6 md:pb-0'}">
+          <div class="w-full ${isGuest ? 'min-h-[calc(100dvh-3rem)] flex flex-col gap-4 pb-8' : 'md:h-[calc(100dvh-4.25rem)] lg:h-[calc(100dvh-3.5rem)] flex flex-col gap-3 pt-4 sm:pt-5 px-1 sm:px-2 md:overflow-visible pb-6 md:pb-0'}">
             <!-- Offline Warning Banner -->
             <div id="offlineWarnBanner" class="${(!isGuest && isOfflineNow) ? '' : 'hidden'} shrink-0 flex items-center justify-between gap-2 px-4 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium">
               <span>⚠️ ${state.lang === 'th' ? 'ตอนนี้เน็ตหลุด ยังไม่ได้บันทึกข้อมูลขึ้นคลาวด์ (ข้อมูลชั่วคราวอยู่ในเครื่อง)' : 'You are offline — changes are not synced to cloud yet.'}</span>
@@ -6841,7 +6883,7 @@
             ` : `
               <!-- Studio header: title (same spot as other pages) + view switch + undo + import + export -->
               <div class="shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                <h1 class="text-2xl font-semibold tracking-tight">${state.lang === 'th' ? 'สตูดิโอ' : 'Studio'}<span class="ink-spark" aria-hidden="true"></span></h1>
+                <h1 class="text-2xl font-semibold tracking-tight" style="position:relative"><span style="position:relative;display:inline-block;padding-right:6px">${state.lang === 'th' ? 'สตูดิโอ' : 'Studio'}</span>${UI_INK_SVGS.doodle_studio}</h1>
                 <div class="flex flex-wrap items-center gap-2">
                   ${!loadedPdfDoc ? `
                     <div role="group" aria-label="${state.lang === 'th' ? 'มุมมอง' : 'View'}" class="inline-flex p-[3px] rounded-xl border border-[#E5E5EA] ink-seg">
@@ -6867,7 +6909,7 @@
               </div>
 
               <!-- Document tabs: underline style, same surface as the page -->
-              <div class="shrink-0 flex items-end gap-5 overflow-x-auto scrollbar-thin shadow-[inset_0_-1px_0_#E5E5EA]">
+              <div class="shrink-0 flex items-end gap-5 overflow-x-auto scrollbar-thin shadow-[inset_0_-1px_0_#E5E5EA] pb-0.5">
                 ${openDocs.map(d => {
                   const isAct = d.id === activeDoc.id;
                   return `
@@ -7012,13 +7054,16 @@ ${isGuest ? `
                             </div>
                             <div class="h-px bg-[#F2F2F7]"></div>
                             <div class="text-[11px] font-medium text-[#8E8E93]">${state.lang === 'th' ? 'รูปแบบกระดาษ' : 'Paper Template'}</div>
-                            <div class="grid grid-cols-3 gap-2">
-                              ${PAPER_TEMPLATES.map(pt => `
-                                <button type="button" data-pick-paper="${pt.id}" class="p-1.5 rounded-xl border transition-all text-center space-y-1 ${normalizePaperStyleId(state.paperStyle) === pt.id ? 'border-[#1D1D1F] ring-1 ring-[#1D1D1F] bg-white' : 'border-[#E5E5EA] hover:border-[#8E8E93] bg-white/80'}">
+                            <div class="grid grid-cols-3 gap-2.5">
+                              ${PAPER_TEMPLATES.map(pt => {
+                                const isSelPaper = normalizePaperStyleId(state.paperStyle) === pt.id;
+                                return `
+                                <button type="button" data-pick-paper="${pt.id}" class="relative p-1.5 rounded-xl border transition-all text-center space-y-1 ${isSelPaper ? 'border-transparent bg-white' : 'border-[#E5E5EA] hover:border-[#8E8E93] bg-white/80'}">
                                   <div class="w-full h-10 rounded-md border border-[#E5E5EA]" style="${getPaperPreviewCss(pt.id)}"></div>
                                   <div class="text-[10px] font-medium text-[#1D1D1F] truncate">${pt[state.lang]}</div>
+                                  ${isSelPaper ? UI_INK_SVGS.hand_select_frame : ''}
                                 </button>
-                              `).join('')}
+                              `; }).join('')}
                             </div>
                           </div>
                         </div>` : `<span class="px-2 text-[12px] font-medium text-[#424245] truncate max-w-[220px]">${escHtml(loadedPdfName)} · ${loadedPdfPageCount} ${state.lang === 'th' ? 'หน้า' : 'pages'}</span>`}
@@ -9574,7 +9619,7 @@ ${isGuest ? `
         const paperPopBtn = document.getElementById('paperStylePopBtn');
         const paperPop = document.getElementById('paperStylePopover');
         if (paperPopBtn && paperPop) {
-          paperPopBtn.addEventListener('click', (e) => { e.stopPropagation(); paperPop.classList.toggle('hidden'); if (!paperPop.classList.contains('hidden')) placeFloating(paperPopBtn, paperPop); });
+          paperPopBtn.addEventListener('click', (e) => { e.stopPropagation(); paperPop.classList.toggle('hidden'); if (!paperPop.classList.contains('hidden')) { placeFloating(paperPopBtn, paperPop); requestAnimationFrame(() => hydrateInkStrokes(paperPop, { force: true })); } });
           paperPop.querySelectorAll('[data-pick-paper]').forEach(btn => btn.addEventListener('click', (e) => {
             e.stopPropagation();
             state.paperStyle = withPaperOrientation(btn.getAttribute('data-pick-paper') || 'blank', paperIsLandscape(state.paperStyle));
@@ -9662,14 +9707,17 @@ ${isGuest ? `
                     <button type="button" id="expNone" class="h-8 px-3 rounded-full bg-[#F5F5F7] hover:bg-[#ECECF0] text-xs font-medium">${th ? 'ล้าง' : 'Clear'}</button>
                   </div>
                 </div>
-                <div class="grid grid-cols-3 sm:grid-cols-4 gap-3 max-h-[46vh] overflow-y-auto p-0.5 -m-0.5">
+                <div class="grid grid-cols-3 sm:grid-cols-4 gap-3.5 max-h-[46vh] overflow-y-auto p-1.5 -m-1.5">
                   ${Array.from({ length: totalPages }, (_, i) => i + 1).map(p => `
                     <button type="button" data-exp-page="${p}" aria-pressed="true" aria-label="${th ? 'หน้า' : 'Page'} ${p}" class="flex flex-col items-center gap-1.5">
-                      <span data-exp-frame class="relative w-full aspect-[1/1.414] rounded-lg bg-white overflow-hidden transition-all">
-                        <canvas data-exp-thumb="${p}" class="w-full h-full block"></canvas>
-                        <span data-exp-check class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center">
+                      <span data-exp-frame class="relative w-full aspect-[1/1.414] rounded-lg bg-white transition-all">
+                        <span class="block w-full h-full rounded-lg overflow-hidden">
+                          <canvas data-exp-thumb="${p}" class="w-full h-full block"></canvas>
+                        </span>
+                        <span data-exp-check class="absolute top-1.5 right-1.5 z-10 w-5 h-5 rounded-full flex items-center justify-center">
                           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
                         </span>
+                        <span data-exp-hand></span>
                       </span>
                       <span class="text-xs text-[#424245]">${p}</span>
                     </button>`).join('')}
@@ -9698,9 +9746,15 @@ ${isGuest ? `
             card.querySelectorAll('[data-exp-page]').forEach(b => {
               const on = sel.has(+b.getAttribute('data-exp-page'));
               b.setAttribute('aria-pressed', on);
-              b.querySelector('[data-exp-frame]').className = `relative w-full aspect-[1/1.414] rounded-lg bg-white overflow-hidden transition-all ${on ? 'ring-2 ring-[#1D1D1F]' : 'ring-1 ring-[#E5E5EA] opacity-55'}`;
-              b.querySelector('[data-exp-check]').className = `absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center ${on ? 'bg-[#1D1D1F]' : 'bg-white border-[1.5px] border-[#C7C7CC]'}`;
+              b.querySelector('[data-exp-frame]').className = `relative w-full aspect-[1/1.414] rounded-lg bg-white transition-all ${on ? '' : 'ring-1 ring-[#E5E5EA] opacity-55'}`;
+              b.querySelector('[data-exp-check]').className = `absolute top-1.5 right-1.5 z-10 w-5 h-5 rounded-full flex items-center justify-center ${on ? 'bg-[#1D1D1F]' : 'bg-white border-[1.5px] border-[#C7C7CC]'}`;
+              const handSlot = b.querySelector('[data-exp-hand]');
+              if (handSlot) {
+                if (on && !handSlot.querySelector('svg')) handSlot.innerHTML = UI_INK_SVGS.hand_select_frame;
+                else if (!on) handSlot.innerHTML = '';
+              }
             });
+            requestAnimationFrame(() => hydrateInkStrokes(card, { force: false }));
             const cost = sel.size;
             document.getElementById('expSelCount').textContent = th ? `${cost} จาก ${totalPages}` : `${cost} of ${totalPages}`;
             const box = document.getElementById('expCostBox');
@@ -10185,11 +10239,15 @@ ${isGuest ? `
 
 
       }
+      const UI_INK_SVGS = {"doodle_home_bang": "<svg aria-hidden=\"true\" fill=\"none\" height=\"40\" viewBox=\"0 0 14 40\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"3.1\" style=\"position:absolute;pointer-events:none;overflow:visible;right:-3px;top:-13px\" width=\"14\"><path d=\"M7.5 2.2Q7.2 4.2 7.2 5.2Q7.2 6.1 7.4 7.1Q7.6 8.1 7.7 9.1Q7.8 10.1 7.8 11Q7.9 12 7.9 13Q7.9 14 7.8 14.9Q7.6 15.9 7.8 16.8Q7.9 17.8 8 18.7Q8.1 19.6 7.8 20.6Q7.6 21.5 7.5 22.4Q7.5 23.4 7.3 24.3Q7.2 25.2 7.3 26.2Q7.5 27.1 7.3 28.1Q7.1 29 7.1 29\"></path><path d=\"M6.9 37.2Q6 36.5 6.9 35.7Q8 35.3 8.3 36.3Q8.3 37.5 6.9 37.2\"></path></svg>", "doodle_library": "<svg aria-hidden=\"true\" fill=\"none\" height=\"28\" viewBox=\"0 0 28 28\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2.5\" style=\"position:absolute;pointer-events:none;overflow:visible;right:-28px;top:-1px\" width=\"28\"><path d=\"M1.8 6.8Q3.4 6.9 4.2 6.6Q5.1 6.3 5.9 6.1Q6.7 5.9 7.5 6.1Q8.3 6.3 9.1 6.3Q9.9 6.4 10.8 6.4Q11.6 6.4 12.4 6.2Q13.2 6 14 6.1Q14.8 6.1 15.6 6.1Q16.4 6.1 17.3 6Q18.1 6 18.9 5.8Q19.7 5.6 20.5 5.6Q21.3 5.6 22.1 5.6Q22.9 5.5 23.8 5.6Q24.6 5.7 25.2 5.7Q25.8 5.6 25.7 6.6Q25.7 7.5 25.8 8.4Q25.9 9.3 26.2 10.3Q26.4 11.2 25.6 11.3Q24.8 11.5 23.9 11.6Q23.1 11.8 22.3 11.9Q21.5 12 20.6 11.9Q19.8 11.8 19 11.8Q18.1 11.8 17.3 11.8Q16.5 11.8 15.7 11.6Q14.8 11.4 14 11.4Q13.2 11.4 12.3 11.4Q11.5 11.5 10.7 11.6Q9.9 11.8 9 11.9Q8.2 12.1 7.4 12.1Q6.6 12.1 5.7 12.2Q4.9 12.3 4.1 12.2Q3.3 12.1 2.6 12Q2 11.8 2.1 10.8Q2.2 9.8 2.1 8.8Q2 7.8 2.1 6.8Q2.2 5.8 2.2 5.8\"></path><path d=\"M4 12.2Q3.9 13.9 4 14.7Q4.1 15.6 4 16.4Q4 17.3 3.9 18.2Q3.9 19 4.1 19.8Q4.3 20.7 4.5 21.5Q4.7 22.4 4.4 23.2Q4.2 24.1 4.2 24.9Q4.2 25.6 5 25.6Q5.9 25.5 6.7 25.8Q7.5 26.1 8.4 26Q9.2 26 10 26.1Q10.9 26.3 11.7 26.2Q12.5 26.1 13.4 26.2Q14.2 26.2 15 26.1Q15.9 25.9 16.7 26Q17.5 26.1 18.4 26.2Q19.2 26.4 20 26.4Q20.9 26.3 21.7 26.4Q22.5 26.5 23.4 26.3Q24.3 26.2 24.1 25.3Q24 24.4 24.1 23.5Q24.3 22.7 24.3 21.8Q24.4 20.9 24.3 20Q24.2 19.1 24 18.2Q23.9 17.3 24.1 16.4Q24.4 15.6 24.4 14.7Q24.4 13.8 24.4 12.9Q24.4 12 24.4 12\"></path><path d=\"M10.8 18.3Q12.4 18.1 13.3 18.1Q14.1 18.1 14.9 18Q15.7 17.9 16.6 18Q17.4 18.1 17.4 18.1\"></path></svg>", "doodle_studio": "<svg aria-hidden=\"true\" fill=\"none\" height=\"40\" viewBox=\"0 0 28 40\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"3.4\" style=\"position: absolute; pointer-events: none; overflow: visible; top: -15px; left: 59px\" width=\"28\"><path d=\"M1 14.6Q1.2 12.7 1.3 11.8Q1.3 10.8 1.3 9.9Q1.3 8.9 1.2 8Q1.2 7.1 1.3 6.1Q1.4 5.2 1.5 4.2Q1.6 3.3 1.5 2.3Q1.4 1.4 2 2Q2.6 2.7 3.3 3.2Q4 3.8 4.7 4.3Q5.4 4.9 6 5.5Q6.6 6.2 7.2 6.9Q7.7 7.6 8.4 8.1Q9.1 8.7 9.7 9.4Q10.2 10.1 10.7 10.7Q11.3 11.3 11.9 10.7Q12.5 10.1 13.1 9.5Q13.8 8.8 14.6 8.5Q15.4 8.1 16.1 7.6Q16.8 7.1 17.5 6.6Q18.2 6.1 18.8 5.5Q19.5 4.9 20.1 4.3Q20.8 3.7 20.4 4.5Q19.9 5.3 19.4 6Q18.9 6.8 18.6 7.6Q18.2 8.4 17.6 9.1Q16.9 9.8 16.5 10.6Q16.1 11.4 15.8 12.2Q15.4 13 14.8 13.7Q14.3 14.4 13.9 15.3Q13.6 16.1 13 16.8Q12.4 17.5 12 18.3Q11.6 19.1 11.1 19.8Q10.6 20.6 10.2 21.4Q9.8 22.1 10.7 22Q11.5 21.8 12.4 21.6Q13.2 21.4 14.1 21.1Q14.9 20.9 15.8 20.9Q16.7 20.9 17.6 20.7Q18.4 20.5 19.3 20.4Q20.2 20.4 21.1 20.1Q21.9 19.9 22.8 19.9Q23.7 19.9 24.5 19.6Q25.2 19.2 24.5 19.8Q23.8 20.3 23.1 20.9Q22.4 21.5 21.7 22.1Q21 22.7 20.3 23.3Q19.6 23.8 19 24.6Q18.4 25.3 17.6 25.9Q16.9 26.4 16.2 26.9Q15.4 27.4 14.7 28.1Q14.1 28.8 13.3 29.3Q12.5 29.7 11.8 30.3Q11 30.8 10.4 31.5Q9.7 32.1 9.1 32.7Q8.4 33.3 9.3 33.5Q10.1 33.7 10.9 33.9Q11.8 34.1 12.6 34.5Q13.4 34.8 14.2 34.9Q15.1 35.1 16 35.1Q16.9 35.2 17.7 35.3Q18.6 35.4 19.4 35.8Q20.2 36.1 21 36.5Q21.8 36.8 22.6 37Q23.5 37.1 24.3 37.3Q25.2 37.4 25.2 37.4\"></path></svg>", "doodle_settings": "<svg aria-hidden=\"true\" fill=\"none\" height=\"30\" viewBox=\"0 0 30 30\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2.4\" style=\"position: absolute; pointer-events: none; overflow: visible; top: -10px; transform: rotate(33deg); left: 44px\" width=\"30\"><path d=\"M3.7 22.7Q1.6 22.4 0.6 21.9Q-0.4 21.5 -0.1 20.6Q0.2 19.8 1.1 19.6Q2 19.4 3.1 19.2Q4.1 19 4.2 18Q4.3 17.1 3.9 16.5Q3.4 15.9 3 15.1Q2.6 14.4 2.1 13.9Q1.5 13.4 2.3 12.5Q3.1 11.6 3.8 12.1Q4.5 12.5 5.3 12.7Q6.1 12.9 6.6 13Q7.2 13.1 8.4 12.2Q9.5 11.3 9.2 10.4Q8.9 9.5 9 8.4Q9 7.2 10 7.4Q11 7.5 11.9 7.5Q12.8 7.5 12.9 8.3Q13 9.1 13.3 10.1Q13.6 11 14.7 11.3Q15.8 11.7 16.1 10.9Q16.4 10.2 16.8 9.5Q17.2 8.8 17.8 8.4Q18.4 8.1 19.2 8.3Q20 8.4 20.8 8.9Q21.6 9.3 21.5 10.2Q21.3 11 21.1 11.8Q20.9 12.7 20.4 13.2Q19.9 13.7 20.7 14.4Q21.4 15.2 22.4 14.8Q23.3 14.4 24.5 14.3Q25.6 14.3 25.6 15.4Q25.6 16.6 26.1 17.7Q26.5 18.9 25.6 19.3Q24.7 19.7 23.9 20.2Q23 20.8 23 21.9Q23 23.1 24 23.7Q24.9 24.2 25.8 24.7Q26.7 25.1 26.2 26Q25.7 27 25.2 28.1Q24.7 29.2 23.7 28.9Q22.7 28.6 21.6 28.1Q20.5 27.6 21.1 26.5Q21.6 25.3 21.6 25.3\"></path><path d=\"M9 22.2Q9.2 20.6 9.4 19.7Q9.5 18.9 9.8 18Q10 17.1 10.8 16.6Q11.5 16.2 12.4 16.1Q13.3 16.1 14.1 16.5Q15 16.9 15.9 17.1Q16.8 17.3 17.2 18.1Q17.6 19 17.7 19.7Q17.7 20.5 17.7 21.4Q17.8 22.3 17.8 22.3\"></path></svg>", "hand_select_frame": "<svg aria-hidden=\"true\" class=\"absolute pointer-events-none\" fill=\"none\" preserveAspectRatio=\"none\" viewBox=\"0 0 100 100\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"left:-4px;top:-4px;width:calc(100% + 8px);height:calc(100% + 8px);overflow:visible\"><path d=\"M10 3.2C40 1.4 70 2.2 92 4Q98 5 98.2 12C99.2 40 98.6 70 97.2 90Q96.4 97.2 89 97.4C60 99 32 98.6 9 97Q3 96.2 3 89C1.6 62 2.2 35 3.4 11Q4.2 3.4 14 2.6L23 2.4\" stroke-width=\"1.8\" vector-effect=\"non-scaling-stroke\"></path><path d=\"M11 4.4C41 2.6 69 3.4 91 5.2Q97 6.4 97 13C98 41 97.6 69 96.4 89Q95.4 96 88 96.2C59 97.8 33 97.6 10 96Q4.2 95 4.2 88C3 61 3.4 36 4.6 12Q5.6 4.8 13 3.8\" opacity=\"0.35\" stroke-width=\"1.1\" vector-effect=\"non-scaling-stroke\"></path></svg>"};
+
       // --- 7. Settings (Clean & Minimal) ---
       function renderSettings(main) {
+        const inkTrackSvg = '<svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 160 8" stroke="#1D1D1F" stroke-linecap="round"><path d="M2 4.2Q20 3.2 40 4.1T80 4.3T120 3.8T158 4.2" stroke-width="1.7" vector-effect="non-scaling-stroke"></path><path d="M3 3.8Q24 4.8 44 3.9T86 4.1T124 4.5T157 3.7" opacity="0.4" stroke-width="1.1" vector-effect="non-scaling-stroke"></path></svg>';
+        const inkCheckSvg = '<svg aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="#1D1D1F" stroke-linecap="round" stroke-linejoin="round"><path pathLength="100" d="M5.4 12.8Q7.4 14.3 9.6 17.4Q13.2 10.9 19.6 4.6" stroke-width="2.1"></path><path pathLength="100" d="M5.9 12.3Q7.9 14.6 9.9 16.8Q13.8 10.4 19.1 5.1" opacity="0.4" stroke-width="1.2"></path></svg>';
         main.innerHTML = `
           <div class="max-w-2xl mx-auto space-y-5">
-            <h1 class="text-2xl font-semibold tracking-tight">${state.lang === 'th' ? 'ตั้งค่า' : 'Settings'}<span class="ink-spark" aria-hidden="true"></span></h1>
+            <h1 class="text-2xl font-semibold tracking-tight" style="position:relative"><span style="position:relative;display:inline-block;padding-right:6px">${state.lang === 'th' ? 'ตั้งค่า' : 'Settings'}</span>${UI_INK_SVGS.doodle_settings}</h1>
 
             <!-- Writing & Input Protection -->
             <div class="bg-white rounded-2xl border border-[#E5E5EA] p-5 space-y-4 text-sm">
@@ -10208,18 +10266,18 @@ ${isGuest ? `
                   <button id="setModeFinger" type="button" class="px-3 py-1 rounded-lg font-medium ${state.inputMode === 'finger_drawing' ? 'ink-o' : 'text-[#6E6E73]'}">Finger Drawing</button>
                 </div>
               </div>
-              <label class="flex items-center justify-between gap-4"><span>${state.lang === 'th' ? 'ความสมูทของเส้น' : 'Stroke Smoothing'}: <strong id="setSmoothVal">${Math.round((state.smoothing || 0.45)*100)}%</strong></span><input id="setSmoothSlider" type="range" min="0.1" max="0.75" step="0.05" value="${state.smoothing || 0.45}" /></label>
+              <label class="flex items-center justify-between gap-4"><span>${state.lang === 'th' ? 'ความสมูทของเส้น' : 'Stroke Smoothing'}: <strong id="setSmoothVal">${Math.round((state.smoothing || 0.45)*100)}%</strong></span><span class="ink-range">${inkTrackSvg}<input id="setSmoothSlider" type="range" min="0.1" max="0.75" step="0.05" value="${state.smoothing || 0.45}" /></span></label>
             </div>
 
             <!-- Guides -->
             <div class="bg-white rounded-2xl border border-[#E5E5EA] p-5 space-y-4 text-sm">
               <div class="text-xs font-semibold uppercase tracking-wider text-[#8E8E93]">${state.lang === 'th' ? 'เส้นไกด์และลายน้ำ' : 'Typography Guides'}</div>
-              <label class="flex items-center justify-between"><span>${state.lang === 'th' ? 'แสดงเส้นกึ่งกลาง' : 'Show Center Guide'}</span><input id="setCenterGuide" type="checkbox" ${state.showCenterGuide ? 'checked' : ''} /></label>
-              <label class="flex items-center justify-between"><span>${state.lang === 'th' ? 'แสดงลายน้ำอักขระตัวอย่าง' : 'Show Ghost Character'}</span><input id="setGhostChar" type="checkbox" ${state.showGhostChar ? 'checked' : ''} /></label>
-              <label class="flex items-center justify-between"><span>Baseline: <strong id="setBaseVal">${Math.round(state.guides.baseline*100)}%</strong></span><input id="setBaseSlider" type="range" min="0.64" max="0.84" step="0.01" value="${state.guides.baseline}" /></label>
-              <label class="flex items-center justify-between"><span>x-Height: <strong id="setXVal">${Math.round(state.guides.xHeight*100)}%</strong></span><input id="setXSlider" type="range" min="0.34" max="0.56" step="0.01" value="${state.guides.xHeight}" /></label>
-              <label class="flex items-center justify-between"><span>Ascender: <strong id="setAscVal">${Math.round(state.guides.ascender*100)}%</strong></span><input id="setAscSlider" type="range" min="0.08" max="0.24" step="0.01" value="${state.guides.ascender}" /></label>
-              <label class="flex items-center justify-between"><span>Descender: <strong id="setDescVal">${Math.round(state.guides.descender*100)}%</strong></span><input id="setDescSlider" type="range" min="0.84" max="0.96" step="0.01" value="${state.guides.descender}" /></label>
+              <label class="flex items-center justify-between"><span>${state.lang === 'th' ? 'แสดงเส้นกึ่งกลาง' : 'Show Center Guide'}</span><span class="ink-check"><input id="setCenterGuide" type="checkbox" ${state.showCenterGuide ? 'checked' : ''} />${inkCheckSvg}</span></label>
+              <label class="flex items-center justify-between"><span>${state.lang === 'th' ? 'แสดงลายน้ำอักขระตัวอย่าง' : 'Show Ghost Character'}</span><span class="ink-check"><input id="setGhostChar" type="checkbox" ${state.showGhostChar ? 'checked' : ''} />${inkCheckSvg}</span></label>
+              <label class="flex items-center justify-between"><span>Baseline: <strong id="setBaseVal">${Math.round(state.guides.baseline*100)}%</strong></span><span class="ink-range">${inkTrackSvg}<input id="setBaseSlider" type="range" min="0.64" max="0.84" step="0.01" value="${state.guides.baseline}" /></span></label>
+              <label class="flex items-center justify-between"><span>x-Height: <strong id="setXVal">${Math.round(state.guides.xHeight*100)}%</strong></span><span class="ink-range">${inkTrackSvg}<input id="setXSlider" type="range" min="0.34" max="0.56" step="0.01" value="${state.guides.xHeight}" /></span></label>
+              <label class="flex items-center justify-between"><span>Ascender: <strong id="setAscVal">${Math.round(state.guides.ascender*100)}%</strong></span><span class="ink-range">${inkTrackSvg}<input id="setAscSlider" type="range" min="0.08" max="0.24" step="0.01" value="${state.guides.ascender}" /></span></label>
+              <label class="flex items-center justify-between"><span>Descender: <strong id="setDescVal">${Math.round(state.guides.descender*100)}%</strong></span><span class="ink-range">${inkTrackSvg}<input id="setDescSlider" type="range" min="0.84" max="0.96" step="0.01" value="${state.guides.descender}" /></span></label>
             </div>
           </div>
         `;
@@ -10335,6 +10393,132 @@ ${isGuest ? `
         else if (state.tab === 'login') renderLogin(main);
         else if (state.tab === 'settings') renderSettings(main);
         if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+        hydrateInkStrokes(document);
+      }
+
+      const __inkAnimState = { nav: null, docTab: null, viewKey: null, ovals: {} };
+      function hydrateInkStrokes(root = document, opts = {}) {
+        const forceAnimate = Boolean(opts.force);
+        const curViewKey = `${state.tab}:${state.librarySubView || ''}:${currentUser ? 'u' : 'g'}`;
+        const viewChanged = curViewKey !== __inkAnimState.viewKey;
+        if (root === document) __inkAnimState.viewKey = curViewKey;
+
+        const SVG_NS = 'http://www.w3.org/2000/svg';
+        const measureAndAnimate = (svg, kind, animate) => {
+          const rect = svg.getBoundingClientRect();
+          const pRect = svg.parentElement ? svg.parentElement.getBoundingClientRect() : rect;
+          const w = rect.width || pRect.width || 0;
+          const h = rect.height || pRect.height || 0;
+          svg.querySelectorAll('path').forEach(p => {
+            p.removeAttribute('pathLength');
+            if (!animate || (w === 0 && h === 0)) {
+              p.style.strokeDasharray = 'none';
+              p.style.strokeDashoffset = '0';
+              return;
+            }
+            let len = 320;
+            if (kind === 'frame') {
+              len = Math.max(260, Math.ceil((w + h) * 2.45));
+            } else if (kind === 'oval') {
+              len = Math.max(180, Math.ceil((w + h) * 2.25));
+            } else if (kind === 'line') {
+              len = Math.max(90, Math.ceil(w * 1.25));
+            } else {
+              try { len = Math.max(80, Math.ceil(p.getTotalLength() * 1.1)); } catch (_) { len = 240; }
+            }
+            p.style.setProperty('--ink-len', `${len}px`);
+            p.style.strokeDasharray = `${len}px`;
+            p.style.strokeDashoffset = `${len}px`;
+            p.addEventListener('animationend', () => {
+              p.style.strokeDasharray = 'none';
+              p.style.strokeDashoffset = '0';
+            }, { once: true });
+          });
+        };
+
+        const makeStrokeSvg = (kind, animate, extraClass = '') => {
+          const svg = document.createElementNS(SVG_NS, 'svg');
+          svg.setAttribute('aria-hidden', 'true');
+          svg.setAttribute('fill', 'none');
+          svg.setAttribute('preserveAspectRatio', 'none');
+          svg.setAttribute('class', `ink-stroke-svg ${kind}${extraClass ? ' ' + extraClass : ''}${animate ? ' ink-stroke-animate' : ''}`);
+          const p = document.createElementNS(SVG_NS, 'path');
+          p.setAttribute('fill', 'none');
+          p.setAttribute('stroke', '#1D1D1F');
+          p.setAttribute('stroke-linecap', 'round');
+          p.setAttribute('vector-effect', 'non-scaling-stroke');
+          if (kind === 'ink-stroke-oval') {
+            svg.setAttribute('viewBox', '0 0 120 50');
+            p.setAttribute('d', 'M63 5 C 96 3.5, 117 13, 115.5 26 C 114 40, 86 47, 56 46.5 C 24 46, 4 38, 4.5 24.5 C 5 11, 30 3.6, 70 7.2');
+            p.setAttribute('stroke-width', '1.6');
+          } else {
+            svg.setAttribute('viewBox', '0 0 100 10');
+            p.setAttribute('d', 'M2 6.5 C 22 3.5, 41 7.5, 62 5 S 90 3.2, 98 5.6');
+            p.setAttribute('stroke-width', '1.7');
+          }
+          svg.appendChild(p);
+          return svg;
+        };
+
+        // 1. Sidebar active nav underline (.ink-nav > span)
+        root.querySelectorAll('.ink-nav').forEach(btn => {
+          const span = btn.querySelector('span');
+          if (!span) return;
+          span.querySelectorAll('.ink-stroke-svg').forEach(el => el.remove());
+          const navId = btn.getAttribute('data-nav') || span.textContent.trim();
+          const shouldAnim = forceAnimate || navId !== __inkAnimState.nav;
+          __inkAnimState.nav = navId;
+          const svg = makeStrokeSvg('ink-stroke-nav', shouldAnim);
+          span.appendChild(svg);
+          measureAndAnimate(svg, 'line', shouldAnim);
+        });
+
+        // 2. Studio active document tab wavy underline (.ink-tab)
+        root.querySelectorAll('.ink-tab').forEach(tab => {
+          tab.querySelectorAll('.ink-stroke-svg').forEach(el => el.remove());
+          const docId = tab.getAttribute('data-doc-tab') || tab.textContent.trim();
+          const hasClose = Boolean(tab.querySelector('[data-doc-tab-close]'));
+          const shouldAnim = forceAnimate || viewChanged || docId !== __inkAnimState.docTab;
+          __inkAnimState.docTab = docId;
+          const svg = makeStrokeSvg('ink-stroke-tab', shouldAnim, hasClose ? '' : 'ink-stroke-tab-full');
+          tab.appendChild(svg);
+          measureAndAnimate(svg, 'line', shouldAnim);
+        });
+
+        // 3. Hand-drawn oval circles (.ink-o) on active segmented toggles
+        root.querySelectorAll('.ink-o').forEach((btn, idx) => {
+          btn.querySelectorAll('.ink-stroke-svg').forEach(el => el.remove());
+          const groupEl = btn.closest('.ink-seg') || btn.parentElement;
+          const groupKey = groupEl ? (groupEl.getAttribute('aria-label') || groupEl.id || `${curViewKey}:seg${idx}`) : `${curViewKey}:o${idx}`;
+          const btnKey = btn.id || btn.textContent.trim();
+          const shouldAnim = forceAnimate || viewChanged || __inkAnimState.ovals[groupKey] !== btnKey;
+          __inkAnimState.ovals[groupKey] = btnKey;
+          const svg = makeStrokeSvg('ink-stroke-oval', shouldAnim);
+          btn.appendChild(svg);
+          measureAndAnimate(svg, 'oval', shouldAnim);
+        });
+
+        // 4. Hand-drawn selection frames (hand_select_frame) in modals & paper picker
+        root.querySelectorAll('svg[viewBox="0 0 100 100"]').forEach(svg => {
+          if (svg.dataset.inkFrameDone && !forceAnimate) return;
+          const rect = svg.getBoundingClientRect();
+          if (rect.width === 0 && rect.height === 0) return;
+          svg.classList.remove('ink-frame-animate');
+          void svg.getBoundingClientRect();
+          measureAndAnimate(svg, 'frame', true);
+          svg.classList.add('ink-frame-animate');
+          svg.dataset.inkFrameDone = '1';
+        });
+
+        // 5. Title doodles (doodle_studio, doodle_home_bang, doodle_library, doodle_settings)
+        if (viewChanged || forceAnimate) {
+          root.querySelectorAll('h1 svg[aria-hidden="true"]').forEach(svg => {
+            svg.classList.remove('ink-doodle-animate');
+            void svg.getBoundingClientRect();
+            measureAndAnimate(svg, 'doodle', true);
+            svg.classList.add('ink-doodle-animate');
+          });
+        }
       }
 
       function toggleLanguage() { state.lang = state.lang === 'th' ? 'en' : 'th'; saveState(true); renderAll(); }
