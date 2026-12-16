@@ -889,31 +889,35 @@
         const sid = normalizePaperStyleId(styleId);
         const a4PageH = Math.round(maxWidth * (paperIsLandscape(styleId) ? (210 / 297) : (297 / 210)));
         const rawStep = Math.max(22, Math.round(fontSize * lineHeight));
+        const fixedPaperStep = Math.max(28, Math.round(maxWidth * 0.048));
         if (sid === 'lined' || sid === 'cream') {
           const marginLineX = Math.round(Math.max(44, Math.min(92, maxWidth * 0.115)));
-          const padLeft = marginLineX + Math.round(Math.max(12, fontSize * 0.42));
+          const padLeft = marginLineX + Math.round(Math.max(12, maxWidth * 0.018));
           const padRight = Math.round(Math.max(24, maxWidth * 0.075));
-          const lineStep = rawStep;
-          const topStartY = Math.round(Math.max(42, maxWidth * 0.075)) + lineStep;
+          const paperLineStep = fixedPaperStep;
+          const lineStep = Math.max(paperLineStep, Math.ceil((fontSize * Math.max(1.2, lineHeight * 0.85)) / paperLineStep) * paperLineStep);
+          const topStartY = Math.round(Math.max(42, maxWidth * 0.075)) + paperLineStep;
           const usableBottomY = a4PageH - Math.round(Math.max(36, maxWidth * 0.065));
-          return { styleId: sid, padLeft, padRight, marginLineX, lineStep, topStartY, usableBottomY, a4PageH, gridStep: 0 };
+          return { styleId: sid, padLeft, padRight, marginLineX, lineStep, paperLineStep, topStartY, usableBottomY, a4PageH, gridStep: 0 };
         }
         if (sid === 'lined_plain') {
           const padLeft = Math.round(Math.max(28, maxWidth * 0.08));
           const padRight = padLeft;
-          const lineStep = rawStep;
-          const topStartY = Math.round(Math.max(42, maxWidth * 0.075)) + lineStep;
+          const paperLineStep = fixedPaperStep;
+          const lineStep = Math.max(paperLineStep, Math.ceil((fontSize * Math.max(1.2, lineHeight * 0.85)) / paperLineStep) * paperLineStep);
+          const topStartY = Math.round(Math.max(42, maxWidth * 0.075)) + paperLineStep;
           const usableBottomY = a4PageH - Math.round(Math.max(36, maxWidth * 0.065));
-          return { styleId: sid, padLeft, padRight, marginLineX: 0, lineStep, topStartY, usableBottomY, a4PageH, gridStep: 0 };
+          return { styleId: sid, padLeft, padRight, marginLineX: 0, lineStep, paperLineStep, topStartY, usableBottomY, a4PageH, gridStep: 0 };
         }
         if (sid === 'grid' || sid === 'dotted') {
-          const gridStep = Math.max(16, Math.round(rawStep / 2));
-          const lineStep = gridStep * 2;
+          const gridStep = Math.max(16, Math.round(fixedPaperStep / 2));
+          const paperLineStep = gridStep * 2;
+          const lineStep = Math.max(paperLineStep, Math.ceil((fontSize * Math.max(1.2, lineHeight * 0.85)) / gridStep) * gridStep);
           const padLeft = gridStep * 2;
           const padRight = gridStep * 2;
           const topStartY = gridStep * 3;
           const usableBottomY = a4PageH - gridStep * 2;
-          return { styleId: sid, padLeft, padRight, marginLineX: 0, lineStep, topStartY, usableBottomY, a4PageH, gridStep };
+          return { styleId: sid, padLeft, padRight, marginLineX: 0, lineStep, paperLineStep, topStartY, usableBottomY, a4PageH, gridStep };
         }
         // blank
         const padLeft = isPaginated ? Math.round(maxWidth * 0.09) : 28;
@@ -931,7 +935,7 @@
         ctx.fillStyle = tmpl.bg;
         ctx.fillRect(0, 0, width, height);
 
-        const step = Math.max(22, Math.round((metrics && metrics.lineStep) || lineStep || 38));
+        const step = Math.max(22, Math.round((metrics && (metrics.paperLineStep || metrics.lineStep)) || lineStep || 38));
         const startY = Math.round((metrics && metrics.topStartY) || topStartY || step);
         if (sid === 'lined' || sid === 'cream' || sid === 'lined_plain') {
           ctx.strokeStyle = sid === 'cream' ? '#E7DFC8' : '#E5EBF5';
@@ -7214,10 +7218,10 @@
               </div>
 
               <!-- Compact Row 2: Unified Minimal Studio Toolbar -->
-              <div role="toolbar" aria-label="${state.lang === 'th' ? 'เครื่องมือสตูดิโอ' : 'Studio toolbar'}" class="shrink-0 relative z-30 flex flex-wrap items-center justify-between gap-1.5 px-2 py-1.5 bg-white rounded-2xl border border-[#E5E5EA]">
+              <div role="toolbar" aria-label="${state.lang === 'th' ? 'เครื่องมือสตูดิโอ' : 'Studio toolbar'}" class="ink-sq shrink-0 relative z-30 flex flex-wrap items-center justify-between gap-1.5 px-2 py-1.5 bg-white rounded-none border border-[#E5E5EA]">
                 <div class="flex flex-wrap items-center gap-1 min-w-0">
-                  <button id="studioFontsChip" type="button" class="inline-flex items-center gap-1.5 h-9 pl-1.5 pr-2 rounded-xl text-left text-[#1D1D1F] opacity-90 hover:opacity-100 transition-opacity" aria-haspopup="dialog" title="${state.lang === 'th' ? 'เลือกลายมือที่ใช้ในเอกสารนี้' : 'Choose handwriting sets'}">
-                    <span class="w-6 h-6 rounded-md bg-[#1D1D1F] text-white flex items-center justify-center text-xs font-medium">ก</span>
+                  <button id="studioFontsChip" type="button" class="inline-flex items-center gap-1.5 h-9 pl-1.5 pr-2 text-left text-[#1D1D1F] opacity-90 hover:opacity-100 transition-opacity" aria-haspopup="dialog" title="${state.lang === 'th' ? 'เลือกลายมือที่ใช้ในเอกสารนี้' : 'Choose handwriting sets'}">
+                    ${hlIcon('lib-fonts', 18, '#1D1D1F')}
                     <span class="text-xs font-semibold whitespace-nowrap">${(() => { const n = getDocFontProjects().length, all = (state.projects || []).length; return state.lang === 'th' ? (n === all ? `${all} ชุด` : `${n}/${all} ชุด`) : (n === all ? `${all} sets` : `${n}/${all} sets`); })()}</span>
                   </button>
                   <button id="studioRandomSeedBtn" type="button" aria-label="${state.lang === 'th' ? 'สุ่มลายมือใหม่' : 'Shuffle handwriting'}" title="${state.lang === 'th' ? 'สุ่มลายมือใหม่' : 'Shuffle'}" class="w-8 h-9 flex items-center justify-center rounded-xl text-[#424245] hover:text-[#1D1D1F] transition-colors"><i data-lucide="refresh-cw" class="w-4 h-4"></i></button>
@@ -7306,7 +7310,7 @@
             <!-- Split View (or Full A4 / PDF Paper View) — Framed Monochrome Showcase on Landing Page -->
             <div id="landingPlaygroundGrid" class="${isGuest ? '-mt-2 relative z-10 peek-bounce min-h-[64dvh] lg:min-h-[70dvh] max-w-[1440px] w-[calc(100%-2rem)] sm:w-[calc(100%-3rem)] mx-auto rounded-[2rem] bg-[#ECECEF]/85 p-3 sm:p-4 lg:p-5 border border-[#E2E2E7] shadow-[0_24px_64px_rgba(0,0,0,0.08)]' : 'md:flex-1 md:min-h-0'} grid grid-cols-1 ${isPaperMode ? '' : (isGuest ? 'md:grid-cols-12' : 'lg:grid-cols-12 md:grid-rows-[minmax(170px,32%)_minmax(0,1fr)] lg:grid-rows-1')} gap-4 items-stretch">
               <!-- LEFT: Compact Rich Editor with Compact Color Popovers -->
-              <div class="${isPaperMode ? 'hidden' : (isGuest ? 'md:col-span-5 lg:col-span-4' : 'lg:col-span-4 min-h-[200px] max-h-[42dvh] md:max-h-none')} bg-white rounded-2xl border border-[#E5E5EA] ${isGuest ? '' : 'ink-card'} flex flex-col min-h-0 overflow-hidden">
+              <div class="${isPaperMode ? 'hidden' : (isGuest ? 'md:col-span-5 lg:col-span-4 rounded-2xl' : 'lg:col-span-4 min-h-[200px] max-h-[42dvh] md:max-h-none rounded-none')} bg-white border border-[#E5E5EA] flex flex-col min-h-0 overflow-hidden">
                 <div class="relative px-3 py-2.5 border-b border-[#F2F2F7] flex items-center justify-between gap-2 text-xs">
                   <div class="flex items-center gap-0.5">
                     ${isGuest ? `<button id="studioUndoBtn" type="button" class="p-1.5 rounded-lg hover:bg-[#F2F2F7] text-[#424245] disabled:opacity-30" title="${state.lang === 'th' ? 'ย้อนกลับ (Ctrl+Z)' : 'Undo (Ctrl+Z)'}"><i data-lucide="undo-2" class="w-4 h-4"></i></button>
@@ -8197,7 +8201,7 @@ ${isGuest ? `
                 <div
                   data-tb-hitbox="${tb.id}"
                   style="width:${dims.w}px; height:${dims.h}px;"
-                  class="rounded-md bg-transparent transition-colors ${isEditing ? 'cursor-text' : (isSelected ? 'cursor-move' : 'cursor-pointer')} ${frameCls} flex items-center px-1.5 overflow-visible"
+                  class="rounded-none bg-transparent transition-colors ${isEditing ? 'cursor-text' : (isSelected ? 'cursor-move' : 'cursor-pointer')} ${frameCls} flex items-center px-1.5 overflow-visible"
                 >${isEditing && isEmpty ? `<span style="font-size:${tb.fontSize || 22}px; line-height:1.15;" class="text-[#A1A1AA] whitespace-nowrap pointer-events-none select-none">${state.lang === 'th' ? 'พิมพ์ข้อความที่นี่...' : 'Type here...'}</span>` : ''}</div>
                 <div data-tb-sel-layer="${tb.id}" class="absolute inset-0 pointer-events-none overflow-visible"></div>
                 <div data-tb-caret="${tb.id}" class="tb-hw-caret hidden absolute pointer-events-none" style="width:7px; color:${tb.color || '#1D1D1F'};">
@@ -8614,6 +8618,9 @@ ${isGuest ? `
           if (isPaginatedEdit) {
             const stack = document.getElementById('a4PagesStack');
             if (!stack) return;
+            const scPreserve = document.getElementById('studioRightScroll');
+            const keepScrollTop = scPreserve ? scPreserve.scrollTop : 0;
+            const keepScrollLeft = scPreserve ? scPreserve.scrollLeft : 0;
             const measureCanvas = document.createElement('canvas');
             const measureCtx = measureCanvas.getContext('2d');
             const a4W = a4Dims().w;   // always the real sheet width: on-screen pages = exported pages
@@ -8635,6 +8642,10 @@ ${isGuest ? `
             for (let p = 1; p <= cachedA4PageCount; p++) redrawPageCanvas(p);
             renderTextboxHandles();
             applyA4Fit();
+            if (scPreserve) {
+              scPreserve.scrollTop = keepScrollTop;
+              scPreserve.scrollLeft = keepScrollLeft;
+            }
             if (diagEl) {
               diagEl.textContent = state.a4PreviewMode
                 ? `A4 · ${cachedA4PageCount} ${state.lang === 'th' ? 'หน้า' : 'page(s)'}`
@@ -9505,8 +9516,8 @@ ${isGuest ? `
             selPop.style.top = Math.round(top) + 'px';
           };
 
-          editorEl.addEventListener('mouseup', () => setTimeout(updateSelPopPosition, 10));
-          editorEl.addEventListener('keyup', () => setTimeout(updateSelPopPosition, 10));
+          // Disabled floating selection popup in left split-view editor (left toolbar already provides color/highlight/list controls)
+          hideSelPop();
           editorEl.addEventListener('scroll', hideSelPop);
           if (window.__lineluxSelChange) document.removeEventListener('selectionchange', window.__lineluxSelChange);
           window.__lineluxSelChange = () => {
@@ -10349,7 +10360,7 @@ ${isGuest ? `
       }
       // iPad / touch virtual keyboard lift:
       // 1) Lifts #tbFloatingDock right above the on-screen keyboard
-      // 2) Temporarily adds bottom scroll space & scrolls the active textbox/editor into view ONLY while keyboard is open
+      // 2) Centers the actively typed text cleanly between the top edge of the document viewport and the top edge of the keyboard
       window.__lineluxSyncKbLift = function syncStudioKeyboardLift() {
         const vv = window.visualViewport;
         const layoutH = window.innerHeight || document.documentElement.clientHeight || 0;
@@ -10361,8 +10372,9 @@ ${isGuest ? `
         const kbOpen = kbH > 100 && (state.tab === 'preview');
 
         const dock = document.getElementById('tbFloatingDock');
+        const dockVisible = Boolean(dock && !dock.classList.contains('hidden'));
         if (dock) {
-          if (kbOpen && !dock.classList.contains('hidden')) {
+          if (kbOpen && dockVisible) {
             const bottomPx = Math.max(12, kbH + 10);
             dock.style.position = 'fixed';
             dock.style.bottom = bottomPx + 'px';
@@ -10379,30 +10391,48 @@ ${isGuest ? `
         const sc = document.getElementById('studioRightScroll');
         const mainEl = document.getElementById('mainContent');
         if (kbOpen && isTyping) {
-          const pad = (kbH + 110) + 'px';
+          const dockReserve = dockVisible ? 68 : 16;
+          const pad = (kbH + dockReserve + 48) + 'px';
           if (sc) sc.style.paddingBottom = pad;
           if (mainEl && window.innerWidth < 1024) mainEl.style.paddingBottom = pad;
-          // Scroll active textbox or editor smoothly above keyboard + dock
-          let targetEl = null;
+
+          const scRect = sc ? sc.getBoundingClientRect() : null;
+          const docTop = scRect ? Math.max(vvTop + 8, scRect.top) : (vvTop + 88);
+          const kbTop = vvTop + vvH - dockReserve;
+          if (kbTop - docTop < 48) return;
+
+          // Measure exact typed caret / textbox rectangle
+          let targetRect = null;
+          let scrollHost = (sc && sc.scrollHeight > sc.clientHeight + 4) ? sc : ((mainEl && mainEl.scrollHeight > mainEl.clientHeight + 4) ? mainEl : null);
           if (activeEl && activeEl.id === 'tbHiddenImeInput' && typeof activeEditingTextboxId === 'string' && activeEditingTextboxId) {
-            targetEl = document.querySelector(`[data-tb-wrap="${activeEditingTextboxId}"]`);
+            const caretEl = document.querySelector(`[data-tb-caret="${activeEditingTextboxId}"]`);
+            const wrapEl = document.querySelector(`[data-tb-wrap="${activeEditingTextboxId}"]`);
+            if (caretEl && !caretEl.classList.contains('hidden')) {
+              const cr = caretEl.getBoundingClientRect();
+              if (cr && cr.height > 0) targetRect = cr;
+            }
+            if (!targetRect && wrapEl) targetRect = wrapEl.getBoundingClientRect();
           } else if (activeEl && activeEl.id === 'richPreviewEditor') {
-            targetEl = activeEl;
+            const sel = window.getSelection();
+            if (sel && sel.rangeCount && activeEl.contains(sel.anchorNode)) {
+              const cr = sel.getRangeAt(0).getBoundingClientRect();
+              if (cr && (cr.height > 0 || cr.top > 0)) targetRect = cr;
+            }
+            scrollHost = activeEl;
           }
-          if (targetEl && targetEl.getBoundingClientRect) {
-            const r = targetEl.getBoundingClientRect();
-            const safeBottom = vvTop + vvH - 84;
-            const safeTop = vvTop + 64;
-            if (r.bottom > safeBottom) {
-              const delta = Math.round(r.bottom - safeBottom + 24);
-              if (sc && sc.scrollHeight > sc.clientHeight + 4) sc.scrollBy({ top: delta, behavior: 'smooth' });
-              else if (mainEl && mainEl.scrollHeight > mainEl.clientHeight + 4) mainEl.scrollBy({ top: delta, behavior: 'smooth' });
-              else window.scrollBy({ top: delta, behavior: 'smooth' });
-            } else if (r.top < safeTop) {
-              const delta = Math.round(r.top - safeTop - 16);
-              if (sc && sc.scrollHeight > sc.clientHeight + 4) sc.scrollBy({ top: delta, behavior: 'smooth' });
-              else if (mainEl && mainEl.scrollHeight > mainEl.clientHeight + 4) mainEl.scrollBy({ top: delta, behavior: 'smooth' });
-              else window.scrollBy({ top: delta, behavior: 'smooth' });
+
+          if (targetRect) {
+            const safeTop = docTop + 14;
+            const safeBottom = kbTop - 14;
+            const desiredMidY = docTop + (kbTop - docTop) * 0.45;
+            const targetMidY = (targetRect.top + targetRect.bottom) / 2;
+            // Only adjust scroll if the typed line is outside the visible band [safeTop, safeBottom]
+            if (targetRect.bottom > safeBottom || targetRect.top < safeTop) {
+              const delta = Math.round(targetMidY - desiredMidY);
+              if (Math.abs(delta) > 6) {
+                if (scrollHost) scrollHost.scrollBy({ top: delta, behavior: 'smooth' });
+                else window.scrollBy({ top: delta, behavior: 'smooth' });
+              }
             }
           }
         } else {
