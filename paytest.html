@@ -94,22 +94,21 @@
     }
     body.studio-no-select ::selection { background: transparent; }
     /* Handwriting textboxes: finger / Apple Pencil friendly (iPad) */
-    [data-tb-hitbox], [data-tb-resize-w], [data-tb-scale-font] {
+    [data-tb-hitbox], [data-tb-resize-box] {
       touch-action: none;            /* the browser must not start a scroll/zoom in the middle of a drag */
       -webkit-touch-callout: none;
       -webkit-tap-highlight-color: transparent;
       user-select: none; -webkit-user-select: none;
     }
     [data-tb-hitbox] { position: relative; }
-    [data-tb-resize-w], [data-tb-scale-font] { z-index: 5; }
-    [data-tb-resize-w]::after, [data-tb-scale-font]::after { content: ''; position: absolute; inset: -12px; }  /* big invisible touch target around the small dots */
+    [data-tb-resize-box] { z-index: 5; }
+    [data-tb-resize-box]::after { content: ''; position: absolute; inset: -12px; }  /* big invisible touch target around the corner dot */
     @media (pointer: coarse) {
       [data-tb-hitbox]::before { content: ''; position: absolute; inset: -9px -6px; }   /* thin one-line boxes were hard to hit with a finger */
-      [data-tb-resize-w] { width: 16px !important; height: 38px !important; right: -9px !important; }
-      [data-tb-scale-font] { width: 24px !important; height: 24px !important; right: -11px !important; bottom: -11px !important; }
-      [data-tb-resize-w]::after, [data-tb-scale-font]::after { inset: -18px; }
+      [data-tb-resize-box] { width: 22px !important; height: 22px !important; right: -10px !important; bottom: -10px !important; }
+      [data-tb-resize-box]::after { inset: -18px; }
     }
-    [data-tb-hitbox], [data-tb-resize-w], [data-tb-scale-font] { transition: none; }
+    [data-tb-hitbox], [data-tb-resize-box] { transition: none; }
     input[type="range"] { accent-color: #1D1D1F; }
     .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
     .scrollbar-thin::-webkit-scrollbar-thumb { background: #D2D2D7; border-radius: 999px; }
@@ -468,9 +467,14 @@
           <img src="data:image/png;base64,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" alt="LineLux" class="h-7 w-auto object-contain shrink-0">
           <div class="text-base font-semibold tracking-tight leading-none text-[#1D1D1F]">LineLux</div>
         </div>
-        <button id="closeSidebarBtn" type="button" class="lg:hidden p-1.5 rounded-lg hover:bg-[#F5F5F7]">
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="x" class="lucide lucide-x w-4 h-4"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
-        </button>
+        <div class="flex items-center gap-1">
+          <button id="collapseDesktopSidebarBtn" type="button" class="hidden lg:inline-flex p-1.5 rounded-lg text-[#6E6E73] hover:text-[#1D1D1F] transition-colors" title="ซ่อนแถบด้านข้าง" aria-label="ซ่อนแถบด้านข้าง">
+            <i data-lucide="panel-left-close" class="w-4 h-4"></i>
+          </button>
+          <button id="closeSidebarBtn" type="button" class="lg:hidden p-1.5 rounded-lg hover:bg-[#F5F5F7]">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="x" class="lucide lucide-x w-4 h-4"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+          </button>
+        </div>
       </div>
 
       <nav id="navList" class="space-y-1">
@@ -509,6 +513,7 @@
   </aside>
 
   <div id="sidebarBackdrop" class="fixed inset-0 z-30 bg-black/25 lg:hidden hidden"></div>
+  <button id="floatingSidebarOpenBtn" type="button" class="hidden fixed top-3 left-3 z-30 w-9 h-9 rounded-xl bg-white/95 backdrop-blur border border-[#E5E5EA] shadow-sm items-center justify-center text-[#424245] hover:text-[#1D1D1F] hover:border-[#1D1D1F] transition-colors" title="เปิดแถบด้านข้าง" aria-label="เปิดแถบด้านข้าง"><i data-lucide="panel-left-open" class="w-4 h-4"></i></button>
   <main id="mainContent" class="flex-1 w-full min-w-0 p-3 sm:p-5 lg:p-6 xl:p-8 overflow-y-auto scrollbar-thin">
           <div class="min-h-[70dvh] flex flex-col items-center justify-center gap-3 text-[#8E8E93]">
             <svg class="w-40 h-5 overflow-visible ink-pen-loader-indet" viewBox="0 0 220 18" fill="none" aria-label="Loading">
@@ -4921,13 +4926,13 @@
           const on = p.id === sel;
           const look = packLook(p);
           return `
-            <button type="button" role="radio" aria-checked="${on}" data-pack="${p.id}" class="relative text-left pt-4 px-3.5 pb-3.5 rounded-2xl flex flex-col gap-0.5 transition-colors ${on ? 'bg-white border border-transparent' : 'bg-[#FAFAFA] border border-[#E5E5EA] hover:border-[#8E8E93]'}">
-              ${p.badge ? `<span class="absolute -top-2.5 left-3 z-10 px-2 py-0.5 rounded-full bg-[#1D1D1F] text-white text-[11px] font-semibold">${p.badge}</span>` : ''}
-              ${hlIcon(look.icon, 36, '#1D1D1F')}
-              <span class="mt-2 text-sm font-semibold">${look.name}</span>
-              <span class="text-xs text-[#6E6E73]">${SHEETS(p.tokens)}</span>
-              <span class="mt-2.5 text-[17px] font-semibold">฿${p.price}</span>
-              <span class="text-[11px] text-[#6E6E73] leading-tight">${satangText(p)}</span>
+            <button type="button" role="radio" aria-checked="${on}" data-pack="${p.id}" class="min-w-0 w-full relative text-left pt-3.5 px-2 sm:px-3 pb-2.5 rounded-2xl flex flex-col gap-0.5 transition-colors ${on ? 'bg-white border border-transparent' : 'bg-[#FAFAFA] border border-[#E5E5EA] hover:border-[#8E8E93]'}">
+              ${p.badge ? `<span class="absolute -top-2.5 left-2 sm:left-3 z-10 px-1.5 sm:px-2 py-0.5 rounded-full bg-[#1D1D1F] text-white text-[10px] font-semibold whitespace-nowrap">${p.badge}</span>` : ''}
+              ${hlIcon(look.icon, 30, '#1D1D1F')}
+              <span class="mt-1.5 text-xs sm:text-sm font-semibold truncate w-full">${look.name}</span>
+              <span class="text-[11px] sm:text-xs text-[#6E6E73] truncate w-full">${SHEETS(p.tokens)}</span>
+              <span class="mt-1.5 text-[15px] sm:text-[17px] font-semibold">฿${p.price}</span>
+              <span class="text-[10px] sm:text-[11px] text-[#6E6E73] leading-tight break-words">${satangText(p)}</span>
               ${on ? UI_INK_SVGS.hand_select_frame : ''}
             </button>`;
         }).join('');
@@ -4936,42 +4941,42 @@
           const cur = packs.find(p => p.id === sel) || packs[0];
           const curLook = packLook(cur);
           card.innerHTML = `
-            <div class="flex flex-col gap-[26px]">
-              <div class="flex items-center justify-between">
-                <h3 class="text-[17px] font-semibold tracking-tight">${bt('กระดาษ', 'Paper')}</h3>
+            <div class="flex flex-col gap-4 sm:gap-5 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-[16px] sm:text-[17px] font-semibold tracking-tight">${bt('กระดาษ', 'Paper')}</h3>
                 ${CLOSE_BTN('bmClose')}
               </div>
-              <div class="flex items-end justify-between gap-4">
-                <div class="flex flex-col gap-1">
-                  <span class="text-[13px] text-[#6E6E73]">${isFree ? bt('กระดาษเหลือ', 'Paper left') : bt('สมุดไม่มีวันหมด', 'Endless notebook')}</span>
-                  <div class="flex items-baseline gap-2"><span class="text-[64px] ${isFree ? 'font-bold' : 'font-light'} tracking-tighter leading-none" data-token-total>${walletTotalHtml(w)}</span>${isFree ? `<span class="text-base text-[#6E6E73]">${bt('แผ่น', 'sheets')}</span>` : ''}</div>
+              <div class="flex flex-wrap items-end justify-between gap-3">
+                <div class="flex flex-col gap-0.5 min-w-0">
+                  <span class="text-xs text-[#6E6E73]">${isFree ? bt('กระดาษเหลือ', 'Paper left') : bt('สมุดไม่มีวันหมด', 'Endless notebook')}</span>
+                  <div class="flex items-baseline gap-1.5"><span class="text-[44px] sm:text-[54px] ${isFree ? 'font-bold' : 'font-light'} tracking-tighter leading-none" data-token-total>${walletTotalHtml(w)}</span>${isFree ? `<span class="text-sm text-[#6E6E73]">${bt('แผ่น', 'sheets')}</span>` : ''}</div>
                 </div>
-                ${isFree ? `<button type="button" id="bmGift" ${claimed ? 'disabled' : ''} aria-label="${claimed ? nextClaimLabel() : bt('รับกระดาษฟรีวันนี้', "Get today's free paper")}" class="shrink-0 h-[60px] pl-3.5 pr-[18px] rounded-[18px] flex items-center gap-2.5 text-left transition-colors ${claimed ? 'bg-[#F5F5F7] cursor-default' : 'bg-white border-[1.5px] border-[#1D1D1F] hover:bg-[#F5F5F7]'}">
-                  ${hlIcon('paper-free', 26, claimed ? '#AEAEB2' : '#1D1D1F')}
-                  <span class="flex flex-col gap-px"><span class="text-sm font-semibold ${claimed ? 'text-[#8E8E93]' : ''}">${claimed ? bt('รับแล้ววันนี้', 'Taken today') : bt('รับกระดาษฟรี', 'Free paper')}</span><span class="text-xs text-[#6E6E73]">${claimed ? bt('พรุ่งนี้มาใหม่', 'Back tomorrow') : bt(`วันนี้ +${CHECKIN_DAY_AMOUNT(checkinToday(w))} แผ่น`, `+${CHECKIN_DAY_AMOUNT(checkinToday(w))} today`)}</span></span>
+                ${isFree ? `<button type="button" id="bmGift" ${claimed ? 'disabled' : ''} aria-label="${claimed ? nextClaimLabel() : bt('รับกระดาษฟรีวันนี้', "Get today's free paper")}" class="shrink-0 h-[50px] pl-3 pr-3.5 rounded-2xl flex items-center gap-2 text-left transition-colors ${claimed ? 'bg-[#F5F5F7] cursor-default' : 'bg-white border-[1.5px] border-[#1D1D1F] hover:bg-[#F5F5F7]'}">
+                  ${hlIcon('paper-free', 22, claimed ? '#AEAEB2' : '#1D1D1F')}
+                  <span class="flex flex-col gap-px"><span class="text-xs sm:text-sm font-semibold ${claimed ? 'text-[#8E8E93]' : ''}">${claimed ? bt('รับแล้ววันนี้', 'Taken today') : bt('รับกระดาษฟรี', 'Free paper')}</span><span class="text-[11px] text-[#6E6E73]">${claimed ? bt('พรุ่งนี้มาใหม่', 'Back tomorrow') : bt(`วันนี้ +${CHECKIN_DAY_AMOUNT(checkinToday(w))} แผ่น`, `+${CHECKIN_DAY_AMOUNT(checkinToday(w))} today`)}</span></span>
                 </button>` : ''}
               </div>
               ${isFree ? `
-              <div class="flex flex-col gap-3">
-                <h4 class="text-[15px] font-semibold">${bt('เติมกระดาษ', 'Get more paper')}</h4>
-                <div role="radiogroup" aria-label="${bt('เลือกสมุด', 'Choose a pack')}" class="grid grid-cols-3 gap-2">${packHtml()}</div>
+              <div class="flex flex-col gap-2.5 min-w-0">
+                <h4 class="text-sm font-semibold">${bt('เติมกระดาษ', 'Get more paper')}</h4>
+                <div role="radiogroup" aria-label="${bt('เลือกสมุด', 'Choose a pack')}" class="grid grid-cols-3 gap-1.5 sm:gap-2 pt-1">${packHtml()}</div>
                 <button type="button" id="bmBuy" class="${BD_BTN_MAIN}">${bt(`ซื้อ${curLook.name} · ฿${cur.price}`, `Buy ${curLook.name} · ฿${cur.price}`)}</button>
               </div>
-              <div class="border border-[#E5E5EA] rounded-[20px] px-[18px] py-4 flex items-center justify-between gap-4">
-                <div class="flex items-center gap-3.5 min-w-0">
-                  <span aria-hidden="true" class="w-12 h-12 shrink-0 rounded-[14px] bg-[#1D1D1F] flex items-center justify-center">${hlIcon('nb-infinite', 30, '#FFFFFF')}</span>
+              <div class="border border-[#E5E5EA] rounded-2xl px-3.5 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0 flex-1">
+                  <span aria-hidden="true" class="w-10 h-10 shrink-0 rounded-xl bg-[#1D1D1F] flex items-center justify-center">${hlIcon('nb-infinite', 26, '#FFFFFF')}</span>
                   <div class="flex flex-col gap-0.5 min-w-0">
-                    <span class="text-[15px] font-semibold">${bt('สมุดไม่มีวันหมด', 'Endless notebook')}</span>
-                    <span class="text-xs text-[#6E6E73]">${bt('จ่ายครั้งเดียว ใช้เต็มที่ตลอดชีวิต', 'Pay once, use it for life')}</span>
+                    <span class="text-sm font-semibold truncate">${bt('สมุดไม่มีวันหมด', 'Endless notebook')}</span>
+                    <span class="text-[11px] text-[#6E6E73] leading-snug">${bt('จ่ายครั้งเดียว ใช้เต็มที่ตลอดชีวิต', 'Pay once, use it for life')}</span>
                   </div>
                 </div>
-                <button type="button" id="bmInf" class="shrink-0 h-10 px-4 rounded-xl border border-[#1D1D1F] bg-white hover:bg-[#F5F5F7] text-sm font-semibold">฿${w.lifetime_price || 299}</button>
-              </div>` : `<p class="text-[13px] text-[#424245] -mt-3">${bt('ส่งออกไม่จำกัด · ซิงก์ไฟล์ PDF ข้ามเครื่อง', 'Unlimited exports · PDFs sync across devices')}</p>`}
-              <div class="flex items-center gap-2">
-                <span class="flex-1 min-w-0 text-[13px] text-[#424245]">${bt('แชร์แอพให้เพื่อน ได้กระดาษเพิ่มคนละ 20 แผ่น', 'Share the app — you and your friend each get 20 sheets')}</span>
-                <button type="button" id="bmCopyRef" class="shrink-0 h-10 px-3.5 rounded-xl bg-[#F5F5F7] hover:bg-[#ECECF0] text-[13px] font-semibold">${bt('คัดลอกลิงก์', 'Copy link')}</button>
+                <button type="button" id="bmInf" class="shrink-0 h-9 px-3.5 rounded-xl border border-[#1D1D1F] bg-white hover:bg-[#F5F5F7] text-xs sm:text-sm font-semibold">฿${w.lifetime_price || 299}</button>
+              </div>` : `<p class="text-[13px] text-[#424245] -mt-2">${bt('ส่งออกไม่จำกัด · ซิงก์ไฟล์ PDF ข้ามเครื่อง', 'Unlimited exports · PDFs sync across devices')}</p>`}
+              <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+                <span class="flex-1 min-w-0 text-xs text-[#424245] leading-snug">${bt('แชร์แอพให้เพื่อน ได้กระดาษเพิ่มคนละ 20 แผ่น', 'Share the app — you and your friend each get 20 sheets')}</span>
+                <button type="button" id="bmCopyRef" class="shrink-0 h-9 px-3 rounded-xl bg-[#F5F5F7] hover:bg-[#ECECF0] text-xs font-semibold">${bt('คัดลอกลิงก์', 'Copy link')}</button>
               </div>
-              <div class="flex justify-center gap-4 text-xs text-[#6E6E73]">
+              <div class="flex justify-center gap-4 text-[11px] text-[#6E6E73]">
                 <a href="policy.html#refund" target="_blank" rel="noopener" class="hover:text-[#1D1D1F]">${bt('นโยบายคืนเงิน', 'Refund policy')}</a>
                 <span aria-hidden="true">·</span>
                 <a href="${escHtml(mailto)}" class="hover:text-[#1D1D1F]">${bt('ขอคืนเงิน', 'Request a refund')}</a>
@@ -5162,6 +5167,45 @@
 
       }
 
+      let desktopSidebarCollapsed = false;
+      try { desktopSidebarCollapsed = localStorage.getItem('linelux_sidebar_collapsed') === '1'; } catch (_) {}
+      function applySidebarLayout() {
+        const sidebarEl = document.getElementById('sidebar');
+        const floatBtn = document.getElementById('floatingSidebarOpenBtn');
+        if (!sidebarEl) return;
+        if (!currentUser) {
+          sidebarEl.classList.remove('lg:flex');
+          sidebarEl.classList.add('hidden');
+          if (floatBtn) { floatBtn.classList.add('hidden'); floatBtn.classList.remove('lg:flex'); }
+          return;
+        }
+        if (desktopSidebarCollapsed) {
+          sidebarEl.classList.remove('lg:flex');
+          if (window.innerWidth >= 1024) {
+            sidebarEl.classList.add('hidden');
+            sidebarEl.classList.remove('flex');
+          }
+          if (floatBtn) {
+            if (state.tab === 'preview') {
+              floatBtn.classList.add('hidden');
+              floatBtn.classList.remove('lg:flex');
+            } else {
+              floatBtn.classList.remove('hidden');
+              floatBtn.classList.add('lg:flex');
+            }
+          }
+        } else {
+          sidebarEl.classList.add('lg:flex');
+          if (floatBtn) { floatBtn.classList.add('hidden'); floatBtn.classList.remove('lg:flex'); }
+        }
+      }
+      function toggleDesktopSidebar() {
+        if (window.innerWidth < 1024) { openMobileSidebar(); return; }
+        desktopSidebarCollapsed = !desktopSidebarCollapsed;
+        try { localStorage.setItem('linelux_sidebar_collapsed', desktopSidebarCollapsed ? '1' : '0'); } catch (_) {}
+        applySidebarLayout();
+        if (state.tab === 'preview') requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+      }
       function openMobileSidebar() {
         document.getElementById('sidebar').classList.remove('hidden');
         document.getElementById('sidebar').classList.add('flex');
@@ -6994,6 +7038,11 @@
         if (!state.previewHtml && state.previewText) {
           state.previewHtml = renderRichTtfHtml(state.previewText, state.previewHighlightColor);
         }
+        // Remove any previously portaled Studio popovers from document.body to prevent duplicate IDs
+        ['paperStylePopover', 'studioSizeDropdown'].forEach(pid => {
+          const orphan = document.getElementById(pid);
+          if (orphan && orphan.parentElement === document.body) orphan.remove();
+        });
         const isGuest = !currentUser;
         if (isGuest) {
           state.a4PreviewMode = false;
@@ -7017,7 +7066,7 @@
           .filter(Boolean);
 
         main.innerHTML = `
-          <div class="w-full ${isGuest ? 'min-h-[calc(100dvh-3rem)] flex flex-col gap-4 pb-8' : 'md:h-[calc(100dvh-4.25rem)] lg:h-[calc(100dvh-3.5rem)] flex flex-col gap-3 pt-4 sm:pt-5 px-1 sm:px-2 md:overflow-visible pb-6 md:pb-0'}">
+          <div id="studioRootWrap" class="w-full ${isGuest ? 'min-h-[calc(100dvh-3rem)] flex flex-col gap-4 pb-8' : 'md:h-[calc(100dvh-2.25rem)] lg:h-[calc(100dvh-2rem)] flex flex-col gap-2 pt-0.5 px-0.5 sm:px-1 md:overflow-visible pb-4 md:pb-0'}">
             <!-- Offline Warning Banner -->
             <div id="offlineWarnBanner" class="${(!isGuest && isOfflineNow) ? '' : 'hidden'} shrink-0 flex items-center justify-between gap-2 px-4 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium">
               <span>⚠️ ${state.lang === 'th' ? 'ตอนนี้เน็ตหลุด ยังไม่ได้บันทึกข้อมูลขึ้นคลาวด์ (ข้อมูลชั่วคราวอยู่ในเครื่อง)' : 'You are offline — changes are not synced to cloud yet.'}</span>
@@ -7143,47 +7192,114 @@
                 </div>
               </div>
             ` : `
-              <!-- Studio header: title (same spot as other pages) + view switch + undo + import + export -->
-              <div class="shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                <h1 class="text-2xl font-semibold tracking-tight"><span style="position:relative;display:inline-block">${state.lang === 'th' ? 'สตูดิโอ' : 'Studio'}${UI_INK_SVGS.doodle_studio}</span></h1>
-                <div class="flex flex-wrap items-center gap-2">
-                  ${!loadedPdfDoc ? `
-                    <div role="group" aria-label="${state.lang === 'th' ? 'มุมมอง' : 'View'}" class="inline-flex p-[3px] rounded-xl border border-[#E5E5EA] ink-seg">
-                      ${state.a4PreviewMode
-                        ? `<button id="toggleA4PreviewBtn" type="button" class="min-h-[38px] px-3.5 rounded-[9px] text-[13px] font-medium text-[#424245] hover:text-[#1D1D1F]">${state.lang === 'th' ? 'แบ่งจอ' : 'Split'}</button>
-                           <button type="button" aria-pressed="true" class="min-h-[38px] px-3.5 rounded-[9px] text-[13px] ink-o cursor-default">${state.lang === 'th' ? 'กระดาษ' : 'Paper'}</button>`
-                        : `<button type="button" aria-pressed="true" class="min-h-[38px] px-3.5 rounded-[9px] text-[13px] ink-o cursor-default">${state.lang === 'th' ? 'แบ่งจอ' : 'Split'}</button>
-                           <button id="toggleA4PreviewBtn" type="button" class="min-h-[38px] px-3.5 rounded-[9px] text-[13px] font-medium text-[#424245] hover:text-[#1D1D1F]">${state.lang === 'th' ? 'กระดาษ' : 'Paper'}</button>`}
-                    </div>` : ''}
-                  <button id="studioUndoBtn" type="button" aria-label="${state.lang === 'th' ? 'ย้อนกลับ' : 'Undo'}" title="${state.lang === 'th' ? 'ย้อนกลับ (Ctrl+Z)' : 'Undo (Ctrl+Z)'}" class="w-11 h-11 flex items-center justify-center rounded-xl hover:bg-white text-[#424245] disabled:opacity-30">${hlIcon('undo', 24, 'currentColor', 'w-5 h-5')}</button>
-                  <span class="hidden sm:block w-px h-6 bg-[#E5E5EA] mx-1"></span>
-                  ${currentUser ? `<button type="button" data-studio-paper aria-label="${state.lang === 'th' ? 'กระดาษ · เติมกระดาษ' : 'Paper · get more'}" class="relative overflow-visible inline-flex items-center gap-1.5 h-11 pl-2.5 pr-1.5 rounded-full border border-[#E5E5EA] bg-white hover:border-[#1D1D1F] transition-colors">${studioPaperPillInner()}</button>` : ''}
-                  <label title="${escHtml(pdfNoteText())}" aria-label="${state.lang === 'th' ? 'นำเข้า PDF' : 'Import PDF'}" class="cursor-pointer inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] px-3 sm:px-4 rounded-xl border border-[#D2D2D7] bg-white hover:border-[#1D1D1F] text-sm font-medium text-[#1D1D1F] transition-colors">
-                    <i data-lucide="file-down" class="w-[18px] h-[18px]"></i>
-                    <span class="hidden sm:inline">${state.lang === 'th' ? 'นำเข้า PDF' : 'Import PDF'}</span>
-                    <input id="importPdfInput" type="file" accept="application/pdf,.pdf" class="hidden" />
-                  </label>
-                  <button id="studioExportBtn" type="button" aria-label="${state.lang === 'th' ? 'ส่งออก' : 'Export'}" class="inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] px-3 sm:px-[18px] rounded-xl bg-[#1D1D1F] hover:bg-black text-white text-sm font-semibold transition-colors">
-                    <i data-lucide="upload" class="w-[18px] h-[18px]"></i>
-                    <span class="hidden sm:inline">${state.lang === 'th' ? 'ส่งออก' : 'Export'}</span>
-                  </button>
+              <!-- Compact Row 1: Sidebar Toggle + Document Tabs -->
+              <div class="shrink-0 flex items-center gap-2 shadow-[inset_0_-1px_0_#E5E5EA] pb-0.5">
+                <button id="studioSidebarToggleBtn" type="button" aria-label="${state.lang === 'th' ? 'สลับแถบด้านข้าง' : 'Toggle sidebar'}" title="${state.lang === 'th' ? 'เปิด/ปิดแถบด้านข้าง' : 'Toggle sidebar'}" class="w-8 h-8 shrink-0 flex items-center justify-center rounded-lg text-[#6E6E73] hover:text-[#1D1D1F] transition-colors">
+                  <i data-lucide="${desktopSidebarCollapsed ? 'panel-left-open' : 'panel-left-close'}" class="w-4 h-4"></i>
+                </button>
+                <div class="flex-1 min-w-0 flex items-end gap-4 overflow-x-auto scrollbar-thin">
+                  ${openDocs.map(d => {
+                    const isAct = d.id === activeDoc.id;
+                    return `
+                      <div data-doc-tab="${d.id}" class="group inline-flex items-center gap-1 h-9 text-[13px] cursor-pointer shrink-0 max-w-[200px] transition-colors ${
+                        isAct ? 'font-semibold text-[#1D1D1F] relative ink-tab' : 'font-medium text-[#6E6E73] hover:text-[#1D1D1F]'
+                      }">
+                        <span class="truncate">${escHtml(d.title || 'Untitled')}</span>
+                        ${openDocs.length > 1 ? `<button type="button" data-doc-tab-close="${d.id}" aria-label="${state.lang === 'th' ? 'ปิดแท็บ' : 'Close tab'}" class="w-6 h-6 flex items-center justify-center rounded-md text-[#8E8E93] hover:text-[#1D1D1F] opacity-65 hover:opacity-100 transition-[color,opacity]"><svg width="12" height="12" class="pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 6.5 Q 11.8 11.7, 17.9 17.6"/><path d="M17.7 6.2 Q 12.2 12.1, 6.1 17.9"/></svg></button>` : ''}
+                      </div>
+                    `;
+                  }).join('')}
+                  <button id="studioNewTabBtn" type="button" aria-label="${state.lang === 'th' ? 'เพิ่มเอกสารใหม่' : 'New document'}" class="w-8 h-9 flex items-center justify-center rounded-lg text-[#6E6E73] hover:text-[#1D1D1F] shrink-0"><svg width="16" height="16" class="pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 12.2 C 8 11.5, 12 12.3, 15.4 11.8 S 18.6 12, 19.4 11.8"/><path d="M12.2 4.6 C 11.6 8, 12.4 12, 11.8 15.4 S 12.1 18.6, 11.9 19.4"/></svg></button>
                 </div>
               </div>
 
-              <!-- Document tabs: underline style, same surface as the page -->
-              <div class="shrink-0 flex items-end gap-5 overflow-x-auto scrollbar-thin shadow-[inset_0_-1px_0_#E5E5EA] pb-0.5">
-                ${openDocs.map(d => {
-                  const isAct = d.id === activeDoc.id;
-                  return `
-                    <div data-doc-tab="${d.id}" class="group inline-flex items-center gap-1 h-11 text-sm cursor-pointer shrink-0 max-w-[220px] transition-colors ${
-                      isAct ? 'font-semibold text-[#1D1D1F] relative ink-tab' : 'font-medium text-[#6E6E73] hover:text-[#1D1D1F]'
-                    }">
-                      <span class="truncate">${escHtml(d.title || 'Untitled')}</span>
-                      ${openDocs.length > 1 ? `<button type="button" data-doc-tab-close="${d.id}" aria-label="${state.lang === 'th' ? 'ปิดแท็บ' : 'Close tab'}" class="w-8 h-8 flex items-center justify-center rounded-lg text-[#8E8E93] hover:text-[#1D1D1F] opacity-70 hover:opacity-100 transition-[color,opacity]"><svg width="13" height="13" class="pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 6.5 Q 11.8 11.7, 17.9 17.6"/><path d="M17.7 6.2 Q 12.2 12.1, 6.1 17.9"/></svg></button>` : ''}
+              <!-- Compact Row 2: Unified Minimal Studio Toolbar -->
+              <div role="toolbar" aria-label="${state.lang === 'th' ? 'เครื่องมือสตูดิโอ' : 'Studio toolbar'}" class="shrink-0 relative z-30 flex flex-wrap items-center justify-between gap-1.5 px-2 py-1.5 bg-white rounded-2xl border border-[#E5E5EA]">
+                <div class="flex flex-wrap items-center gap-1 min-w-0">
+                  <button id="studioFontsChip" type="button" class="inline-flex items-center gap-1.5 h-9 pl-1.5 pr-2 rounded-xl text-left text-[#1D1D1F] opacity-90 hover:opacity-100 transition-opacity" aria-haspopup="dialog" title="${state.lang === 'th' ? 'เลือกลายมือที่ใช้ในเอกสารนี้' : 'Choose handwriting sets'}">
+                    <span class="w-6 h-6 rounded-md bg-[#1D1D1F] text-white flex items-center justify-center text-xs font-medium">ก</span>
+                    <span class="text-xs font-semibold whitespace-nowrap">${(() => { const n = getDocFontProjects().length, all = (state.projects || []).length; return state.lang === 'th' ? (n === all ? `${all} ชุด` : `${n}/${all} ชุด`) : (n === all ? `${all} sets` : `${n}/${all} sets`); })()}</span>
+                  </button>
+                  <button id="studioRandomSeedBtn" type="button" aria-label="${state.lang === 'th' ? 'สุ่มลายมือใหม่' : 'Shuffle handwriting'}" title="${state.lang === 'th' ? 'สุ่มลายมือใหม่' : 'Shuffle'}" class="w-8 h-9 flex items-center justify-center rounded-xl text-[#424245] hover:text-[#1D1D1F] transition-colors"><i data-lucide="refresh-cw" class="w-4 h-4"></i></button>
+                  <button id="openVarModalBtn" type="button" aria-label="${state.lang === 'th' ? 'ความเป็นธรรมชาติ' : 'Variation'}" title="${state.lang === 'th' ? 'ความเป็นธรรมชาติ' : 'Variation'}" class="inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-xl text-[#424245] hover:text-[#1D1D1F] text-xs font-medium transition-colors"><i data-lucide="sliders-horizontal" class="w-4 h-4"></i><span class="hidden xl:inline">${state.lang === 'th' ? 'ธรรมชาติ' : 'Variation'}</span></button>
+                  <span class="hidden sm:block w-px h-5 bg-[#E5E5EA] mx-0.5"></span>
+                  <div class="relative" id="studioSizeWrap">
+                    <div class="inline-flex items-center rounded-xl text-xs" title="${state.lang === 'th' ? 'ขนาดตัวอักษร (10–100px)' : 'Font Size (10–100px)'}">
+                      <button id="studioSizeDecBtn" type="button" class="w-7 h-9 flex items-center justify-center rounded-lg text-[#424245] hover:text-[#1D1D1F]" aria-label="ลดขนาดตัวอักษร"><svg width="14" height="14" class="pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6 12.3 C 8 11.6, 12 12.4, 15.5 11.8 S 18.8 12, 19.6 11.7"/></svg></button>
+                      <div class="relative inline-flex items-center px-1 rounded-lg cursor-pointer">
+                        <input id="studioSizeInput" type="number" min="10" max="100" value="${state.previewSize}" class="w-7 text-center font-mono text-xs font-semibold text-[#1D1D1F] bg-transparent outline-none cursor-pointer [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
+                        <span id="studioSizeDropTrigger" class="text-[10px] text-[#8E8E93] hover:text-[#1D1D1F] select-none pr-0.5">▾</span>
+                      </div>
+                      <button id="studioSizeIncBtn" type="button" class="w-7 h-9 flex items-center justify-center rounded-lg text-[#424245] hover:text-[#1D1D1F]" aria-label="เพิ่มขนาดตัวอักษร"><svg width="14" height="14" class="pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 12.2 C 8 11.5, 12 12.3, 15.4 11.8 S 18.6 12, 19.4 11.8"/><path d="M12.2 4.6 C 11.6 8, 12.4 12, 11.8 15.4 S 12.1 18.6, 11.9 19.4"/></svg></button>
                     </div>
-                  `;
-                }).join('')}
-                <button id="studioNewTabBtn" type="button" aria-label="${state.lang === 'th' ? 'เพิ่มเอกสารใหม่' : 'New document'}" class="w-11 h-11 flex items-center justify-center rounded-xl text-[#424245] hover:bg-white text-xl leading-none shrink-0"><svg width="18" height="18" class="pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 12.2 C 8 11.5, 12 12.3, 15.4 11.8 S 18.6 12, 19.4 11.8"/><path d="M12.2 4.6 C 11.6 8, 12.4 12, 11.8 15.4 S 12.1 18.6, 11.9 19.4"/></svg></button>
+                    <div id="studioSizeDropdown" class="hidden fixed z-[95] w-28 max-h-60 overflow-y-auto scrollbar-thin p-1.5 rounded-2xl glass-pop">
+                      ${FONT_SIZE_PRESETS.map(sz => `
+                        <button type="button" data-studio-size-opt="${sz}" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors ${state.previewSize === sz ? 'bg-[#1D1D1F] text-white font-semibold' : 'text-[#1D1D1F] hover:bg-[#F5F5F7]'}">
+                          <span>${sz}px</span>
+                          ${state.previewSize === sz ? '<span class="text-[10px]">✓</span>' : ''}
+                        </button>
+                      `).join('')}
+                    </div>
+                  </div>
+                  ${!loadedPdfDoc ? `
+                    <span class="hidden sm:block w-px h-5 bg-[#E5E5EA] mx-0.5"></span>
+                    <div class="relative" id="paperStyleWrap">
+                      <button id="paperStylePopBtn" type="button" aria-haspopup="dialog" aria-label="${state.lang === 'th' ? 'เลือกกระดาษ' : 'Paper'}" class="inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-xl text-[#424245] hover:text-[#1D1D1F] text-xs font-medium transition-colors" title="${state.lang === 'th' ? 'เปลี่ยนลายกระดาษ' : 'Paper Template'}">
+                        <span aria-hidden="true" class="block rounded-[3px] border border-[#8E8E93] shrink-0 ${paperIsLandscape(state.paperStyle) ? 'w-[22px] h-[16px]' : 'w-[16px] h-[22px]'}" style="${getPaperPreviewCss(state.paperStyle).replace(/11px/g, '5px').replace(/12px/g, '6px')}"></span>
+                        <span class="hidden 2xl:inline">${(PAPER_TEMPLATES.find(t => t.id === normalizePaperStyleId(state.paperStyle)) || PAPER_TEMPLATES[0])[state.lang]}</span>
+                      </button>
+                      <div id="paperStylePopover" class="hidden fixed z-[95] w-72 p-3.5 rounded-2xl glass-pop space-y-3">
+                        <div class="text-[11px] font-medium text-[#8E8E93]">${state.lang === 'th' ? 'แนวกระดาษ' : 'Orientation'}</div>
+                        <div role="radiogroup" class="grid grid-cols-2 gap-2">
+                          ${[['portrait', state.lang === 'th' ? 'แนวตั้ง' : 'Portrait', 'w-3.5 h-[19px]'], ['landscape', state.lang === 'th' ? 'แนวนอน' : 'Landscape', 'w-[19px] h-3.5']].map(([o, lbl, box]) => {
+                            const on = (o === 'landscape') === paperIsLandscape(state.paperStyle);
+                            return `<button type="button" role="radio" aria-checked="${on}" data-pick-orient="${o}" class="min-h-[40px] inline-flex items-center justify-center gap-2 rounded-xl text-xs font-semibold border ${on ? 'bg-[#1D1D1F] text-white border-[#1D1D1F]' : 'bg-white text-[#424245] border-[#E5E5EA] hover:border-[#1D1D1F]'}"><span class="${box} rounded-[3px] border-[1.5px] border-current"></span>${lbl}</button>`;
+                          }).join('')}
+                        </div>
+                        <div class="h-px bg-[#F2F2F7]"></div>
+                        <div class="text-[11px] font-medium text-[#8E8E93]">${state.lang === 'th' ? 'รูปแบบกระดาษ' : 'Paper Template'}</div>
+                        <div class="grid grid-cols-3 gap-2.5">
+                          ${PAPER_TEMPLATES.map(pt => {
+                            const isSelPaper = normalizePaperStyleId(state.paperStyle) === pt.id;
+                            return `
+                            <button type="button" data-pick-paper="${pt.id}" class="relative p-1.5 rounded-xl border transition-all text-center space-y-1 ${isSelPaper ? 'border-transparent bg-white' : 'border-[#E5E5EA] hover:border-[#8E8E93] bg-white/80'}">
+                              <div class="w-full h-10 rounded-md border border-[#E5E5EA]" style="${getPaperPreviewCss(pt.id)}"></div>
+                              <div class="text-[10px] font-medium text-[#1D1D1F] truncate">${pt[state.lang]}</div>
+                              ${isSelPaper ? UI_INK_SVGS.hand_select_frame : ''}
+                            </button>
+                          `; }).join('')}
+                        </div>
+                      </div>
+                    </div>
+                    <button id="addTextboxBtn" type="button" aria-label="${state.lang === 'th' ? 'วาง Textbox' : 'Add Textbox'}" title="${state.lang === 'th' ? 'วาง Textbox' : 'Add Textbox'}" class="inline-flex items-center justify-center gap-1 h-9 px-2 rounded-xl border border-dashed border-[#C7C7CC] hover:border-[#1D1D1F] text-xs font-medium text-[#1D1D1F] transition-colors">
+                      ${hlIcon('textbox', 18, 'currentColor', 'w-4 h-4 shrink-0')}
+                      <span class="hidden 2xl:inline">Textbox</span>
+                    </button>
+                  ` : ''}
+                  <span id="varDiagText" class="hidden"></span>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button id="studioUndoBtn" type="button" aria-label="${state.lang === 'th' ? 'ย้อนกลับ' : 'Undo'}" title="${state.lang === 'th' ? 'ย้อนกลับ (Ctrl+Z)' : 'Undo (Ctrl+Z)'}" class="w-8 h-9 flex items-center justify-center rounded-xl text-[#424245] hover:text-[#1D1D1F] disabled:opacity-30 transition-colors">${hlIcon('undo', 20, 'currentColor', 'w-4 h-4')}</button>
+                  ${!loadedPdfDoc ? `
+                    <div role="group" aria-label="${state.lang === 'th' ? 'มุมมอง' : 'View'}" class="inline-flex p-0.5 rounded-xl border border-[#E5E5EA] ink-seg">
+                      ${state.a4PreviewMode
+                        ? `<button id="toggleA4PreviewBtn" type="button" class="h-8 px-2.5 rounded-[9px] text-xs font-medium text-[#424245] hover:text-[#1D1D1F]">${state.lang === 'th' ? 'แบ่งจอ' : 'Split'}</button>
+                           <button type="button" aria-pressed="true" class="h-8 px-2.5 rounded-[9px] text-xs ink-o cursor-default">${state.lang === 'th' ? 'กระดาษ' : 'Paper'}</button>`
+                        : `<button type="button" aria-pressed="true" class="h-8 px-2.5 rounded-[9px] text-xs ink-o cursor-default">${state.lang === 'th' ? 'แบ่งจอ' : 'Split'}</button>
+                           <button id="toggleA4PreviewBtn" type="button" class="h-8 px-2.5 rounded-[9px] text-xs font-medium text-[#424245] hover:text-[#1D1D1F]">${state.lang === 'th' ? 'กระดาษ' : 'Paper'}</button>`}
+                    </div>` : ''}
+                  ${currentUser ? `<button type="button" data-studio-paper aria-label="${state.lang === 'th' ? 'กระดาษ · เติมกระดาษ' : 'Paper · get more'}" class="relative overflow-visible inline-flex items-center gap-1 h-9 pl-2 pr-1 rounded-full border border-[#E5E5EA] bg-white hover:border-[#1D1D1F] transition-colors">${studioPaperPillInner()}</button>` : ''}
+                  <label title="${escHtml(pdfNoteText())}" aria-label="${state.lang === 'th' ? 'นำเข้า PDF' : 'Import PDF'}" class="cursor-pointer inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-xl border border-[#E5E5EA] bg-white hover:border-[#1D1D1F] text-xs font-medium text-[#1D1D1F] transition-colors">
+                    <i data-lucide="file-down" class="w-4 h-4"></i>
+                    <span class="hidden lg:inline">PDF</span>
+                    <input id="importPdfInput" type="file" accept="application/pdf,.pdf" class="hidden" />
+                  </label>
+                  <button id="studioExportBtn" type="button" aria-label="${state.lang === 'th' ? 'ส่งออก' : 'Export'}" class="inline-flex items-center justify-center gap-1.5 h-9 px-3 sm:px-3.5 rounded-xl bg-[#1D1D1F] hover:bg-black text-white text-xs font-semibold transition-colors">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">${state.lang === 'th' ? 'ส่งออก' : 'Export'}</span>
+                  </button>
+                </div>
               </div>
             `}
 
@@ -7265,81 +7381,7 @@ ${isGuest ? `
                     <span id="varDiagText" class="font-medium text-[#1D1D1F]">${state.lang === 'th' ? 'ลายมือ' : 'Handwriting'}</span>
                   </div>
                 </div>
-                ` : `
-                <div class="shrink-0 pb-4">
-                  <div role="toolbar" aria-label="${state.lang === 'th' ? 'ตั้งค่าลายมือ' : 'Handwriting settings'}" class="ink-sq flex flex-wrap md:flex-nowrap md:overflow-x-auto scrollbar-thin items-center gap-0.5 sm:gap-1 p-1 sm:p-1.5 bg-white rounded-2xl border border-[#E5E5EA]">
-                    <div class="inline-flex items-center gap-0.5 shrink-0">
-                      <button id="studioFontsChip" type="button" class="inline-flex items-center gap-2.5 min-h-[44px] pl-2 pr-2.5 rounded-xl hover:bg-[#F2F2F7] text-left" aria-haspopup="dialog" title="${state.lang === 'th' ? 'เลือกลายมือที่ใช้ในเอกสารนี้' : 'Choose handwriting for this document'}">
-                        <span class="w-7 h-7 rounded-lg bg-[#1D1D1F] text-white flex items-center justify-center text-sm">ก</span>
-                        <span class="flex flex-col leading-tight">
-                          <span class="hidden 2xl:inline text-[11px] text-[#6E6E73]">${state.lang === 'th' ? 'ชุดลายมือ' : 'Handwriting'}</span>
-                          <span class="text-[13px] font-semibold text-[#1D1D1F] whitespace-nowrap">${(() => { const n = getDocFontProjects().length, all = (state.projects || []).length; return state.lang === 'th' ? (n === all ? `${all} ชุด` : `${n}/${all} ชุด`) : (n === all ? `${all} sets` : `${n}/${all} sets`); })()}</span>
-                        </span>
-                      </button>
-                      <button id="studioRandomSeedBtn" type="button" aria-label="${state.lang === 'th' ? 'สุ่มลายมือใหม่' : 'Shuffle handwriting'}" title="${state.lang === 'th' ? 'สุ่มใหม่' : 'Shuffle'}" class="w-11 h-11 flex items-center justify-center rounded-xl hover:bg-[#F2F2F7] text-[#1D1D1F]"><i data-lucide="refresh-cw" class="w-[18px] h-[18px]"></i></button>
-                    </div>
-                    <button id="openVarModalBtn" type="button" aria-label="${state.lang === 'th' ? 'ความเป็นธรรมชาติ' : 'Variation'}" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-2.5 rounded-xl hover:bg-[#F2F2F7] text-[13px] font-medium text-[#1D1D1F] shrink-0"><i data-lucide="sliders-horizontal" class="w-[18px] h-[18px]"></i><span class="hidden xl:inline">${state.lang === 'th' ? 'ความเป็นธรรมชาติ' : 'Variation'}</span></button>
-                    <span class="hidden xl:block w-px h-7 bg-[#E5E5EA] mx-0.5 shrink-0"></span>
-                    <div class="relative" id="studioSizeWrap">
-                    <div class="inline-flex items-center rounded-xl px-0.5 text-sm" title="${state.lang === 'th' ? 'ขนาดตัวอักษร (10–100px)' : 'Font Size (10–100px)'}">
-                      <button id="studioSizeDecBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] text-base" aria-label="ลดขนาดตัวอักษร"><svg width="16" height="16" class="pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6 12.3 C 8 11.6, 12 12.4, 15.5 11.8 S 18.8 12, 19.6 11.7"/></svg></button>
-                      <div class="relative inline-flex items-center px-1 rounded-lg hover:bg-[#F5F5F7] cursor-pointer">
-                        <input id="studioSizeInput" type="number" min="10" max="100" value="${state.previewSize}" class="w-8 text-center font-mono text-xs font-medium text-[#1D1D1F] bg-transparent outline-none cursor-pointer [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
-                        <span id="studioSizeDropTrigger" class="text-[10px] text-[#8E8E93] select-none pr-0.5">px ▾</span>
-                      </div>
-                      <button id="studioSizeIncBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] text-base" aria-label="เพิ่มขนาดตัวอักษร"><svg width="16" height="16" class="pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 12.2 C 8 11.5, 12 12.3, 15.4 11.8 S 18.6 12, 19.4 11.8"/><path d="M12.2 4.6 C 11.6 8, 12.4 12, 11.8 15.4 S 12.1 18.6, 11.9 19.4"/></svg></button>
-                    </div>
-                    <div id="studioSizeDropdown" class="hidden absolute left-0 top-12 z-50 w-28 max-h-60 overflow-y-auto scrollbar-thin p-1.5 rounded-2xl glass-pop">
-                      ${FONT_SIZE_PRESETS.map(sz => `
-                        <button type="button" data-studio-size-opt="${sz}" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors ${state.previewSize === sz ? 'bg-[#1D1D1F] text-white font-semibold' : 'text-[#1D1D1F] hover:bg-[#F5F5F7]'}">
-                          <span>${sz}px</span>
-                          ${state.previewSize === sz ? '<span class="text-[10px]">✓</span>' : ''}
-                        </button>
-                      `).join('')}
-                    </div>
-                  </div>
-                    <span class="hidden xl:block w-px h-7 bg-[#E5E5EA] mx-0.5 shrink-0"></span>
-                    ${!loadedPdfDoc ? `
-                        <div class="relative" id="paperStyleWrap">
-                          <button id="paperStylePopBtn" type="button" aria-haspopup="dialog" aria-label="${state.lang === 'th' ? 'เลือกกระดาษ: ' : 'Paper: '}${(PAPER_TEMPLATES.find(t => t.id === normalizePaperStyleId(state.paperStyle)) || PAPER_TEMPLATES[0])[state.lang]} · ${paperIsLandscape(state.paperStyle) ? (state.lang === 'th' ? 'แนวนอน' : 'landscape') : (state.lang === 'th' ? 'แนวตั้ง' : 'portrait')}" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-xl hover:bg-[#F2F2F7] text-[#1D1D1F] text-[13px] font-medium transition-colors" title="${state.lang === 'th' ? 'เปลี่ยนลายกระดาษ' : 'Paper Template'}">
-                            <span aria-hidden="true" class="block rounded-[3px] border border-[#8E8E93] shrink-0 ${paperIsLandscape(state.paperStyle) ? 'w-[26px] h-[19px]' : 'w-[19px] h-[26px]'}" style="${getPaperPreviewCss(state.paperStyle).replace(/11px/g, '5px').replace(/12px/g, '6px')}"></span>
-                            <span class="hidden 2xl:inline">${(PAPER_TEMPLATES.find(t => t.id === normalizePaperStyleId(state.paperStyle)) || PAPER_TEMPLATES[0])[state.lang]}</span>
-                            <span class="hidden 2xl:inline text-[9px] text-[#8E8E93]">▾</span>
-                          </button>
-                          <div id="paperStylePopover" class="hidden absolute left-0 top-12 z-50 w-72 p-3.5 rounded-2xl glass-pop space-y-3">
-                            <div class="text-[11px] font-medium text-[#8E8E93]">${state.lang === 'th' ? 'แนวกระดาษ' : 'Orientation'}</div>
-                            <div role="radiogroup" class="grid grid-cols-2 gap-2">
-                              ${[['portrait', state.lang === 'th' ? 'แนวตั้ง' : 'Portrait', 'w-3.5 h-[19px]'], ['landscape', state.lang === 'th' ? 'แนวนอน' : 'Landscape', 'w-[19px] h-3.5']].map(([o, lbl, box]) => {
-                                const on = (o === 'landscape') === paperIsLandscape(state.paperStyle);
-                                return `<button type="button" role="radio" aria-checked="${on}" data-pick-orient="${o}" class="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl text-[13px] font-semibold border ${on ? 'bg-[#1D1D1F] text-white border-[#1D1D1F]' : 'bg-white text-[#424245] border-[#E5E5EA] hover:border-[#1D1D1F]'}"><span class="${box} rounded-[3px] border-[1.5px] border-current"></span>${lbl}</button>`;
-                              }).join('')}
-                            </div>
-                            <div class="h-px bg-[#F2F2F7]"></div>
-                            <div class="text-[11px] font-medium text-[#8E8E93]">${state.lang === 'th' ? 'รูปแบบกระดาษ' : 'Paper Template'}</div>
-                            <div class="grid grid-cols-3 gap-2.5">
-                              ${PAPER_TEMPLATES.map(pt => {
-                                const isSelPaper = normalizePaperStyleId(state.paperStyle) === pt.id;
-                                return `
-                                <button type="button" data-pick-paper="${pt.id}" class="relative p-1.5 rounded-xl border transition-all text-center space-y-1 ${isSelPaper ? 'border-transparent bg-white' : 'border-[#E5E5EA] hover:border-[#8E8E93] bg-white/80'}">
-                                  <div class="w-full h-10 rounded-md border border-[#E5E5EA]" style="${getPaperPreviewCss(pt.id)}"></div>
-                                  <div class="text-[10px] font-medium text-[#1D1D1F] truncate">${pt[state.lang]}</div>
-                                  ${isSelPaper ? UI_INK_SVGS.hand_select_frame : ''}
-                                </button>
-                              `; }).join('')}
-                            </div>
-                          </div>
-                        </div>` : `<span class="px-2 text-[12px] font-medium text-[#424245] truncate max-w-[220px]">${escHtml(loadedPdfName)} · ${loadedPdfPageCount} ${state.lang === 'th' ? 'หน้า' : 'pages'}</span>`}
-
-                    <span class="flex-1 min-w-[8px]"></span>
-                    <span id="varDiagText" class="hidden 2xl:inline px-2 text-[11px] text-[#6E6E73] whitespace-nowrap"></span>
-                    ${!loadedPdfDoc ? `
-                      <button id="addTextboxBtn" type="button" aria-label="${state.lang === 'th' ? 'วาง Textbox' : 'Add Textbox'}" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-xl bg-white border border-dashed border-[#8E8E93] hover:border-[#1D1D1F] text-[13px] font-semibold text-[#1D1D1F] shrink-0 transition-colors">
-                        ${hlIcon('textbox', 24, 'currentColor', 'w-[18px] h-[18px] shrink-0')}
-                        <span class="hidden 2xl:inline">${state.lang === 'th' ? 'วาง Textbox' : 'Add Textbox'}</span>
-                      </button>` : ''}
-                  </div>
-                </div>
-                `}
+                ` : ''}
                 ${!isGuest ? `<div class="fixed md:absolute z-30 right-3 bottom-[calc(14px+env(safe-area-inset-bottom))] md:bottom-4 md:right-4">
                   ${isZoomablePaper ? `
                         <div class="inline-flex items-center rounded-full bg-white/95 backdrop-blur border border-[#E5E5EA] shadow-[0_4px_16px_rgba(0,0,0,0.08)] text-xs">
@@ -7397,6 +7439,8 @@ ${isGuest ? `
           </div>
         `;
 
+        const studioSbBtn = document.getElementById('studioSidebarToggleBtn');
+        if (studioSbBtn) studioSbBtn.addEventListener('click', () => { toggleDesktopSidebar(); renderAll(); });
         const editorEl = document.getElementById('richPreviewEditor');
         const overlayLayer = document.getElementById('textboxOverlayLayer');
         if (studioScrollMemo && studioScrollMemo.doc === state.activeDocumentId && studioScrollMemo.paper === Boolean(state.a4PreviewMode)) {
@@ -7858,6 +7902,7 @@ ${isGuest ? `
           const topSzInp = document.getElementById('studioSizeInput');
           if (topSzInp && document.activeElement !== topSzInp) topSzInp.value = String(fSize);
           dock.classList.remove('hidden');
+          if (typeof window.__lineluxSyncKbLift === 'function') window.__lineluxSyncKbLift();
           dock.innerHTML = `
             <div class="glass-pop rounded-full px-3 py-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.14)] border border-[#E5E5EA] flex items-center gap-1.5 text-xs">
               <div class="inline-flex items-center gap-0.5">
@@ -8106,9 +8151,11 @@ ${isGuest ? `
               }
             }
             const autoW = Math.min(maxW, Math.max(40, Math.ceil(maxX - 28 + 14)));
+            const autoH = Math.max(Math.round(sz * 1.45), Math.ceil(maxY - 28 + sz * 0.42));
+            const fixedH = (tb.heightRatio && tb.heightRatio > 0.01) ? Math.round(tb.heightRatio * ch) : 0;
             return {
               w: fixedW || autoW,
-              h: Math.max(Math.round(sz * 1.45), Math.ceil(maxY - 28 + sz * 0.42))
+              h: Math.max(autoH, fixedH)
             };
           };
 
@@ -8140,10 +8187,10 @@ ${isGuest ? `
             const dims = computeHwBoxDims(tb);
             const isEmpty = isTextboxEmpty(tb);
             const frameCls = isEditing
-              ? 'border border-dashed border-[#1D1D1F]/70 bg-white/10'
+              ? 'border border-dashed border-[#1D1D1F]/50 bg-white/10'
               : (isSelected
-                ? 'border-[1.5px] border-[#1D1D1F] shadow-[0_2px_10px_rgba(0,0,0,0.06)]'
-                : 'border border-transparent hover:border-[#A1A1AA]/75');
+                ? 'border border-dashed border-[#1D1D1F]/35'
+                : 'border border-transparent hover:border-[#A1A1AA]/55');
             return `
             <div data-tb-wrap="${tb.id}" style="left:${leftPx}px; top:${topPx}px; width:${dims.w}px;" class="pointer-events-auto absolute group select-none">
               <div class="relative">
@@ -8159,8 +8206,7 @@ ${isGuest ? `
                   </svg>
                 </div>
                 ${isSelected ? `
-                  <div data-tb-resize-w="${tb.id}" title="${state.lang === 'th' ? 'ลากปรับความกว้าง (ดับเบิลคลิกรีเซ็ต)' : 'Drag width (dblclick auto)'}" class="absolute top-1/2 -right-1.5 -translate-y-1/2 w-2.5 h-6 rounded-full bg-white border-[1.5px] border-[#1D1D1F] shadow-sm cursor-ew-resize hover:scale-110 transition-transform"></div>
-                  <div data-tb-scale-font="${tb.id}" title="${state.lang === 'th' ? 'ลากย่อ-ขยายขนาดลายมือ' : 'Drag to scale handwriting size'}" class="absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-white border-[1.5px] border-[#1D1D1F] shadow-sm cursor-nwse-resize hover:scale-110 transition-transform"></div>
+                  <div data-tb-resize-box="${tb.id}" title="${state.lang === 'th' ? 'ลากปรับความกว้างและสูง (ดับเบิลคลิกรีเซ็ต)' : 'Drag to resize width & height (dblclick auto)'}" class="absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-white border border-[#1D1D1F]/70 shadow-sm cursor-nwse-resize hover:scale-110 transition-transform"></div>
                 ` : ''}
               </div>
             </div>`;
@@ -8193,8 +8239,9 @@ ${isGuest ? `
                 // IMPORTANT: do NOT rebuild the handle layer here — replacing this element mid-gesture makes iPad drop the
                 // rest of the touch (first drag of an unselected box "didn't grab"). The layer is rebuilt on pointer-up.
                 if (!wasAlreadySelected) {
-                  hitEl.style.borderColor = '#1D1D1F';
-                  hitEl.style.borderWidth = '1.5px';
+                  hitEl.style.borderColor = 'rgba(29,29,31,0.35)';
+                  hitEl.style.borderStyle = 'dashed';
+                  hitEl.style.borderWidth = '1px';
                   renderFloatingTextboxDock();
                 }
                 try { hitEl.setPointerCapture(e.pointerId); } catch (_) { noteErr(_); }
@@ -8344,14 +8391,15 @@ ${isGuest ? `
             });
           });
 
-          // Side Width Resize Handle (Fixed-Width wrap; double-click resets to Auto-Width)
-          layer.querySelectorAll('[data-tb-resize-w]').forEach(handle => {
-            const id = handle.getAttribute('data-tb-resize-w');
+          // Single Bottom-Right 2D Resize Handle (drag width & height freely; double-click resets to auto-fit)
+          layer.querySelectorAll('[data-tb-resize-box]').forEach(handle => {
+            const id = handle.getAttribute('data-tb-resize-box');
             const tb = (state.textboxes || []).find(t => t.id === id);
             if (!tb) return;
             handle.addEventListener('dblclick', (e) => {
               e.preventDefault(); e.stopPropagation();
               tb.widthRatio = null;
+              tb.heightRatio = null;
               autoSaveActiveDocument(true);
               redrawPageCanvas(pageNum);
               renderTextboxHandlesForPage(pageNum);
@@ -8361,71 +8409,24 @@ ${isGuest ? `
               lastTbUiInteractionAt = Date.now();
               const wrap = layer.querySelector(`[data-tb-wrap="${id}"]`);
               const hit = layer.querySelector(`[data-tb-hitbox="${id}"]`);
-              const startX = e.clientX;
-              const scale = getPageScale();
-              const startW = wrap ? wrap.offsetWidth : 160;
-              const maxW = Math.max(80, cw - Math.round((tb.xRatio || 0.1) * cw) - 10);
-              try { handle.setPointerCapture(e.pointerId); } catch (_) { noteErr(_); }
-              let curX = startX, rafId = 0;
-              const apply = () => {
-                rafId = 0;
-                const nextW = Math.max(64, Math.min(maxW, Math.round(startW + (curX - startX) / scale)));
-                tb.widthRatio = nextW / Math.max(1, cw);
-                redrawPageCanvas(pageNum, true);
-                const d = computeHwBoxDims(tb);
-                if (wrap) wrap.style.width = d.w + 'px';
-                if (hit) { hit.style.width = d.w + 'px'; hit.style.height = d.h + 'px'; }
-              };
-              const onMove = (ev) => {
-                if (ev.pointerId !== e.pointerId) return;
-                curX = ev.clientX;
-                if (!rafId) rafId = requestAnimationFrame(apply);
-              };
-              const end = (ev, cancelled) => {
-                handle.removeEventListener('pointermove', onMove);
-                handle.removeEventListener('pointerup', onUpEv);
-                handle.removeEventListener('pointercancel', onCancelEv);
-                try { handle.releasePointerCapture(e.pointerId); } catch (_) { noteErr(_); }
-                if (rafId) { cancelAnimationFrame(rafId); rafId = 0; if (ev && !cancelled) curX = ev.clientX; apply(); }
-                redrawPageCanvas(pageNum);
-                autoSaveActiveDocument(true);
-              };
-              const onUpEv = (ev) => end(ev, false);
-              const onCancelEv = (ev) => end(ev, true);
-              handle.addEventListener('pointermove', onMove);
-              handle.addEventListener('pointerup', onUpEv);
-              handle.addEventListener('pointercancel', onCancelEv);
-            });
-          });
-
-          // Bottom-Right Corner Scale Handle (smooth fontSize scaling)
-          layer.querySelectorAll('[data-tb-scale-font]').forEach(handle => {
-            const id = handle.getAttribute('data-tb-scale-font');
-            const tb = (state.textboxes || []).find(t => t.id === id);
-            if (!tb) return;
-            handle.addEventListener('pointerdown', (e) => {
-              e.preventDefault(); e.stopPropagation();
-              lastTbUiInteractionAt = Date.now();
-              const wrap = layer.querySelector(`[data-tb-wrap="${id}"]`);
-              const hit = layer.querySelector(`[data-tb-hitbox="${id}"]`);
               const startX = e.clientX, startY = e.clientY;
               const scale = getPageScale();
-              const startFontSize = tb.fontSize || 22;
+              const startW = wrap ? wrap.offsetWidth : 160;
+              const startH = hit ? hit.offsetHeight : 44;
+              const maxW = Math.max(80, cw - Math.round((tb.xRatio || 0.1) * cw) - 10);
+              const maxH = Math.max(48, ch - Math.round((tb.yRatio || 0.1) * ch) - 10);
               try { handle.setPointerCapture(e.pointerId); } catch (_) { noteErr(_); }
               let curX = startX, curY = startY, rafId = 0;
               const apply = () => {
                 rafId = 0;
-                const delta = ((curX - startX) * 0.35 + (curY - startY) * 0.65) / scale;
-                const nextSz = Math.max(10, Math.min(100, Math.round(startFontSize + delta * 0.25)));
-                if (nextSz !== tb.fontSize) {
-                  tb.fontSize = nextSz;
-                  state.lastTextboxFontSize = nextSz;
-                  redrawPageCanvas(pageNum, true);
-                  const d = computeHwBoxDims(tb);
-                  if (wrap) wrap.style.width = d.w + 'px';
-                  if (hit) { hit.style.width = d.w + 'px'; hit.style.height = d.h + 'px'; }
-                  renderFloatingTextboxDock();
-                }
+                const nextW = Math.max(64, Math.min(maxW, Math.round(startW + (curX - startX) / scale)));
+                const nextH = Math.max(32, Math.min(maxH, Math.round(startH + (curY - startY) / scale)));
+                tb.widthRatio = nextW / Math.max(1, cw);
+                tb.heightRatio = nextH / Math.max(1, ch);
+                redrawPageCanvas(pageNum, true);
+                const d = computeHwBoxDims(tb);
+                if (wrap) wrap.style.width = d.w + 'px';
+                if (hit) { hit.style.width = d.w + 'px'; hit.style.height = d.h + 'px'; }
               };
               const onMove = (ev) => {
                 if (ev.pointerId !== e.pointerId) return;
@@ -10319,10 +10320,18 @@ ${isGuest ? `
       // Show a dropdown/popover under its button, clamped inside the visible screen (iPad: never cut off on the right)
       function placeFloating(anchor, pop) {
         if (!anchor || !pop) return;
+        // Portal onto document.body so no overflow/transform/stacking context on Studio can ever clip or cover it
+        if (pop.parentElement !== document.body) document.body.appendChild(pop);
+        ['paperStylePopover', 'studioSizeDropdown'].forEach(otherId => {
+          if (pop.id !== otherId) {
+            const other = document.getElementById(otherId);
+            if (other) other.classList.add('hidden');
+          }
+        });
         pop.style.position = 'fixed';
         pop.style.right = 'auto';
         pop.style.bottom = 'auto';
-        pop.style.zIndex = '70';
+        pop.style.zIndex = '95';
         const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
         const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
         pop.style.maxWidth = (vw - 16) + 'px';
@@ -10338,6 +10347,79 @@ ${isGuest ? `
         pop.style.overflowY = 'auto';
         window.__lineluxFloatOpenedAt = Date.now();
       }
+      // iPad / touch virtual keyboard lift:
+      // 1) Lifts #tbFloatingDock right above the on-screen keyboard
+      // 2) Temporarily adds bottom scroll space & scrolls the active textbox/editor into view ONLY while keyboard is open
+      window.__lineluxSyncKbLift = function syncStudioKeyboardLift() {
+        const vv = window.visualViewport;
+        const layoutH = window.innerHeight || document.documentElement.clientHeight || 0;
+        const vvH = vv ? vv.height : layoutH;
+        const vvTop = vv ? vv.offsetTop : 0;
+        const kbH = Math.max(0, Math.round(layoutH - vvH - vvTop));
+        const activeEl = document.activeElement;
+        const isTyping = Boolean(activeEl && (activeEl.id === 'tbHiddenImeInput' || activeEl.id === 'richPreviewEditor' || activeEl.isContentEditable || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'INPUT'));
+        const kbOpen = kbH > 100 && (state.tab === 'preview');
+
+        const dock = document.getElementById('tbFloatingDock');
+        if (dock) {
+          if (kbOpen && !dock.classList.contains('hidden')) {
+            const bottomPx = Math.max(12, kbH + 10);
+            dock.style.position = 'fixed';
+            dock.style.bottom = bottomPx + 'px';
+            dock.style.zIndex = '85';
+            dock.style.maxWidth = 'calc(100vw - 16px)';
+          } else {
+            dock.style.position = '';
+            dock.style.bottom = '';
+            dock.style.zIndex = '';
+            dock.style.maxWidth = '';
+          }
+        }
+
+        const sc = document.getElementById('studioRightScroll');
+        const mainEl = document.getElementById('mainContent');
+        if (kbOpen && isTyping) {
+          const pad = (kbH + 110) + 'px';
+          if (sc) sc.style.paddingBottom = pad;
+          if (mainEl && window.innerWidth < 1024) mainEl.style.paddingBottom = pad;
+          // Scroll active textbox or editor smoothly above keyboard + dock
+          let targetEl = null;
+          if (activeEl && activeEl.id === 'tbHiddenImeInput' && typeof activeEditingTextboxId === 'string' && activeEditingTextboxId) {
+            targetEl = document.querySelector(`[data-tb-wrap="${activeEditingTextboxId}"]`);
+          } else if (activeEl && activeEl.id === 'richPreviewEditor') {
+            targetEl = activeEl;
+          }
+          if (targetEl && targetEl.getBoundingClientRect) {
+            const r = targetEl.getBoundingClientRect();
+            const safeBottom = vvTop + vvH - 84;
+            const safeTop = vvTop + 64;
+            if (r.bottom > safeBottom) {
+              const delta = Math.round(r.bottom - safeBottom + 24);
+              if (sc && sc.scrollHeight > sc.clientHeight + 4) sc.scrollBy({ top: delta, behavior: 'smooth' });
+              else if (mainEl && mainEl.scrollHeight > mainEl.clientHeight + 4) mainEl.scrollBy({ top: delta, behavior: 'smooth' });
+              else window.scrollBy({ top: delta, behavior: 'smooth' });
+            } else if (r.top < safeTop) {
+              const delta = Math.round(r.top - safeTop - 16);
+              if (sc && sc.scrollHeight > sc.clientHeight + 4) sc.scrollBy({ top: delta, behavior: 'smooth' });
+              else if (mainEl && mainEl.scrollHeight > mainEl.clientHeight + 4) mainEl.scrollBy({ top: delta, behavior: 'smooth' });
+              else window.scrollBy({ top: delta, behavior: 'smooth' });
+            }
+          }
+        } else {
+          if (sc && sc.style.paddingBottom) sc.style.paddingBottom = '';
+          if (mainEl && mainEl.style.paddingBottom) mainEl.style.paddingBottom = '';
+        }
+      };
+      if (!window.__lineluxKbLiftBound) {
+        window.__lineluxKbLiftBound = true;
+        if (window.visualViewport) {
+          window.visualViewport.addEventListener('resize', () => window.__lineluxSyncKbLift());
+          window.visualViewport.addEventListener('scroll', () => window.__lineluxSyncKbLift());
+        }
+        document.addEventListener('focusin', () => setTimeout(() => window.__lineluxSyncKbLift(), 120));
+        document.addEventListener('focusout', () => setTimeout(() => window.__lineluxSyncKbLift(), 180));
+      }
+
       if (!window.__lineluxFloatCloseBound) {
         window.__lineluxFloatCloseBound = true;
         const hideFloating = () => (Date.now() - (window.__lineluxFloatOpenedAt || 0) < 500) ? null : ['paperStylePopover', 'studioSizeDropdown'].forEach(id => { const el = document.getElementById(id); if (el && el.style.position === 'fixed') el.classList.add('hidden'); });
@@ -10768,18 +10850,21 @@ ${isGuest ? `
         const mainElForPad = document.getElementById('mainContent');
         if (!currentUser) {
           document.body.classList.add('guest-capture-shield');
-          if (mainElForPad) mainElForPad.classList.add('!p-0');
-          if (sidebarEl) { sidebarEl.classList.remove('lg:flex'); sidebarEl.classList.add('hidden'); }
+          if (mainElForPad) { mainElForPad.classList.add('!p-0'); mainElForPad.classList.remove('!p-2', 'sm:!p-3'); }
           if (mobileMenuBtn) mobileMenuBtn.classList.add('hidden');
           if (mobileAuthBtn) mobileAuthBtn.textContent = 'Login';
           if (state.tab !== 'login') state.tab = 'preview';
         } else {
           document.body.classList.remove('guest-capture-shield');
-          if (mainElForPad) mainElForPad.classList.remove('!p-0');
-          if (sidebarEl) sidebarEl.classList.add('lg:flex');
+          if (mainElForPad) {
+            mainElForPad.classList.remove('!p-0');
+            if (state.tab === 'preview') mainElForPad.classList.add('!p-2', 'sm:!p-3');
+            else mainElForPad.classList.remove('!p-2', 'sm:!p-3');
+          }
           if (mobileMenuBtn) mobileMenuBtn.classList.remove('hidden');
           if (mobileAuthBtn) mobileAuthBtn.textContent = currentUser.user_metadata?.full_name || 'Account';
         }
+        applySidebarLayout();
         renderSidebar();
         const main = document.getElementById('mainContent');
         if (state.tab === 'dashboard') renderDashboard(main);
@@ -10928,6 +11013,10 @@ ${isGuest ? `
       document.getElementById('sidebarAuthBtn').addEventListener('click', () => { state.tab = 'login'; closeMobileSidebar(); renderAll(); });
       document.getElementById('mobileMenuBtn').addEventListener('click', openMobileSidebar);
       document.getElementById('closeSidebarBtn').addEventListener('click', closeMobileSidebar);
+      const colDeskSb = document.getElementById('collapseDesktopSidebarBtn');
+      if (colDeskSb) colDeskSb.addEventListener('click', () => { toggleDesktopSidebar(); if (state.tab === 'preview') renderAll(); });
+      const floatOpenSb = document.getElementById('floatingSidebarOpenBtn');
+      if (floatOpenSb) floatOpenSb.addEventListener('click', () => { toggleDesktopSidebar(); });
       document.getElementById('sidebarBackdrop').addEventListener('click', closeMobileSidebar);
 
       // ---- New-version notice (HEAD request, no extra file). Never auto-reloads (unsaved strokes), just offers a button. ----
