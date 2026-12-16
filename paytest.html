@@ -312,6 +312,21 @@
         .cta-ink-trail { stroke-dashoffset: 0; opacity: 0.55; }
       }
     </style>
+    <style id="ink-theme">
+      /* LineLux ink layer: minimal surfaces + a few hand-drawn marks. Text is never slanted. */
+      .ink-o{position:relative;background:transparent!important;color:#1D1D1F!important;box-shadow:none!important;font-weight:600}
+      .ink-o::after{content:'';position:absolute;inset:-3px -6px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 120 50%27 preserveAspectRatio=%27none%27%3E%3Cpath d=%27M63 5 C 96 3.5, 117 13, 115.5 26 C 114 40, 86 47, 56 46.5 C 24 46, 4 38, 4.5 24.5 C 5 11, 30 3.6, 70 7.2%27 fill=%27none%27 stroke=%27%231D1D1F%27 stroke-width=%271.6%27 stroke-linecap=%27round%27 vector-effect=%27non-scaling-stroke%27/%3E%3C/svg%3E") center/100% 100% no-repeat}
+      .ink-seg{background:transparent!important;gap:10px;padding:3px 6px!important;border-color:transparent!important}
+      .ink-tab::after{content:'';position:absolute;left:0;right:30px;bottom:1px;height:8px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 10%27 preserveAspectRatio=%27none%27%3E%3Cpath d=%27M2 6.5 C 22 3.5, 41 7.5, 62 5 S 90 3.2, 98 5.6%27 fill=%27none%27 stroke=%27%231D1D1F%27 stroke-width=%271.7%27 stroke-linecap=%27round%27 vector-effect=%27non-scaling-stroke%27/%3E%3C/svg%3E") center/100% 100% no-repeat}
+      .ink-nav{background:transparent!important;color:#1D1D1F!important;font-weight:600}
+      .ink-nav>span{position:relative}
+      .ink-nav>span::after{content:'';position:absolute;left:-6%;right:-6%;bottom:-5px;height:7px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 10%27 preserveAspectRatio=%27none%27%3E%3Cpath d=%27M2 6.5 C 22 3.5, 41 7.5, 62 5 S 90 3.2, 98 5.6%27 fill=%27none%27 stroke=%27%231D1D1F%27 stroke-width=%271.7%27 stroke-linecap=%27round%27 vector-effect=%27non-scaling-stroke%27/%3E%3C/svg%3E") center/100% 100% no-repeat}
+      .ink-spark{display:inline-block;width:20px;height:20px;margin-left:-5px;vertical-align:top;margin-top:-7px;background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%231D1D1F%27 stroke-width=%271.6%27 stroke-linecap=%27round%27%3E%3Cg transform=%27translate%2824 0%29 scale%28-1 1%29%27%3E%3Cpath d=%27M5 14.5 L2.2 16.2%27/%3E%3Cpath d=%27M7.4 8.6 L5.6 4.8%27/%3E%3Cpath d=%27M12.8 7.2 L14.6 2.9%27/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
+      .ink-sq,.ink-sq button,.ink-sq label,.ink-sq button>span:first-child{border-radius:0!important}
+      .ink-sq{border-color:#1D1D1F!important}
+      .ink-card{border-color:transparent!important;border-radius:18px!important}
+      #mainContent .bg-white.border:is(.rounded-2xl,.rounded-\[20px\]):not(#landingPlaygroundGrid *):not(#landingPlaygroundGrid){border-color:transparent!important}
+    </style>
   </head>
 <body class="min-h-[100dvh] w-full flex flex-col lg:flex-row bg-[#F5F5F7] text-[#1D1D1F]">
   <!-- Mobile Header -->
@@ -349,7 +364,7 @@
             <span>คลัง</span>
           </button>
         
-          <button type="button" data-nav="preview" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-colors bg-[#1D1D1F] text-white font-medium">
+          <button type="button" data-nav="preview" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-colors ink-nav">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="pen-tool" class="lucide lucide-pen-tool w-4 h-4 shrink-0"><path d="M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z"></path><path d="m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18"></path><path d="m2.3 2.3 7.286 7.286"></path><circle cx="11" cy="11" r="2"></circle></svg>
             <span>สตูดิโอ</span>
           </button>
@@ -404,8 +419,8 @@
 
             <div class="space-y-4 text-xs">
               <div class="flex items-center justify-between gap-2">
-                <div class="inline-flex rounded-lg bg-[#F5F5F7] p-0.5">
-                  <button id="mVarThai" type="button" class="px-3 py-1 rounded-md font-medium bg-white shadow-sm">ไทย</button>
+                <div class="inline-flex rounded-lg bg-[#F5F5F7] p-0.5 ink-seg">
+                  <button id="mVarThai" type="button" class="px-3 py-1 rounded-md font-medium ink-o">ไทย</button>
                   <button id="mVarEng" type="button" class="px-3 py-1 rounded-md font-medium text-[#6E6E73]">EN</button>
                 </div>
                 <div class="flex items-center gap-1.5">
@@ -2231,7 +2246,7 @@
       // Live sync: Supabase Realtime (if enabled on the tables) + light polling fallback while the app is visible
       let cloudRealtimeChannel = null;
       let cloudRealtimeStatus = 'off';
-      const LINELUX_SYNC_BUILD = 'sync-9 · tb-2 · exp-2 · a-2 · ui-13 · paper-1 · ic-3 · fx-2 · pdf-1';
+      const LINELUX_SYNC_BUILD = 'sync-9 · tb-2 · exp-2 · a-2 · ui-14 · paper-1 · ic-3 · fx-2 · pdf-1';
       let cloudPollTimer = null;
       let cloudRealtimeKick = null;
       function stopCloudLiveSync() {
@@ -4863,7 +4878,7 @@
         const nav = document.getElementById('navList');
         nav.innerHTML = NAV_ITEMS.map(item => `
           <button type="button" data-nav="${item.id}" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-colors ${
-            state.tab === item.id ? 'bg-[#1D1D1F] text-white font-medium' : 'text-[#424245] hover:bg-[#F2F2F7]'
+            state.tab === item.id ? 'ink-nav' : 'text-[#424245] hover:bg-[#F2F2F7]'
           }">
             <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
             <span>${item[state.lang]}</span>
@@ -5040,7 +5055,7 @@
           <div class="w-full max-w-[1180px] mx-auto flex flex-col gap-5">
             <div class="flex items-end justify-between gap-3">
               <div class="flex flex-col gap-0.5">
-                <h1 class="text-[26px] font-bold tracking-tight leading-tight">${th ? `สวัสดี${firstName ? ' ' + escHtml(firstName) : ''}` : `Hello${firstName ? ', ' + escHtml(firstName) : ''}`}</h1>
+                <h1 class="text-[26px] font-bold tracking-tight leading-tight">${th ? `สวัสดี${firstName ? ' ' + escHtml(firstName) : ''}` : `Hello${firstName ? ', ' + escHtml(firstName) : ''}`}<span class="ink-spark" aria-hidden="true"></span></h1>
               </div>
             </div>
 
@@ -5506,11 +5521,11 @@
           <div class="w-full max-w-[1440px] mx-auto space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="flex items-center gap-3">
-                <h1 class="text-2xl font-semibold tracking-tight">${state.lang === 'th' ? 'คลัง' : 'Library'}</h1>
-                <div class="inline-flex rounded-xl bg-[#EAEAEF]/80 p-0.5 text-xs">
-                  <button type="button" id="libTabFonts" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-medium transition-colors ${activeLibTab === 'fonts' ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-[#6E6E73] hover:text-[#1D1D1F]'}">${hlIcon('lib-fonts', 14, 'currentColor')}<span>${state.lang === 'th' ? 'คลังฟอนต์' : 'Fonts'} (${state.projects.length})</span></button>
-                  <button type="button" id="libTabDocs" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-medium transition-colors ${activeLibTab === 'docs' ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-[#6E6E73] hover:text-[#1D1D1F]'}">${hlIcon('lib-docs', 14, 'currentColor')}<span>${state.lang === 'th' ? 'คลังเอกสาร' : 'Documents'} (${docs.length})</span></button>
-                  <button type="button" id="libTabTrash" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-medium transition-colors ${activeLibTab === 'trash' ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-[#6E6E73] hover:text-[#1D1D1F]'}"><i data-lucide="trash-2" class="w-3 h-3"></i><span>${state.lang === 'th' ? 'ถังขยะ' : 'Trash'} (${trashTotal})</span></button>
+                <h1 class="text-2xl font-semibold tracking-tight">${state.lang === 'th' ? 'คลัง' : 'Library'}<span class="ink-spark" aria-hidden="true"></span></h1>
+                <div class="inline-flex rounded-xl bg-[#EAEAEF]/80 p-0.5 ink-seg text-xs">
+                  <button type="button" id="libTabFonts" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-medium transition-colors ${activeLibTab === 'fonts' ? 'ink-o' : 'text-[#6E6E73] hover:text-[#1D1D1F]'}">${hlIcon('lib-fonts', 14, 'currentColor')}<span>${state.lang === 'th' ? 'คลังฟอนต์' : 'Fonts'} (${state.projects.length})</span></button>
+                  <button type="button" id="libTabDocs" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-medium transition-colors ${activeLibTab === 'docs' ? 'ink-o' : 'text-[#6E6E73] hover:text-[#1D1D1F]'}">${hlIcon('lib-docs', 14, 'currentColor')}<span>${state.lang === 'th' ? 'คลังเอกสาร' : 'Documents'} (${docs.length})</span></button>
+                  <button type="button" id="libTabTrash" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-medium transition-colors ${activeLibTab === 'trash' ? 'ink-o' : 'text-[#6E6E73] hover:text-[#1D1D1F]'}"><i data-lucide="trash-2" class="w-3 h-3"></i><span>${state.lang === 'th' ? 'ถังขยะ' : 'Trash'} (${trashTotal})</span></button>
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-2">
@@ -5541,9 +5556,9 @@
               <div class="sticky top-2 z-20 glass-pop rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                 <div class="flex flex-wrap items-center gap-3 text-xs">
                   <span class="font-semibold text-[#1D1D1F]">${state.lang === 'th' ? `เลือกแล้ว ${selCount} ชุด` : `${selCount} selected`}</span>
-                  <div class="inline-flex rounded-xl bg-[#F2F2F7] p-0.5">
-                    <button id="expFmtJsonBtn" type="button" class="px-2.5 py-1 rounded-lg font-medium transition-colors ${selectedExportFormat === 'json' ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-[#6E6E73]'}">.JSON <span class="hidden sm:inline font-normal text-[10px]">(LineLux)</span></button>
-                    <button id="expFmtTtfBtn" type="button" class="px-2.5 py-1 rounded-lg font-medium transition-colors ${selectedExportFormat === 'ttf' ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-[#6E6E73]'}">.TTF <span class="hidden sm:inline font-normal text-[10px]">(${state.lang === 'th' ? 'เฉพาะฟอนต์นำเข้า' : 'imported only'})</span></button>
+                  <div class="inline-flex rounded-xl bg-[#F2F2F7] p-0.5 ink-seg">
+                    <button id="expFmtJsonBtn" type="button" class="px-2.5 py-1 rounded-lg font-medium transition-colors ${selectedExportFormat === 'json' ? 'ink-o' : 'text-[#6E6E73]'}">.JSON <span class="hidden sm:inline font-normal text-[10px]">(LineLux)</span></button>
+                    <button id="expFmtTtfBtn" type="button" class="px-2.5 py-1 rounded-lg font-medium transition-colors ${selectedExportFormat === 'ttf' ? 'ink-o' : 'text-[#6E6E73]'}">.TTF <span class="hidden sm:inline font-normal text-[10px]">(${state.lang === 'th' ? 'เฉพาะฟอนต์นำเข้า' : 'imported only'})</span></button>
                   </div>
                 </div>
                 <button id="libConfirmDownloadBtn" type="button" ${selCount === 0 ? 'disabled' : ''} class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1D1D1F] hover:bg-black text-white text-xs font-medium disabled:opacity-35 transition-colors">
@@ -6001,7 +6016,7 @@
 
         const catButtons = CATEGORIES.map(cat => `
           <button type="button" data-cat="${cat.id}" class="px-3 py-1.5 rounded-xl text-xs font-medium transition-colors ${
-            state.category === cat.id ? 'bg-[#1D1D1F] text-white' : 'text-[#424245] hover:bg-[#F2F2F7]'
+            state.category === cat.id ? 'ink-o' : 'text-[#424245] hover:bg-[#F2F2F7]'
           }">${cat[state.lang]}</button>
         `).join('');
 
@@ -6019,10 +6034,10 @@
             <div class="sticky top-0 z-20 bg-white/95 backdrop-blur rounded-2xl border border-[#E5E5EA] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
               <div class="flex flex-wrap items-center gap-1">${catButtons}</div>
               <div class="flex flex-wrap items-center gap-3 text-xs">
-                <div class="inline-flex rounded-xl bg-[#F5F5F7] p-0.5">
-                  <button type="button" data-studio-filter="all" class="px-2.5 py-1 rounded-lg font-medium ${state.filterMode === 'all' ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-[#6E6E73]'}">${state.lang === 'th' ? 'ทั้งหมด' : 'All'}</button>
-                  <button type="button" data-studio-filter="todo" class="px-2.5 py-1 rounded-lg font-medium ${state.filterMode === 'todo' ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-[#6E6E73]'}">${state.lang === 'th' ? 'ยังไม่เขียน' : 'Todo'}</button>
-                  <button type="button" data-studio-filter="done" class="px-2.5 py-1 rounded-lg font-medium ${state.filterMode === 'done' ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-[#6E6E73]'}">${state.lang === 'th' ? 'เขียนแล้ว' : 'Done'}</button>
+                <div class="inline-flex rounded-xl bg-[#F5F5F7] p-0.5 ink-seg">
+                  <button type="button" data-studio-filter="all" class="px-2.5 py-1 rounded-lg font-medium ${state.filterMode === 'all' ? 'ink-o' : 'text-[#6E6E73]'}">${state.lang === 'th' ? 'ทั้งหมด' : 'All'}</button>
+                  <button type="button" data-studio-filter="todo" class="px-2.5 py-1 rounded-lg font-medium ${state.filterMode === 'todo' ? 'ink-o' : 'text-[#6E6E73]'}">${state.lang === 'th' ? 'ยังไม่เขียน' : 'Todo'}</button>
+                  <button type="button" data-studio-filter="done" class="px-2.5 py-1 rounded-lg font-medium ${state.filterMode === 'done' ? 'ink-o' : 'text-[#6E6E73]'}">${state.lang === 'th' ? 'เขียนแล้ว' : 'Done'}</button>
                 </div>
                 <label class="flex items-center gap-1.5 text-[#6E6E73]" title="${state.lang === 'th' ? 'ปรับขนาดบอร์ดการวาดให้ตรงกับขนาดลายมือจริง' : 'Adjust writing board size'}">
                   <span>${state.lang === 'th' ? 'ขนาดช่อง' : 'Board'} <strong id="studioBoardSizeVal" class="text-[#1D1D1F]">${state.cellWidth}px</strong></span>
@@ -6126,9 +6141,9 @@
 
             <div class="space-y-4 text-xs">
               <div class="flex items-center justify-between gap-2">
-                <div class="inline-flex rounded-lg bg-[#F5F5F7] p-0.5">
-                  <button id="mVarThai" type="button" class="px-3 py-1 rounded-md font-medium ${state.varScriptTab === 'thai' ? 'bg-white shadow-sm' : 'text-[#6E6E73]'}">ไทย</button>
-                  <button id="mVarEng" type="button" class="px-3 py-1 rounded-md font-medium ${state.varScriptTab === 'english' ? 'bg-white shadow-sm' : 'text-[#6E6E73]'}">EN</button>
+                <div class="inline-flex rounded-lg bg-[#F5F5F7] p-0.5 ink-seg">
+                  <button id="mVarThai" type="button" class="px-3 py-1 rounded-md font-medium ${state.varScriptTab === 'thai' ? 'ink-o' : 'text-[#6E6E73]'}">ไทย</button>
+                  <button id="mVarEng" type="button" class="px-3 py-1 rounded-md font-medium ${state.varScriptTab === 'english' ? 'ink-o' : 'text-[#6E6E73]'}">EN</button>
                 </div>
                 <div class="flex items-center gap-1.5">
                   <button id="mVarRandom" type="button" class="px-3 py-1 rounded-lg bg-[#1D1D1F] text-white font-medium">Randomize</button>
@@ -6683,6 +6698,9 @@
           if (!window.__lineluxGuestDemoInit) {
             window.__lineluxGuestDemoInit = true;
             state.previewSize = 28;
+            // the landing demo is just the sample text: no text boxes left over from a document on this device
+            state.textboxes = [];
+            if (typeof activeEditingTextboxId !== 'undefined') activeEditingTextboxId = null;
             state.previewHtml = '<div>สวัสดีทุกคน หากคุณได้เห็นลายมือนี้อาจจะไม่ได้มาจากปากกาผม เพราะว่านี่คือลายมือของผมที่บันทึกไว้ในแอพ <mark class="pill-hl" data-hl-color="#FEF08A" style="background-color:#FEF08A;">LineLux</mark> แล้วมันก็สุ่มตัวอักษรมาจาก 7 ชุดลายมือที่ผมบันทึกไว้ โดยผมได้ตั้งตรรกะให้มันไม่ดึงตัวเดียวกันมาอยู่ใกล้กัน ทำให้มันดูเนียนจนเหมือนตัวหนังสือมีชีวิตจริงๆ แล้วมันก็สามารถ<mark class="pill-hl" data-hl-color="#BBF7D0" style="background-color:#BBF7D0;">ไฮไลต์</mark> หรือ<span data-text-color="#D44C47" style="color:#D44C47;">เปลี่ยนสีตัวหนังสือ</span></div><ul><li>รวมถึงสร้าง bullet list</li><li>แบบนี้</li></ul><ol><li>หรือว่าสร้าง number list</li><li>แบบนี้</li></ol><div>ก็ได้เหมือนกัน ลองใช้ดู ลองพิมพ์จากแป้นของคุณด้วยลายมือของผม → พิมพ์เลย...</div>';
           }
         }
@@ -6762,8 +6780,8 @@
                   </h1>
                   <p class="hero-fade-2 hero-fluid-sub text-[#6E6E73] font-normal">
                     ${state.lang === 'th'
-                      ? 'เปลี่ยนทุกแป้นกด เป็น<span class="relative inline-block text-[#1D1D1F] font-medium italic px-1">รอยจดจากปากกา<svg class="absolute left-0 -bottom-2.5 w-full h-3 overflow-visible" viewBox="0 0 240 14" fill="none"><path class="hero-underline-path" d="M3 10 Q 115 2, 237 7" stroke="#1D1D1F" stroke-width="2.4" stroke-linecap="round"/></svg></span>'
-                      : 'Turn every keystroke into <span class="relative inline-block text-[#1D1D1F] font-medium italic px-1">the trace of a pen<svg class="absolute left-0 -bottom-2.5 w-full h-3 overflow-visible" viewBox="0 0 240 14" fill="none"><path class="hero-underline-path" d="M3 10 Q 115 2, 237 7" stroke="#1D1D1F" stroke-width="2.4" stroke-linecap="round"/></svg></span>'}
+                      ? 'เปลี่ยนทุกแป้นกด เป็น<span class="relative inline-block text-[#1D1D1F] font-medium px-1">รอยจดจากปากกา<svg class="absolute left-0 -bottom-2.5 w-full h-3 overflow-visible" viewBox="0 0 240 14" fill="none"><path class="hero-underline-path" d="M3 10 Q 115 2, 237 7" stroke="#1D1D1F" stroke-width="2.4" stroke-linecap="round"/></svg></span>'
+                      : 'Turn every keystroke into <span class="relative inline-block text-[#1D1D1F] font-medium px-1">the trace of a pen<svg class="absolute left-0 -bottom-2.5 w-full h-3 overflow-visible" viewBox="0 0 240 14" fill="none"><path class="hero-underline-path" d="M3 10 Q 115 2, 237 7" stroke="#1D1D1F" stroke-width="2.4" stroke-linecap="round"/></svg></span>'}
                   </p>
                   <div class="hero-fade-3 pt-3 flex items-center justify-center">
                     <button id="heroStartCtaBtn" type="button" class="cta-hero-btn group inline-flex items-center gap-2.5 px-6 py-3 rounded-full bg-[#1D1D1F] hover:bg-black text-white text-sm font-medium shadow-[0_6px_20px_rgba(0,0,0,0.14)] hover:shadow-[0_12px_28px_rgba(0,0,0,0.22)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-300">
@@ -6823,14 +6841,14 @@
             ` : `
               <!-- Studio header: title (same spot as other pages) + view switch + undo + import + export -->
               <div class="shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                <h1 class="text-2xl font-semibold tracking-tight">${state.lang === 'th' ? 'สตูดิโอ' : 'Studio'}</h1>
+                <h1 class="text-2xl font-semibold tracking-tight">${state.lang === 'th' ? 'สตูดิโอ' : 'Studio'}<span class="ink-spark" aria-hidden="true"></span></h1>
                 <div class="flex flex-wrap items-center gap-2">
                   ${!loadedPdfDoc ? `
-                    <div role="group" aria-label="${state.lang === 'th' ? 'มุมมอง' : 'View'}" class="inline-flex p-[3px] rounded-xl border border-[#E5E5EA]">
+                    <div role="group" aria-label="${state.lang === 'th' ? 'มุมมอง' : 'View'}" class="inline-flex p-[3px] rounded-xl border border-[#E5E5EA] ink-seg">
                       ${state.a4PreviewMode
                         ? `<button id="toggleA4PreviewBtn" type="button" class="min-h-[38px] px-3.5 rounded-[9px] text-[13px] font-medium text-[#424245] hover:text-[#1D1D1F]">${state.lang === 'th' ? 'แบ่งจอ' : 'Split'}</button>
-                           <button type="button" aria-pressed="true" class="min-h-[38px] px-3.5 rounded-[9px] text-[13px] font-semibold bg-[#1D1D1F] text-white cursor-default">${state.lang === 'th' ? 'กระดาษ' : 'Paper'}</button>`
-                        : `<button type="button" aria-pressed="true" class="min-h-[38px] px-3.5 rounded-[9px] text-[13px] font-semibold bg-[#1D1D1F] text-white cursor-default">${state.lang === 'th' ? 'แบ่งจอ' : 'Split'}</button>
+                           <button type="button" aria-pressed="true" class="min-h-[38px] px-3.5 rounded-[9px] text-[13px] ink-o cursor-default">${state.lang === 'th' ? 'กระดาษ' : 'Paper'}</button>`
+                        : `<button type="button" aria-pressed="true" class="min-h-[38px] px-3.5 rounded-[9px] text-[13px] ink-o cursor-default">${state.lang === 'th' ? 'แบ่งจอ' : 'Split'}</button>
                            <button id="toggleA4PreviewBtn" type="button" class="min-h-[38px] px-3.5 rounded-[9px] text-[13px] font-medium text-[#424245] hover:text-[#1D1D1F]">${state.lang === 'th' ? 'กระดาษ' : 'Paper'}</button>`}
                     </div>` : ''}
                   <button id="studioUndoBtn" type="button" aria-label="${state.lang === 'th' ? 'ย้อนกลับ' : 'Undo'}" title="${state.lang === 'th' ? 'ย้อนกลับ (Ctrl+Z)' : 'Undo (Ctrl+Z)'}" class="w-11 h-11 flex items-center justify-center rounded-xl hover:bg-white text-[#424245] disabled:opacity-30">${hlIcon('undo', 24, 'currentColor', 'w-5 h-5')}</button>
@@ -6854,21 +6872,21 @@
                   const isAct = d.id === activeDoc.id;
                   return `
                     <div data-doc-tab="${d.id}" class="group inline-flex items-center gap-1 h-11 text-sm cursor-pointer shrink-0 max-w-[220px] transition-colors ${
-                      isAct ? 'font-semibold text-[#1D1D1F] shadow-[inset_0_-2px_0_#1D1D1F]' : 'font-medium text-[#6E6E73] hover:text-[#1D1D1F]'
+                      isAct ? 'font-semibold text-[#1D1D1F] relative ink-tab' : 'font-medium text-[#6E6E73] hover:text-[#1D1D1F]'
                     }">
                       <span class="truncate">${escHtml(d.title || 'Untitled')}</span>
                       ${openDocs.length > 1 ? `<button type="button" data-doc-tab-close="${d.id}" aria-label="${state.lang === 'th' ? 'ปิดแท็บ' : 'Close tab'}" class="w-8 h-8 flex items-center justify-center rounded-lg text-[12px] text-[#8E8E93] hover:text-[#1D1D1F] hover:bg-white">✕</button>` : ''}
                     </div>
                   `;
                 }).join('')}
-                <button id="studioNewTabBtn" type="button" aria-label="${state.lang === 'th' ? 'เพิ่มเอกสารใหม่' : 'New document'}" class="w-11 h-11 flex items-center justify-center rounded-xl text-[#424245] hover:bg-white text-xl leading-none shrink-0">+</button>
+                <button id="studioNewTabBtn" type="button" aria-label="${state.lang === 'th' ? 'เพิ่มเอกสารใหม่' : 'New document'}" class="w-11 h-11 flex items-center justify-center rounded-xl text-[#424245] hover:bg-white text-xl leading-none shrink-0"><svg width="18" height="18" class="pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 12.2 C 8 11.5, 12 12.3, 15.4 11.8 S 18.6 12, 19.4 11.8"/><path d="M12.2 4.6 C 11.6 8, 12.4 12, 11.8 15.4 S 12.1 18.6, 11.9 19.4"/></svg></button>
               </div>
             `}
 
             <!-- Split View (or Full A4 / PDF Paper View) — Framed Monochrome Showcase on Landing Page -->
             <div id="landingPlaygroundGrid" class="${isGuest ? '-mt-2 relative z-10 peek-bounce min-h-[64dvh] lg:min-h-[70dvh] max-w-[1440px] w-[calc(100%-2rem)] sm:w-[calc(100%-3rem)] mx-auto rounded-[2rem] bg-[#ECECEF]/85 p-3 sm:p-4 lg:p-5 border border-[#E2E2E7] shadow-[0_24px_64px_rgba(0,0,0,0.08)]' : 'md:flex-1 md:min-h-0'} grid grid-cols-1 ${isPaperMode ? '' : (isGuest ? 'md:grid-cols-12' : 'lg:grid-cols-12 md:grid-rows-[minmax(170px,32%)_minmax(0,1fr)] lg:grid-rows-1')} gap-4 items-stretch">
               <!-- LEFT: Compact Rich Editor with Compact Color Popovers -->
-              <div class="${isPaperMode ? 'hidden' : (isGuest ? 'md:col-span-5 lg:col-span-4' : 'lg:col-span-4 min-h-[200px] max-h-[42dvh] md:max-h-none')} bg-white rounded-2xl border border-[#E5E5EA] flex flex-col min-h-0 overflow-hidden">
+              <div class="${isPaperMode ? 'hidden' : (isGuest ? 'md:col-span-5 lg:col-span-4' : 'lg:col-span-4 min-h-[200px] max-h-[42dvh] md:max-h-none')} bg-white rounded-2xl border border-[#E5E5EA] ${isGuest ? '' : 'ink-card'} flex flex-col min-h-0 overflow-hidden">
                 <div class="relative px-3 py-2.5 border-b border-[#F2F2F7] flex items-center justify-between gap-2 text-xs">
                   <div class="flex items-center gap-0.5">
                     ${isGuest ? `<button id="studioUndoBtn" type="button" class="p-1.5 rounded-lg hover:bg-[#F2F2F7] text-[#424245] disabled:opacity-30" title="${state.lang === 'th' ? 'ย้อนกลับ (Ctrl+Z)' : 'Undo (Ctrl+Z)'}"><i data-lucide="undo-2" class="w-4 h-4"></i></button>
@@ -6945,7 +6963,7 @@ ${isGuest ? `
                 </div>
                 ` : `
                 <div class="shrink-0 pb-4">
-                  <div role="toolbar" aria-label="${state.lang === 'th' ? 'ตั้งค่าลายมือ' : 'Handwriting settings'}" class="flex flex-wrap md:flex-nowrap md:overflow-x-auto scrollbar-thin items-center gap-0.5 sm:gap-1 p-1 sm:p-1.5 bg-white rounded-2xl border border-[#E5E5EA]">
+                  <div role="toolbar" aria-label="${state.lang === 'th' ? 'ตั้งค่าลายมือ' : 'Handwriting settings'}" class="ink-sq flex flex-wrap md:flex-nowrap md:overflow-x-auto scrollbar-thin items-center gap-0.5 sm:gap-1 p-1 sm:p-1.5 bg-white rounded-2xl border border-[#E5E5EA]">
                     <div class="inline-flex items-center gap-0.5 shrink-0">
                       <button id="studioFontsChip" type="button" class="inline-flex items-center gap-2.5 min-h-[44px] pl-2 pr-2.5 rounded-xl hover:bg-[#F2F2F7] text-left" aria-haspopup="dialog" title="${state.lang === 'th' ? 'เลือกลายมือที่ใช้ในเอกสารนี้' : 'Choose handwriting for this document'}">
                         <span class="w-7 h-7 rounded-lg bg-[#1D1D1F] text-white flex items-center justify-center text-sm">ก</span>
@@ -6960,12 +6978,12 @@ ${isGuest ? `
                     <span class="hidden xl:block w-px h-7 bg-[#E5E5EA] mx-0.5 shrink-0"></span>
                     <div class="relative" id="studioSizeWrap">
                     <div class="inline-flex items-center rounded-xl px-0.5 text-sm" title="${state.lang === 'th' ? 'ขนาดตัวอักษร (10–100px)' : 'Font Size (10–100px)'}">
-                      <button id="studioSizeDecBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] text-base" aria-label="ลดขนาดตัวอักษร">−</button>
+                      <button id="studioSizeDecBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] text-base" aria-label="ลดขนาดตัวอักษร"><svg width="16" height="16" class="pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6 12.3 C 8 11.6, 12 12.4, 15.5 11.8 S 18.8 12, 19.6 11.7"/></svg></button>
                       <div class="relative inline-flex items-center px-1 rounded-lg hover:bg-[#F5F5F7] cursor-pointer">
                         <input id="studioSizeInput" type="number" min="10" max="100" value="${state.previewSize}" class="w-8 text-center font-mono text-xs font-medium text-[#1D1D1F] bg-transparent outline-none cursor-pointer [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
                         <span id="studioSizeDropTrigger" class="text-[10px] text-[#8E8E93] select-none pr-0.5">px ▾</span>
                       </div>
-                      <button id="studioSizeIncBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] text-base" aria-label="เพิ่มขนาดตัวอักษร">+</button>
+                      <button id="studioSizeIncBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] text-base" aria-label="เพิ่มขนาดตัวอักษร"><svg width="16" height="16" class="pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 12.2 C 8 11.5, 12 12.3, 15.4 11.8 S 18.6 12, 19.4 11.8"/><path d="M12.2 4.6 C 11.6 8, 12.4 12, 11.8 15.4 S 12.1 18.6, 11.9 19.4"/></svg></button>
                     </div>
                     <div id="studioSizeDropdown" class="hidden absolute left-0 top-12 z-50 w-28 max-h-60 overflow-y-auto scrollbar-thin p-1.5 rounded-2xl glass-pop">
                       ${FONT_SIZE_PRESETS.map(sz => `
@@ -7018,9 +7036,9 @@ ${isGuest ? `
                 ${!isGuest ? `<div class="fixed md:absolute z-30 right-3 bottom-[calc(14px+env(safe-area-inset-bottom))] md:bottom-4 md:right-4">
                   ${isZoomablePaper ? `
                         <div class="inline-flex items-center rounded-full bg-white/95 backdrop-blur border border-[#E5E5EA] shadow-[0_4px_16px_rgba(0,0,0,0.08)] text-xs">
-                          <button id="pdfZoomOutBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] transition-colors" aria-label="Zoom out">−</button>
+                          <button id="pdfZoomOutBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] transition-colors" aria-label="Zoom out"><svg width="16" height="16" class="pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6 12.3 C 8 11.6, 12 12.4, 15.5 11.8 S 18.8 12, 19.6 11.7"/></svg></button>
                           <button id="pdfZoomResetBtn" type="button" class="px-1.5 font-mono text-[11px] font-medium text-[#1D1D1F] hover:bg-[#F2F2F7] rounded-lg min-w-[52px] min-h-[44px] text-center transition-colors">${Math.round(pdfZoom * 100)}%</button>
-                          <button id="pdfZoomInBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] transition-colors" aria-label="Zoom in">+</button>
+                          <button id="pdfZoomInBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] transition-colors" aria-label="Zoom in"><svg width="16" height="16" class="pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 12.2 C 8 11.5, 12 12.3, 15.4 11.8 S 18.6 12, 19.4 11.8"/><path d="M12.2 4.6 C 11.6 8, 12.4 12, 11.8 15.4 S 12.1 18.6, 11.9 19.4"/></svg></button>
                         </div>` : ''}
                 </div>` : ''}
                 <div id="studioRightScroll" class="${isGuest ? 'flex-1 min-h-0' : 'md:flex-1 md:min-h-0'} ${isZoomablePaper ? (isGuest ? 'overflow-auto' : 'overflow-x-auto md:overflow-auto') : (isGuest ? 'overflow-y-auto' : 'md:overflow-y-auto') + ' overflow-x-hidden'} scrollbar-thin ${(isPaperMode || isPaginatedEdit) ? (isGuest ? 'bg-[#EAEAEF] p-4 sm:p-6 flex flex-col items-center gap-6' : 'pt-1 pb-8 px-1 flex flex-col items-start gap-6') : ''}">
@@ -10171,23 +10189,23 @@ ${isGuest ? `
       function renderSettings(main) {
         main.innerHTML = `
           <div class="max-w-2xl mx-auto space-y-5">
-            <h1 class="text-2xl font-semibold tracking-tight">${state.lang === 'th' ? 'ตั้งค่า' : 'Settings'}</h1>
+            <h1 class="text-2xl font-semibold tracking-tight">${state.lang === 'th' ? 'ตั้งค่า' : 'Settings'}<span class="ink-spark" aria-hidden="true"></span></h1>
 
             <!-- Writing & Input Protection -->
             <div class="bg-white rounded-2xl border border-[#E5E5EA] p-5 space-y-4 text-sm">
               <div class="text-xs font-semibold uppercase tracking-wider text-[#8E8E93]">${state.lang === 'th' ? 'ทั่วไปและปากกา' : 'General & Pen'}</div>
               <div class="flex items-center justify-between gap-4">
                 <span>${state.lang === 'th' ? 'ภาษา' : 'Language'}</span>
-                <div class="inline-flex rounded-xl bg-[#F5F5F7] p-0.5 text-xs">
-                  <button id="setLangTh" type="button" class="px-3 py-1 rounded-lg font-medium ${state.lang === 'th' ? 'bg-white shadow-sm' : 'text-[#6E6E73]'}">ไทย</button>
-                  <button id="setLangEn" type="button" class="px-3 py-1 rounded-lg font-medium ${state.lang === 'en' ? 'bg-white shadow-sm' : 'text-[#6E6E73]'}">English</button>
+                <div class="inline-flex rounded-xl bg-[#F5F5F7] p-0.5 ink-seg text-xs">
+                  <button id="setLangTh" type="button" class="px-3 py-1 rounded-lg font-medium ${state.lang === 'th' ? 'ink-o' : 'text-[#6E6E73]'}">ไทย</button>
+                  <button id="setLangEn" type="button" class="px-3 py-1 rounded-lg font-medium ${state.lang === 'en' ? 'ink-o' : 'text-[#6E6E73]'}">English</button>
                 </div>
               </div>
               <div class="flex items-center justify-between gap-4">
                 <span>${state.lang === 'th' ? 'โหมดป้องกันฝ่ามือ (iPad / Apple Pencil)' : 'Input Protection Mode'}</span>
-                <div class="inline-flex rounded-xl bg-[#F5F5F7] p-0.5 text-xs">
-                  <button id="setModePencil" type="button" class="px-3 py-1 rounded-lg font-medium ${state.inputMode === 'pencil_only' ? 'bg-[#1D1D1F] text-white' : 'text-[#6E6E73]'}">Apple Pencil Only</button>
-                  <button id="setModeFinger" type="button" class="px-3 py-1 rounded-lg font-medium ${state.inputMode === 'finger_drawing' ? 'bg-white shadow-sm' : 'text-[#6E6E73]'}">Finger Drawing</button>
+                <div class="inline-flex rounded-xl bg-[#F5F5F7] p-0.5 ink-seg text-xs">
+                  <button id="setModePencil" type="button" class="px-3 py-1 rounded-lg font-medium ${state.inputMode === 'pencil_only' ? 'ink-o' : 'text-[#6E6E73]'}">Apple Pencil Only</button>
+                  <button id="setModeFinger" type="button" class="px-3 py-1 rounded-lg font-medium ${state.inputMode === 'finger_drawing' ? 'ink-o' : 'text-[#6E6E73]'}">Finger Drawing</button>
                 </div>
               </div>
               <label class="flex items-center justify-between gap-4"><span>${state.lang === 'th' ? 'ความสมูทของเส้น' : 'Stroke Smoothing'}: <strong id="setSmoothVal">${Math.round((state.smoothing || 0.45)*100)}%</strong></span><input id="setSmoothSlider" type="range" min="0.1" max="0.75" step="0.05" value="${state.smoothing || 0.45}" /></label>
