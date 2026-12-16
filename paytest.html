@@ -377,6 +377,20 @@
         100% { transform: scale(1); }
       }
       .ll-pill-bump { animation: llPillBump 0.42s cubic-bezier(0.22,1,0.36,1); }
+      @keyframes inkLoaderSweep {
+        0% { stroke-dashoffset: 240; }
+        50% { stroke-dashoffset: 0; }
+        100% { stroke-dashoffset: -240; }
+      }
+      @keyframes inkNibWiggle {
+        0%, 100% { transform: translate(-2px, -2px) rotate(-14deg); }
+        50% { transform: translate(1px, 0px) rotate(-6deg); }
+      }
+      .ink-pen-loader-indet path.ink-loader-fill {
+        stroke-dasharray: 120 240;
+        animation: inkLoaderSweep 1.35s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+      }
+      .ink-pen-nib-bob { animation: inkNibWiggle 0.55s ease-in-out infinite; }
       .ll-coin-drop { position:absolute; left:50%; top:-4px; pointer-events:none; z-index:40; font-size:12px; font-weight:700; color:#1D1D1F; background:#FFFFFF; border:1.4px solid #1D1D1F; border-radius:9999px; padding:1px 7px; line-height:1.35; box-shadow:0 2px 6px rgba(0,0,0,0.08); white-space:nowrap; animation: llCoinDrop 0.9s cubic-bezier(0.22,1,0.36,1) both; }
       /* Minimal hover: avoid boxy gray fills on ghost/toolbar/icon buttons; sharpen text & icon clarity instead */
       button[class*="hover:bg-[#F2F2F7]"]:not([class*="bg-[#1D1D1F]"]):hover,
@@ -471,7 +485,11 @@
   <div id="sidebarBackdrop" class="fixed inset-0 z-30 bg-black/25 lg:hidden hidden"></div>
   <main id="mainContent" class="flex-1 w-full min-w-0 p-3 sm:p-5 lg:p-6 xl:p-8 overflow-y-auto scrollbar-thin">
           <div class="min-h-[70dvh] flex flex-col items-center justify-center gap-3 text-[#8E8E93]">
-            <div class="w-6 h-6 rounded-full border-2 border-[#E5E5EA] border-t-[#1D1D1F] animate-spin"></div>
+            <svg class="w-40 h-5 overflow-visible ink-pen-loader-indet" viewBox="0 0 220 18" fill="none" aria-label="Loading">
+              <path d="M5 10.2 Q 55 7.4, 110 10.1 T 215 9.2" stroke="#E2E2E7" stroke-width="4.5" stroke-linecap="round"/>
+              <path class="ink-loader-fill" d="M5 10.2 Q 55 7.4, 110 10.1 T 215 9.2" stroke="#1D1D1F" stroke-width="3.2" stroke-linecap="round"/>
+              <path class="ink-loader-fill" d="M7 11.4 Q 60 8.8, 112 11.2 T 213 10.3" stroke="#1D1D1F" stroke-width="1.4" stroke-linecap="round" opacity="0.38"/>
+            </svg>
           </div>
         </main>
 
@@ -482,8 +500,23 @@
         <span id="pdfLoadTitle" class="text-xs font-semibold text-[#1D1D1F] truncate">กำลังนำเข้า PDF...</span>
         <span id="pdfLoadPct" class="text-[11px] font-mono text-[#6E6E73] shrink-0">0%</span>
       </div>
-      <div class="w-full h-1.5 rounded-full bg-[#ECECF0] overflow-hidden">
-        <div id="pdfLoadBar" class="h-full bg-[#1D1D1F] rounded-full transition-all duration-150" style="width:8%;"></div>
+      <div class="relative w-full h-5 flex items-center select-none">
+        <svg class="w-full h-5 overflow-visible" viewBox="0 0 240 20" preserveAspectRatio="none" fill="none" aria-hidden="true">
+          <path d="M4 11.2 Q 48 8.6, 98 10.8 T 192 9.8 Q 218 9.2, 236 10.6" stroke="#E5E5EA" stroke-width="4.4" stroke-linecap="round"/>
+          <path d="M6 12.1 Q 52 10.1, 102 11.9 T 196 11.1 Q 220 10.6, 234 11.5" stroke="#D2D2D7" stroke-width="1.2" stroke-linecap="round" opacity="0.6"/>
+        </svg>
+        <div id="pdfLoadBar" class="absolute left-0 top-0 bottom-0 overflow-hidden transition-[width] duration-200 ease-out" style="width:8%;">
+          <svg class="w-[240px] max-w-none h-5 overflow-visible" viewBox="0 0 240 20" preserveAspectRatio="none" fill="none" aria-hidden="true" style="width:278px;">
+            <path d="M4 11.2 Q 48 8.6, 98 10.8 T 192 9.8 Q 218 9.2, 236 10.6" stroke="#1D1D1F" stroke-width="3.6" stroke-linecap="round"/>
+            <path d="M6 9.9 Q 52 11.8, 102 9.6 T 196 11.1 Q 220 11.4, 234 9.8" stroke="#1D1D1F" stroke-width="1.4" stroke-linecap="round" opacity="0.4"/>
+          </svg>
+        </div>
+        <span id="pdfLoadNib" aria-hidden="true" class="absolute top-1/2 -mt-4 -ml-1 pointer-events-none transition-[left] duration-200 ease-out" style="left:8%;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1D1D1F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ink-pen-nib-bob">
+            <path d="M17.5 3.5 L20.5 6.5 L8.5 18.5 L4 20 L5.5 15.5 Z"/>
+            <path d="M14.5 6.5 L17.5 9.5"/>
+          </svg>
+        </span>
       </div>
       <div id="pdfLoadSub" class="text-[11px] text-[#8E8E93] truncate">กำลังเตรียมเอกสาร...</div>
     </div>
@@ -6334,23 +6367,33 @@
         overlay.classList.remove('hidden');
       }
 
-      async function renderPdfPageToCanvas(pageNum, targetScale = 1.8) {
+      const pdfPageRenderPromises = new Map();
+      async function renderPdfPageToCanvas(pageNum, targetScale = 1.55) {
         if (!loadedPdfDoc) return null;
-        const desired = Math.min(4.2, Math.max(1.8, Number(targetScale) || 1.8));
+        const desired = Math.min(4.2, Math.max(1.4, Number(targetScale) || 1.55));
         if (loadedPdfPageCanvases[pageNum] && (loadedPdfPageScales[pageNum] || 0) >= desired - 0.08) {
           if (pageNum === 1) loadedPdfBgCanvas = loadedPdfPageCanvases[1];
           return loadedPdfPageCanvases[pageNum];
         }
-        const page = await loadedPdfDoc.getPage(pageNum);
-        const viewport = page.getViewport({ scale: desired });
-        const off = document.createElement('canvas');
-        off.width = Math.round(viewport.width);
-        off.height = Math.round(viewport.height);
-        await page.render({ canvasContext: off.getContext('2d'), viewport }).promise;
-        loadedPdfPageCanvases[pageNum] = off;
-        loadedPdfPageScales[pageNum] = desired;
-        if (pageNum === 1) loadedPdfBgCanvas = off;
-        return off;
+        const docRef = loadedPdfDoc;
+        const key = `${loadedPdfDocId || 'pdf'}:${pageNum}:${desired.toFixed(2)}`;
+        if (pdfPageRenderPromises.has(key)) return pdfPageRenderPromises.get(key);
+        const job = (async () => {
+          const page = await docRef.getPage(pageNum);
+          if (loadedPdfDoc !== docRef) return null;
+          const viewport = page.getViewport({ scale: desired });
+          const off = document.createElement('canvas');
+          off.width = Math.round(viewport.width);
+          off.height = Math.round(viewport.height);
+          await page.render({ canvasContext: off.getContext('2d'), viewport }).promise;
+          if (loadedPdfDoc !== docRef) return null;
+          loadedPdfPageCanvases[pageNum] = off;
+          loadedPdfPageScales[pageNum] = desired;
+          if (pageNum === 1) loadedPdfBgCanvas = off;
+          return off;
+        })().finally(() => pdfPageRenderPromises.delete(key));
+        pdfPageRenderPromises.set(key, job);
+        return job;
       }
 
       function showPdfLoader(title, sub = '', pct = 10) {
@@ -6358,11 +6401,13 @@
         const t = document.getElementById('pdfLoadTitle');
         const s = document.getElementById('pdfLoadSub');
         const b = document.getElementById('pdfLoadBar');
+        const nib = document.getElementById('pdfLoadNib');
         const p = document.getElementById('pdfLoadPct');
         if (t && title) t.textContent = title;
         if (s) s.textContent = sub;
         const clamped = Math.max(4, Math.min(100, Math.round(pct)));
         if (b) b.style.width = clamped + '%';
+        if (nib) nib.style.left = Math.min(98, clamped) + '%';
         if (p) p.textContent = clamped + '%';
         if (ov) ov.classList.remove('hidden');
       }
@@ -6385,11 +6430,12 @@
           if (v.doc && typeof v.doc.destroy === 'function') v.doc.destroy();
         } catch (e) { noteErr(e, 'pdf-release'); }
       }
+      const PDF_CACHE_MAX = 6;
       function stashLoadedPdf(docId) {
         if (!loadedPdfDoc || !docId) return;
         pdfDocCache.delete(docId);
         pdfDocCache.set(docId, { doc: loadedPdfDoc, bytes: loadedPdfBytes, canvases: loadedPdfPageCanvases, scales: loadedPdfPageScales, count: loadedPdfPageCount, name: loadedPdfName });
-        while (pdfDocCache.size > 1) {
+        while (pdfDocCache.size > PDF_CACHE_MAX) {
           const [k, v] = pdfDocCache.entries().next().value;
           pdfDocCache.delete(k);
           releasePdfEntry(v);
@@ -6403,7 +6449,9 @@
         loadedPdfPageCount = v.count; loadedPdfName = v.name; loadedPdfPageNum = 1;
         loadedPdfBgCanvas = loadedPdfPageCanvases[1] || null;
         loadedPdfDocId = docId;
-        renderRemainingPdfPagesInBackground();
+        let hasMissing = false;
+        for (let p = 1; p <= loadedPdfPageCount; p++) { if (!loadedPdfPageCanvases[p]) { hasMissing = true; break; } }
+        if (hasMissing) renderRemainingPdfPagesInBackground();
         return true;
       }
       // White stand-in (same proportions as page 1) for pages that are not drawn yet
@@ -6415,20 +6463,27 @@
         const x = c.getContext('2d'); x.fillStyle = '#FFFFFF'; x.fillRect(0, 0, c.width, c.height);
         return c;
       }
+      const waitIdleStep = () => new Promise(res => {
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(() => res(), { timeout: 140 });
+        } else {
+          setTimeout(res, 60);
+        }
+      });
       async function renderRemainingPdfPagesInBackground() {
         const token = ++pdfLoadToken;
         const docAtStart = loadedPdfDoc;
         for (let p = 1; p <= loadedPdfPageCount; p++) {
           if (token !== pdfLoadToken || loadedPdfDoc !== docAtStart) return;
           if (loadedPdfPageCanvases[p]) continue;
-          await new Promise(r => setTimeout(r, 30));   // keep the UI responsive between pages
+          await waitIdleStep();
           if (token !== pdfLoadToken || loadedPdfDoc !== docAtStart) return;
-          try { await renderPdfPageToCanvas(p, 1.8); } catch (e) { noteErr(e, 'pdf-bg-page'); continue; }
+          try { await renderPdfPageToCanvas(p, 1.55); } catch (e) { noteErr(e, 'pdf-bg-page'); continue; }
           if (typeof window.__lineluxPdfPageReady === 'function') window.__lineluxPdfPageReady(p);
         }
       }
-      async function renderAllLoadedPdfPages(onProgress = null, targetScale = 1.8) {
-        if (targetScale <= 1.85) {
+      async function renderAllLoadedPdfPages(onProgress = null, targetScale = 1.55) {
+        if (targetScale <= 1.6) {
           loadedPdfPageCanvases = {};
           loadedPdfPageScales = {};
         }
@@ -6436,6 +6491,7 @@
         const first = Math.min(PDF_FIRST_PAGES, loadedPdfPageCount);
         for (let p = 1; p <= first; p++) {
           if (typeof onProgress === 'function') onProgress(p, first);
+          await new Promise(r => requestAnimationFrame(r));
           await renderPdfPageToCanvas(p, targetScale);
         }
         if (typeof onProgress === 'function') onProgress(first, first, true);
@@ -6727,7 +6783,7 @@
             hidePdfLoader();
           }
         } else {
-          loadedPdfDoc = null; loadedPdfBgCanvas = null; loadedPdfPageCanvases = {}; loadedPdfBytes = null; loadedPdfName = ''; loadedPdfPageCount = 0;
+          loadedPdfDoc = null; loadedPdfDocId = null; loadedPdfBgCanvas = null; loadedPdfPageCanvases = {}; loadedPdfBytes = null; loadedPdfName = ''; loadedPdfPageCount = 0;
         }
         state.tab = 'preview';
         saveState(true);
@@ -8364,9 +8420,35 @@ ${isGuest ? `
         const syncRender = () => {
           const diagEl = document.getElementById('varDiagText');
           if (loadedPdfDoc) {
-            for (let p = 1; p <= loadedPdfPageCount; p++) redrawPageCanvas(p);
+            const paintToken = (window.__lineluxPdfPaintToken = (window.__lineluxPdfPaintToken || 0) + 1);
+            const immediateCount = Math.min(3, loadedPdfPageCount);
+            for (let p = 1; p <= immediateCount; p++) redrawPageCanvas(p);
             renderTextboxHandles();
             if (diagEl) diagEl.textContent = `PDF · ${(state.textboxes || []).length} Textbox`;
+            if (loadedPdfPageCount > immediateCount) {
+              let nextP = immediateCount + 1;
+              const paintChunk = () => {
+                if (paintToken !== window.__lineluxPdfPaintToken || !loadedPdfDoc) return;
+                const endP = Math.min(loadedPdfPageCount, nextP + 2);
+                for (; nextP <= endP; nextP++) redrawPageCanvas(nextP);
+                if (nextP <= loadedPdfPageCount) requestAnimationFrame(paintChunk);
+              };
+              requestAnimationFrame(paintChunk);
+            }
+            if (typeof IntersectionObserver === 'function') {
+              if (window.__lineluxPdfVisObs) { try { window.__lineluxPdfVisObs.disconnect(); } catch (_) {} }
+              const obs = new IntersectionObserver((entries) => {
+                entries.forEach(en => {
+                  if (!en.isIntersecting || !loadedPdfDoc) return;
+                  const pn = Number(en.target.getAttribute('data-pdf-canvas'));
+                  if (pn && !loadedPdfPageCanvases[pn]) {
+                    renderPdfPageToCanvas(pn, 1.55).then(() => { if (loadedPdfDoc) redrawPageCanvas(pn); }).catch(() => {});
+                  }
+                });
+              }, { rootMargin: '400px 0px' });
+              main.querySelectorAll('[data-pdf-canvas]').forEach(el => obs.observe(el));
+              window.__lineluxPdfVisObs = obs;
+            }
             return;
           }
           const richLines = extractRichLinesFromEditor(editorEl);
@@ -9780,13 +9862,15 @@ ${isGuest ? `
           const s = openBillingSheet('max-w-lg');
           const segBtn = (id, label) => `<button type="button" role="radio" data-fmt="${id}" class="h-10 rounded-[10px] text-sm font-semibold transition-colors"></button>`;
           card.innerHTML = `
-            <div class="flex flex-col gap-6">
-              <div class="flex items-center justify-between">
-                <h3 class="text-[17px] font-semibold">${th ? 'ส่งออก' : 'Export'}</h3>
+            <div class="flex flex-col gap-4">
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-5">
+                  <h3 class="text-[17px] font-semibold">${th ? 'ส่งออก' : 'Export'}</h3>
+                  <div role="radiogroup" aria-label="${th ? 'รูปแบบไฟล์' : 'File type'}" class="inline-flex items-center gap-2.5 ink-seg">
+                    ${segBtn('pdf')}${segBtn('png')}
+                  </div>
+                </div>
                 ${CLOSE_BTN('closeExpModalBtn')}
-              </div>
-              <div role="radiogroup" aria-label="${th ? 'รูปแบบไฟล์' : 'File type'}" class="flex items-center justify-center gap-6 p-1 ink-seg">
-                ${segBtn('pdf')}${segBtn('png')}
               </div>
               <div class="flex flex-col gap-3">
                 <div class="flex items-center justify-between gap-2">
@@ -9830,7 +9914,7 @@ ${isGuest ? `
               const on = b.getAttribute('data-fmt') === fmt;
               b.textContent = b.getAttribute('data-fmt').toUpperCase();
               b.setAttribute('aria-checked', on);
-              b.className = `relative h-10 px-7 rounded-xl text-sm font-semibold transition-colors ${on ? 'ink-o' : 'text-[#6E6E73] hover:text-[#1D1D1F]'}`;
+              b.className = `relative h-8 px-4 rounded-xl text-[13px] font-semibold transition-colors ${on ? 'ink-o' : 'text-[#6E6E73] hover:text-[#1D1D1F]'}`;
             });
             card.querySelectorAll('[data-exp-page]').forEach(b => {
               const on = sel.has(+b.getAttribute('data-exp-page'));
@@ -9901,15 +9985,26 @@ ${isGuest ? `
               const tc = card.querySelector(`[data-exp-thumb="${p}"]`);
               if (!tc || overlay.classList.contains('hidden')) return;
               try {
-                const r = await renderExportPage(p);
-                if (!r || !r.cv.width) continue;
-                const tw = 160, thh = Math.round(tw * (r.cv.height / r.cv.width));
+                let srcCv = null;
+                if (loadedPdfDoc) {
+                  if (!loadedPdfPageCanvases[p]) {
+                    await renderPdfPageToCanvas(p, 1.55);
+                    if (typeof window.__lineluxPdfPageReady === 'function') window.__lineluxPdfPageReady(p);
+                  }
+                  const stageCv = main.querySelector(`[data-pdf-canvas="${p}"]`);
+                  srcCv = (stageCv && stageCv.width > 40) ? stageCv : loadedPdfPageCanvases[p];
+                } else {
+                  const r = await renderExportPage(p);
+                  srcCv = r && r.cv;
+                }
+                if (!srcCv || !srcCv.width) continue;
+                const tw = 160, thh = Math.round(tw * (srcCv.height / srcCv.width));
                 tc.width = tw; tc.height = thh;
                 const cx = tc.getContext('2d');
                 cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, tw, thh);
-                cx.drawImage(r.cv, 0, 0, tw, thh);
+                cx.drawImage(srcCv, 0, 0, tw, thh);
               } catch (_) { /* a missing thumbnail is fine */ }
-              await new Promise(res => setTimeout(res, 0));
+              await new Promise(res => requestAnimationFrame(res));
             }
           })();
 
@@ -9948,7 +10043,15 @@ ${isGuest ? `
           };
 
           const showBuilding = () => {
-            card.innerHTML = `<div class="py-8 text-center space-y-2"><div class="text-sm font-semibold">${th ? 'กำลังสร้างไฟล์…' : 'Building your file…'}</div><div class="text-[11px] text-[#8E8E93]">${th ? 'อย่าเพิ่งปิดหน้านี้นะ' : 'Keep this page open'}</div></div>`;
+            card.innerHTML = `<div class="py-8 text-center flex flex-col items-center gap-3">
+              <div class="text-sm font-semibold">${th ? 'กำลังสร้างไฟล์…' : 'Building your file…'}</div>
+              <svg class="w-44 h-5 overflow-visible ink-pen-loader-indet" viewBox="0 0 220 18" fill="none" aria-hidden="true">
+                <path d="M5 10.2 Q 55 7.4, 110 10.1 T 215 9.2" stroke="#E2E2E7" stroke-width="4.5" stroke-linecap="round"/>
+                <path class="ink-loader-fill" d="M5 10.2 Q 55 7.4, 110 10.1 T 215 9.2" stroke="#1D1D1F" stroke-width="3.2" stroke-linecap="round"/>
+                <path class="ink-loader-fill" d="M7 11.4 Q 60 8.8, 112 11.2 T 213 10.3" stroke="#1D1D1F" stroke-width="1.4" stroke-linecap="round" opacity="0.38"/>
+              </svg>
+              <div class="text-[11px] text-[#8E8E93]">${th ? 'อย่าเพิ่งปิดหน้านี้นะ' : 'Keep this page open'}</div>
+            </div>`;
             overlay.classList.remove('hidden');
           };
 
