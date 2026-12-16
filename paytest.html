@@ -4954,7 +4954,7 @@
               <span>${bt(`+${amount} แผ่นทดลอง · หมดอายุใน ${trialDays} วัน`, `+${amount} trial sheets · ${trialDays}d expiry`)}</span>
             </div>
             <h2 class="text-[19px] font-bold tracking-tight">${bt('ยินดีต้อนรับสู่ LineLux', 'Welcome to LineLux')}</h2>
-            <p class="text-xs text-[#6E6E73] -mt-2">${bt('เขียนฟอนต์แรกครบ รับเพิ่ม +5 แผ่นถาวร', 'Finish your first font for +5 permanent sheets')}</p>
+            ${w.milestone_rewarded ? '' : `<p class="text-xs text-[#6E6E73] -mt-2">${bt('เขียนฟอนต์แรกครบ รับเพิ่ม +5 แผ่นถาวร', 'Finish your first font for +5 permanent sheets')}</p>`}
             <label class="w-full flex items-center justify-center gap-2 px-2 py-1 cursor-pointer select-none">
               <input id="welcomeMarketingOpt" type="checkbox" ${state.marketingOptIn ? 'checked' : ''} class="h-4 w-4 rounded border-[#C7C7CC] accent-[#1D1D1F] shrink-0" />
               <span class="text-[11px] text-[#6E6E73]">${bt('รับข่าวสารโปรโมชันทางอีเมล', 'Receive promo updates by email')}</span>
@@ -5514,7 +5514,7 @@
       }
 
       async function billingAfterLogin() {
-        if (!currentUser) { walletStatus = null; refreshPlanBadges(); return; }
+        if (!currentUser) { walletStatus = null; walletFetchedAt = 0; welcomeShown = false; pendingWelcome = 0; refreshPlanBadges(); return; }
         await fetchWalletStatus(true);
         await claimPendingReferral();
         refreshPlanBadges();
@@ -11241,7 +11241,13 @@ ${isGuest ? `
               persistNow(true);
               walletStatus = null;
               walletFetchedAt = 0;
-              try { localStorage.removeItem(REF_STORE_KEY); } catch (_) {}
+              welcomeShown = false;
+              pendingWelcome = 0;
+              try {
+                localStorage.removeItem(REF_STORE_KEY);
+                localStorage.removeItem('linelux_founding100_seen_' + uid);
+                localStorage.removeItem('linelux_milestone_seen_' + uid);
+              } catch (_) {}
               try { await supabaseClient.auth.signOut(); } catch (e2) { noteErr(e2, 'signout-after-delete'); }
               currentUser = null;
               closeM();
