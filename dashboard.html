@@ -1,0 +1,546 @@
+-- ============================================================
+-- LineLux Marketing Analytics & Admin Dashboard SQL
+-- ============================================================
+
+-- 1) ตารางลิงก์แคมเปญการตลาด (?c=<code>)
+CREATE TABLE IF NOT EXISTS public.campaign_links (
+  code text PRIMARY KEY,
+  label text NOT NULL,
+  platform text NOT NULL DEFAULT 'tiktok',
+  notes text NOT NULL DEFAULT '',
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.campaign_links ENABLE ROW LEVEL SECURITY;
+
+-- 2) ตารางเก็บพฤติกรรมผู้ใช้ (Insert-only สำหรับผู้ใช้ทั่วไป, อ่านได้เฉพาะแอดมินผ่าน RPC)
+CREATE TABLE IF NOT EXISTS public.analytics_events (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  anon_id text NOT NULL,
+  session_id text NOT NULL,
+  user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  event_name text NOT NULL,
+  tab text,
+  campaign_code text,
+  utm_source text,
+  utm_medium text,
+  utm_campaign text,
+  referrer text,
+  device_type text,
+  props jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_ae_created_at ON public.analytics_events (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ae_event_created ON public.analytics_events (event_name, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ae_user_created ON public.analytics_events (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ae_campaign_created ON public.analytics_events (campaign_code, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ae_anon ON public.analytics_events (anon_id);
+
+ALTER TABLE public.analytics_events ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "analytics_insert_public" ON public.analytics_events;
+CREATE POLICY "analytics_insert_public"
+  ON public.analytics_events
+  FOR INSERT
+  TO anon, authenticated
+  WITH CHECK (user_id IS NULL OR user_id = auth.uid());
+
+-- 3) ฟังก์ชันตรวจสิทธิ์แอดมิน (เพิ่มอีเมลแอดมินคนอื่นใน IN (...) ได้ทุกเมื่อ)
+CREATE OR REPLACE FUNCTION public.is_linelux_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO 'public', 'auth'
+AS $$
+  SELECT lower(coalesce((SELECT email FROM auth.users WHERE id = auth.uid()), ''))
+         IN ('chinawon.m@ku.th');
+$$;
+
+-- 4) จัดการลิงก์แคมเปญ (สร้าง/แก้ไข และ ลบ)
+CREATE OR REPLACE FUNCTION public.admin_campaign_upsert(
+  p_code text,
+  p_label text,
+  p_platform text DEFAULT 'tiktok',
+  p_notes text DEFAULT ''
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $$
+DECLARE
+  v_code text := lower(regexp_replace(trim(coalesce(p_code, '')), '[^a-zA-Z0-9_-]', '', 'g'));
+BEGIN
+  IF NOT public.is_linelux_admin() THEN RAISE EXCEPTION 'forbidden'; END IF;
+  IF v_code = '' OR trim(coalesce(p_label, '')) = '' THEN
+    RAISE EXCEPTION 'invalid_input';
+  END IF;
+
+  INSERT INTO public.campaign_links (code, label, platform, notes)
+  VALUES (v_code, trim(p_label), coalesce(nullif(trim(p_platform), ''), 'other'), coalesce(p_notes, ''))
+  ON CONFLICT (code) DO UPDATE
+    SET label = EXCLUDED.label,
+        platform = EXCLUDED.platform,
+        notes = EXCLUDED.notes,
+        active = true;
+
+  RETURN jsonb_build_object('ok', true, 'code', v_code);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_campaign_delete(p_code text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $$
+BEGIN
+  IF NOT public.is_linelux_admin() THEN RAISE EXCEPTION 'forbidden'; END IF;
+  DELETE FROM public.campaign_links WHERE code = lower(trim(coalesce(p_code, '')));
+  RETURN jsonb_build_object('ok', true);
+END;
+$$;
+
+-- 5) ดึงข้อมูลภาพรวม + กราฟทั้งหมดสำหรับ Dashboard
+CREATE OR REPLACE FUNCTION public.admin_dashboard_summary(p_days integer DEFAULT 30)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'auth'
+AS $$
+DECLARE
+  v_start timestamptz;
+  v_series_start date;
+  v_today date := (now() AT TIME ZONE 'Asia/Bangkok')::date;
+  v_kpis jsonb;
+  v_daily jsonb;
+  v_funnel jsonb;
+  v_fonts_dist jsonb;
+  v_docs_dist jsonb;
+  v_glyph_dist jsonb;
+  v_devices jsonb;
+  v_packages jsonb;
+  v_modals jsonb;
+  v_campaigns jsonb;
+BEGIN
+  IF NOT public.is_linelux_admin() THEN RAISE EXCEPTION 'forbidden'; END IF;
+
+  IF p_days IS NULL OR p_days <= 0 THEN
+    v_start := '2020-01-01'::timestamptz;
+    v_series_start := GREATEST(
+      COALESCE((SELECT (MIN(created_at) AT TIME ZONE 'Asia/Bangkok')::date FROM auth.users), v_today - 29),
+      v_today - 364
+    );
+  ELSE
+    v_start := now() - make_interval(days => p_days);
+    v_series_start := v_today - (p_days - 1);
+  END IF;
+
+  -- KPIs
+  WITH paid_tx AS (
+    SELECT user_id, amount_satang, created_at
+    FROM public.payment_transactions
+    WHERE status = 'paid'
+  ),
+  active_recent AS (
+    SELECT user_id, (created_at AT TIME ZONE 'Asia/Bangkok')::date AS d FROM public.analytics_events WHERE user_id IS NOT NULL AND created_at >= now() - interval '7 days'
+    UNION
+    SELECT user_id, (created_at AT TIME ZONE 'Asia/Bangkok')::date AS d FROM public.export_logs WHERE created_at >= now() - interval '7 days'
+    UNION
+    SELECT user_id, (updated_at AT TIME ZONE 'Asia/Bangkok')::date AS d FROM public.font_projects WHERE deleted_at IS NULL AND updated_at >= now() - interval '7 days'
+    UNION
+    SELECT user_id, (updated_at AT TIME ZONE 'Asia/Bangkok')::date AS d FROM public.studio_documents WHERE deleted_at IS NULL AND updated_at >= now() - interval '7 days'
+    UNION
+    SELECT id AS user_id, (created_at AT TIME ZONE 'Asia/Bangkok')::date AS d FROM auth.users WHERE created_at >= now() - interval '7 days'
+  )
+  SELECT jsonb_build_object(
+    'total_users', (SELECT COUNT(*) FROM auth.users),
+    'new_users', (SELECT COUNT(*) FROM auth.users WHERE created_at >= v_start),
+    'dau_today', (SELECT COUNT(DISTINCT user_id) FROM active_recent WHERE d = v_today),
+    'wau_7d', (SELECT COUNT(DISTINCT user_id) FROM active_recent),
+    'total_revenue_thb', COALESCE((SELECT ROUND(SUM(amount_satang) / 100.0) FROM paid_tx), 0),
+    'period_revenue_thb', COALESCE((SELECT ROUND(SUM(amount_satang) / 100.0) FROM paid_tx WHERE created_at >= v_start), 0),
+    'paid_users', (SELECT COUNT(DISTINCT user_id) FROM paid_tx),
+    'conversion_pct', CASE
+      WHEN (SELECT COUNT(*) FROM auth.users) = 0 THEN 0
+      ELSE ROUND(((SELECT COUNT(DISTINCT user_id) FROM paid_tx)::numeric / (SELECT COUNT(*) FROM auth.users)::numeric) * 100, 1)
+    END,
+    'arppu_thb', CASE
+      WHEN (SELECT COUNT(DISTINCT user_id) FROM paid_tx) = 0 THEN 0
+      ELSE ROUND((SELECT SUM(amount_satang) / 100.0 FROM paid_tx) / (SELECT COUNT(DISTINCT user_id) FROM paid_tx))
+    END,
+    'total_fonts', (SELECT COUNT(*) FROM public.font_projects WHERE deleted_at IS NULL),
+    'total_docs', (SELECT COUNT(*) FROM public.studio_documents WHERE deleted_at IS NULL),
+    'marketing_opt_in_count', (SELECT COUNT(*) FROM public.user_settings WHERE marketing_opt_in = true)
+  ) INTO v_kpis;
+
+  -- Daily Series (New Users, DAU, Revenue)
+  WITH days AS (
+    SELECT generate_series(v_series_start, v_today, interval '1 day')::date AS day
+  ),
+  new_u AS (
+    SELECT (created_at AT TIME ZONE 'Asia/Bangkok')::date AS day, COUNT(*) AS cnt
+    FROM auth.users
+    WHERE (created_at AT TIME ZONE 'Asia/Bangkok')::date >= v_series_start
+    GROUP BY 1
+  ),
+  act_u AS (
+    SELECT day, COUNT(DISTINCT user_id) AS cnt
+    FROM (
+      SELECT user_id, (created_at AT TIME ZONE 'Asia/Bangkok')::date AS day FROM public.analytics_events WHERE user_id IS NOT NULL AND (created_at AT TIME ZONE 'Asia/Bangkok')::date >= v_series_start
+      UNION
+      SELECT user_id, (created_at AT TIME ZONE 'Asia/Bangkok')::date AS day FROM public.export_logs WHERE (created_at AT TIME ZONE 'Asia/Bangkok')::date >= v_series_start
+      UNION
+      SELECT user_id, (updated_at AT TIME ZONE 'Asia/Bangkok')::date AS day FROM public.font_projects WHERE deleted_at IS NULL AND (updated_at AT TIME ZONE 'Asia/Bangkok')::date >= v_series_start
+      UNION
+      SELECT user_id, (updated_at AT TIME ZONE 'Asia/Bangkok')::date AS day FROM public.studio_documents WHERE deleted_at IS NULL AND (updated_at AT TIME ZONE 'Asia/Bangkok')::date >= v_series_start
+      UNION
+      SELECT id AS user_id, (created_at AT TIME ZONE 'Asia/Bangkok')::date AS day FROM auth.users WHERE (created_at AT TIME ZONE 'Asia/Bangkok')::date >= v_series_start
+    ) s
+    GROUP BY 1
+  ),
+  rev_d AS (
+    SELECT (created_at AT TIME ZONE 'Asia/Bangkok')::date AS day, ROUND(SUM(amount_satang) / 100.0) AS rev
+    FROM public.payment_transactions
+    WHERE status = 'paid' AND (created_at AT TIME ZONE 'Asia/Bangkok')::date >= v_series_start
+    GROUP BY 1
+  )
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'day', to_char(d.day, 'YYYY-MM-DD'),
+    'new_users', COALESCE(n.cnt, 0),
+    'active_users', COALESCE(a.cnt, 0),
+    'revenue_thb', COALESCE(r.rev, 0)
+  ) ORDER BY d.day ASC), '[]'::jsonb)
+  INTO v_daily
+  FROM days d
+  LEFT JOIN new_u n ON n.day = d.day
+  LEFT JOIN act_u a ON a.day = d.day
+  LEFT JOIN rev_d r ON r.day = d.day;
+
+  -- Funnel
+  WITH user_max_glyphs AS (
+    SELECT fp.user_id, MAX(COALESCE(g.cnt, 0)) AS max_g
+    FROM public.font_projects fp
+    LEFT JOIN (
+      SELECT project_id, COUNT(*) FILTER (WHERE is_completed) AS cnt
+      FROM public.glyphs GROUP BY project_id
+    ) g ON g.project_id = fp.id
+    WHERE fp.deleted_at IS NULL
+    GROUP BY fp.user_id
+  )
+  SELECT jsonb_build_object(
+    'visitors', GREATEST(
+      (SELECT COUNT(DISTINCT anon_id) FROM public.analytics_events WHERE created_at >= v_start),
+      (SELECT COUNT(*) FROM auth.users WHERE created_at >= v_start)
+    ),
+    'signups', (SELECT COUNT(*) FROM auth.users WHERE created_at >= v_start),
+    'font_creators', (SELECT COUNT(DISTINCT user_id) FROM public.font_projects WHERE deleted_at IS NULL AND created_at >= v_start),
+    'first_font_completed', (SELECT COUNT(*) FROM user_max_glyphs WHERE max_g >= 117),
+    'billing_opened', (SELECT COUNT(DISTINCT COALESCE(user_id::text, anon_id)) FROM public.analytics_events WHERE event_name = 'billing_modal_open' AND created_at >= v_start),
+    'checkout_started', (SELECT COUNT(DISTINCT COALESCE(user_id::text, anon_id)) FROM public.analytics_events WHERE event_name = 'checkout_start' AND created_at >= v_start),
+    'paid_users', (SELECT COUNT(DISTINCT user_id) FROM public.payment_transactions WHERE status = 'paid' AND created_at >= v_start)
+  ) INTO v_funnel;
+
+  -- Fonts per User Distribution
+  WITH fc AS (
+    SELECT u.id, COUNT(fp.id) AS cnt
+    FROM auth.users u
+    LEFT JOIN public.font_projects fp ON fp.user_id = u.id AND fp.deleted_at IS NULL
+    GROUP BY u.id
+  ),
+  buckets AS (
+    SELECT bucket, ord FROM (VALUES ('0 ฟอนต์', 1), ('1 ฟอนต์', 2), ('2–3 ฟอนต์', 3), ('4+ ฟอนต์', 4)) t(bucket, ord)
+  ),
+  agg AS (
+    SELECT CASE WHEN cnt = 0 THEN '0 ฟอนต์' WHEN cnt = 1 THEN '1 ฟอนต์' WHEN cnt <= 3 THEN '2–3 ฟอนต์' ELSE '4+ ฟอนต์' END AS bucket, COUNT(*) AS count
+    FROM fc GROUP BY 1
+  )
+  SELECT jsonb_agg(jsonb_build_object('bucket', b.bucket, 'count', COALESCE(a.count, 0)) ORDER BY b.ord)
+  INTO v_fonts_dist FROM buckets b LEFT JOIN agg a ON a.bucket = b.bucket;
+
+  -- Docs per User Distribution
+  WITH dc AS (
+    SELECT u.id, COUNT(sd.id) AS cnt
+    FROM auth.users u
+    LEFT JOIN public.studio_documents sd ON sd.user_id = u.id AND sd.deleted_at IS NULL
+    GROUP BY u.id
+  ),
+  buckets AS (
+    SELECT bucket, ord FROM (VALUES ('0 เอกสาร', 1), ('1 เอกสาร', 2), ('2–5 เอกสาร', 3), ('6+ เอกสาร', 4)) t(bucket, ord)
+  ),
+  agg AS (
+    SELECT CASE WHEN cnt = 0 THEN '0 เอกสาร' WHEN cnt = 1 THEN '1 เอกสาร' WHEN cnt <= 5 THEN '2–5 เอกสาร' ELSE '6+ เอกสาร' END AS bucket, COUNT(*) AS count
+    FROM dc GROUP BY 1
+  )
+  SELECT jsonb_agg(jsonb_build_object('bucket', b.bucket, 'count', COALESCE(a.count, 0)) ORDER BY b.ord)
+  INTO v_docs_dist FROM buckets b LEFT JOIN agg a ON a.bucket = b.bucket;
+
+  -- Glyph Progress Distribution
+  WITH mg AS (
+    SELECT u.id, COALESCE(MAX(g.cnt), 0) AS max_g
+    FROM auth.users u
+    LEFT JOIN public.font_projects fp ON fp.user_id = u.id AND fp.deleted_at IS NULL
+    LEFT JOIN (
+      SELECT project_id, COUNT(*) FILTER (WHERE is_completed) AS cnt FROM public.glyphs GROUP BY project_id
+    ) g ON g.project_id = fp.id
+    GROUP BY u.id
+  ),
+  buckets AS (
+    SELECT bucket, ord FROM (VALUES ('0 ตัว', 1), ('1–20 ตัว', 2), ('21–60 ตัว', 3), ('61–116 ตัว', 4), ('ครบ 117+ ตัว', 5)) t(bucket, ord)
+  ),
+  agg AS (
+    SELECT CASE
+      WHEN max_g = 0 THEN '0 ตัว'
+      WHEN max_g <= 20 THEN '1–20 ตัว'
+      WHEN max_g <= 60 THEN '21–60 ตัว'
+      WHEN max_g <= 116 THEN '61–116 ตัว'
+      ELSE 'ครบ 117+ ตัว'
+    END AS bucket, COUNT(*) AS count
+    FROM mg GROUP BY 1
+  )
+  SELECT jsonb_agg(jsonb_build_object('bucket', b.bucket, 'count', COALESCE(a.count, 0)) ORDER BY b.ord)
+  INTO v_glyph_dist FROM buckets b LEFT JOIN agg a ON a.bucket = b.bucket;
+
+  -- Devices
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('device_type', device_type, 'count', cnt) ORDER BY cnt DESC), '[]'::jsonb)
+  INTO v_devices
+  FROM (
+    SELECT COALESCE(device_type, 'desktop') AS device_type, COUNT(DISTINCT anon_id) AS cnt
+    FROM public.analytics_events
+    WHERE created_at >= v_start
+    GROUP BY 1
+  ) t;
+
+  -- Package Breakdown
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'package_id', pkg_key,
+    'label', pkg_label,
+    'orders', orders,
+    'revenue_thb', rev
+  ) ORDER BY rev DESC), '[]'::jsonb)
+  INTO v_packages
+  FROM (
+    SELECT
+      CASE
+        WHEN package_id = 'lifetime' AND amount_satang = 4900 THEN 'lifetime_49'
+        WHEN package_id = 'lifetime' AND amount_satang = 19900 THEN 'lifetime_199'
+        WHEN package_id = 'lifetime' THEN 'lifetime_249'
+        ELSE package_id
+      END AS pkg_key,
+      CASE
+        WHEN package_id = 'lifetime' AND amount_satang = 4900 THEN '100 คนแรก (฿49)'
+        WHEN package_id = 'lifetime' AND amount_satang = 19900 THEN '1,000 คนแรก / โปรฯ (฿199)'
+        WHEN package_id = 'lifetime' THEN 'สมุดไม่มีวันหมด (฿249)'
+        WHEN package_id = 'tok_18' THEN 'กระดาษ 18 แผ่น (฿29)'
+        WHEN package_id = 'tok_40' THEN 'กระดาษ 40 แผ่น (฿59)'
+        WHEN package_id = 'tok_100' THEN 'กระดาษ 100 แผ่น (฿129)'
+        ELSE package_id
+      END AS pkg_label,
+      COUNT(*) AS orders,
+      ROUND(SUM(amount_satang) / 100.0) AS rev
+    FROM public.payment_transactions
+    WHERE status = 'paid' AND created_at >= v_start
+    GROUP BY 1, 2
+  ) p;
+
+  -- Promo Modals
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'modal', modal,
+    'views', views,
+    'clicks', clicks,
+    'dismisses', dismisses
+  ) ORDER BY views DESC), '[]'::jsonb)
+  INTO v_modals
+  FROM (
+    SELECT
+      props->>'modal' AS modal,
+      COUNT(*) FILTER (WHERE event_name = 'promo_modal_view') AS views,
+      COUNT(*) FILTER (WHERE event_name = 'promo_modal_action' AND props->>'action' = 'claim') AS clicks,
+      COUNT(*) FILTER (WHERE event_name = 'promo_modal_action' AND props->>'action' <> 'claim') AS dismisses
+    FROM public.analytics_events
+    WHERE event_name IN ('promo_modal_view', 'promo_modal_action')
+      AND created_at >= v_start
+      AND props->>'modal' IS NOT NULL
+    GROUP BY 1
+  ) m;
+
+  -- Campaigns Performance
+  WITH user_camp AS (
+    SELECT DISTINCT ON (user_id) user_id, campaign_code
+    FROM public.analytics_events
+    WHERE user_id IS NOT NULL AND campaign_code IS NOT NULL AND campaign_code <> ''
+    ORDER BY user_id, created_at ASC
+  ),
+  camp_clicks AS (
+    SELECT campaign_code, COUNT(DISTINCT anon_id) AS clicks
+    FROM public.analytics_events
+    WHERE campaign_code IS NOT NULL AND campaign_code <> '' AND created_at >= v_start
+    GROUP BY 1
+  ),
+  camp_users AS (
+    SELECT
+      uc.campaign_code,
+      COUNT(DISTINCT uc.user_id) AS signups,
+      COUNT(DISTINCT fp.user_id) AS font_creators,
+      COUNT(DISTINCT pt.user_id) AS paid_users,
+      COALESCE(ROUND(SUM(pt.amount_satang) / 100.0), 0) AS revenue_thb
+    FROM user_camp uc
+    LEFT JOIN public.font_projects fp ON fp.user_id = uc.user_id AND fp.deleted_at IS NULL
+    LEFT JOIN public.payment_transactions pt ON pt.user_id = uc.user_id AND pt.status = 'paid'
+    GROUP BY 1
+  )
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'code', cl.code,
+    'label', cl.label,
+    'platform', cl.platform,
+    'active', cl.active,
+    'created_at', cl.created_at,
+    'clicks', COALESCE(cc.clicks, 0),
+    'signups', COALESCE(cu.signups, 0),
+    'font_creators', COALESCE(cu.font_creators, 0),
+    'paid_users', COALESCE(cu.paid_users, 0),
+    'revenue_thb', COALESCE(cu.revenue_thb, 0)
+  ) ORDER BY cl.created_at DESC), '[]'::jsonb)
+  INTO v_campaigns
+  FROM public.campaign_links cl
+  LEFT JOIN camp_clicks cc ON cc.campaign_code = cl.code
+  LEFT JOIN camp_users cu ON cu.campaign_code = cl.code;
+
+  RETURN jsonb_build_object(
+    'kpis', v_kpis,
+    'daily_series', v_daily,
+    'funnel', v_funnel,
+    'fonts_distribution', v_fonts_dist,
+    'docs_distribution', v_docs_dist,
+    'glyph_progress_distribution', v_glyph_dist,
+    'devices', v_devices,
+    'package_breakdown', v_packages,
+    'promo_modals', v_modals,
+    'campaigns', v_campaigns
+  );
+END;
+$$;
+
+-- 6) ดึงข้อมูลรายบุคคล (สำหรับตาราง Users & Usage และปุ่ม Export CSV)
+CREATE OR REPLACE FUNCTION public.admin_dashboard_users(
+  p_search text DEFAULT '',
+  p_sort text DEFAULT 'newest',
+  p_filter text DEFAULT 'all',
+  p_limit integer DEFAULT 500
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'auth'
+AS $$
+DECLARE
+  v_res jsonb;
+  v_q text := lower(trim(coalesce(p_search, '')));
+  v_lim int := GREATEST(1, LEAST(coalesce(p_limit, 500), 5000));
+BEGIN
+  IF NOT public.is_linelux_admin() THEN RAISE EXCEPTION 'forbidden'; END IF;
+
+  WITH font_stats AS (
+    SELECT
+      fp.user_id,
+      COUNT(DISTINCT fp.id) AS fonts_count,
+      COALESCE(MAX(g.cnt), 0) AS max_glyphs
+    FROM public.font_projects fp
+    LEFT JOIN (
+      SELECT project_id, COUNT(*) FILTER (WHERE is_completed) AS cnt
+      FROM public.glyphs GROUP BY project_id
+    ) g ON g.project_id = fp.id
+    WHERE fp.deleted_at IS NULL
+    GROUP BY fp.user_id
+  ),
+  doc_stats AS (
+    SELECT user_id, COUNT(*) AS docs_count
+    FROM public.studio_documents
+    WHERE deleted_at IS NULL
+    GROUP BY user_id
+  ),
+  exp_stats AS (
+    SELECT user_id, COUNT(*) AS exports_count
+    FROM public.export_logs
+    GROUP BY user_id
+  ),
+  blk_stats AS (
+    SELECT user_id, COUNT(*) AS blocked_count
+    FROM public.analytics_events
+    WHERE event_name = 'export_blocked_no_tokens' AND user_id IS NOT NULL
+    GROUP BY user_id
+  ),
+  pay_stats AS (
+    SELECT user_id, ROUND(SUM(amount_satang) / 100.0) AS spent_thb
+    FROM public.payment_transactions
+    WHERE status = 'paid'
+    GROUP BY user_id
+  ),
+  first_camp AS (
+    SELECT DISTINCT ON (user_id) user_id, campaign_code
+    FROM public.analytics_events
+    WHERE user_id IS NOT NULL AND campaign_code IS NOT NULL AND campaign_code <> ''
+    ORDER BY user_id, created_at ASC
+  ),
+  base AS (
+    SELECT
+      w.user_number,
+      COALESCE(p.email, u.email) AS email,
+      COALESCE(p.full_name, '') AS full_name,
+      u.created_at,
+      COALESCE(fc.campaign_code, 'direct') AS campaign_code,
+      COALESCE(fs.fonts_count, 0) AS fonts_count,
+      COALESCE(fs.max_glyphs, 0) AS max_glyphs,
+      COALESCE(ds.docs_count, 0) AS docs_count,
+      COALESCE(es.exports_count, 0) AS exports_count,
+      COALESCE(bs.blocked_count, 0) AS blocked_exports_count,
+      COALESCE(w.is_lifetime, false) AS is_lifetime,
+      COALESCE(w.credits, 0) AS credits,
+      COALESCE(w.trial_tokens, 0) AS trial_tokens,
+      w.founding_offer_until,
+      COALESCE(us.marketing_opt_in, false) AS marketing_opt_in,
+      COALESCE(ps.spent_thb, 0) AS total_spent_thb
+    FROM auth.users u
+    LEFT JOIN public.profiles p ON p.id = u.id
+    LEFT JOIN public.user_wallets w ON w.user_id = u.id
+    LEFT JOIN public.user_settings us ON us.user_id = u.id
+    LEFT JOIN font_stats fs ON fs.user_id = u.id
+    LEFT JOIN doc_stats ds ON ds.user_id = u.id
+    LEFT JOIN exp_stats es ON es.user_id = u.id
+    LEFT JOIN blk_stats bs ON bs.user_id = u.id
+    LEFT JOIN pay_stats ps ON ps.user_id = u.id
+    LEFT JOIN first_camp fc ON fc.user_id = u.id
+  ),
+  filtered AS (
+    SELECT * FROM base
+    WHERE (
+      v_q = '' OR
+      lower(email) LIKE '%' || v_q || '%' OR
+      lower(full_name) LIKE '%' || v_q || '%' OR
+      lower(campaign_code) LIKE '%' || v_q || '%' OR
+      COALESCE(user_number::text, '') = v_q
+    )
+    AND (
+      p_filter = 'all'
+      OR (p_filter = 'marketing_opt_in' AND marketing_opt_in = true)
+      OR (p_filter = 'paid' AND (is_lifetime = true OR total_spent_thb > 0))
+      OR (p_filter = 'paywall_hit' AND blocked_exports_count > 0 AND is_lifetime = false)
+      OR (p_filter = 'active_creators' AND fonts_count > 0)
+      OR (p_filter = 'expiring_founding' AND is_lifetime = false AND user_number BETWEEN 1 AND 1000)
+    )
+    ORDER BY
+      CASE WHEN p_sort = 'oldest' THEN COALESCE(user_number, 9999999) END ASC,
+      CASE WHEN p_sort = 'fonts' THEN fonts_count END DESC,
+      CASE WHEN p_sort = 'docs' THEN docs_count END DESC,
+      CASE WHEN p_sort = 'exports' THEN exports_count END DESC,
+      CASE WHEN p_sort = 'spent' THEN total_spent_thb END DESC,
+      created_at DESC
+    LIMIT v_lim
+  )
+  SELECT COALESCE(jsonb_agg(to_jsonb(filtered)), '[]'::jsonb) INTO v_res FROM filtered;
+  RETURN v_res;
+END;
+$$;
