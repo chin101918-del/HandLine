@@ -1077,24 +1077,29 @@
         }
       }
 
+      let isLoadingData = false;
       async function loadData() {
+        if (isLoadingData) return;
+        isLoadingData = true;
         document.getElementById('refreshIcon').textContent = '…';
         try {
           if (isLiveMode && supa) {
-            const [sumRes, usrRes] = await Promise.all([
-              supa.rpc('admin_dashboard_summary', { p_days: selectedDays }),
-              supa.rpc('admin_dashboard_users', { p_search: '', p_sort: 'newest', p_filter: 'all', p_limit: 500 })
-            ]);
+            document.getElementById('statusBanner').classList.add('hidden');
+            const sumRes = await supa.rpc('admin_dashboard_summary', { p_days: selectedDays });
             if (sumRes.error) throw sumRes.error;
-            if (usrRes.error) throw usrRes.error;
             dashboardData = sumRes.data || buildDemoData(selectedDays).summary;
+            renderActiveTab();
+
+            const usrRes = await supa.rpc('admin_dashboard_users', { p_search: '', p_sort: 'newest', p_filter: 'all', p_limit: 500 });
+            if (usrRes.error) throw usrRes.error;
             usersData = Array.isArray(usrRes.data) ? usrRes.data : [];
+            renderActiveTab();
           } else {
             const demo = buildDemoData(selectedDays);
             dashboardData = demo.summary;
             usersData = demo.users;
+            renderActiveTab();
           }
-          renderActiveTab();
         } catch (err) {
           showBanner('ยังโหลดข้อมูลจริงจาก Supabase ไม่ได้ (' + (err.message || 'กรุณารัน SQL ติดตั้ง Dashboard RPC ก่อน') + ') — แสดงข้อมูลจำลองแทนชั่วคราว');
           const demo = buildDemoData(selectedDays);
@@ -1102,23 +1107,37 @@
           usersData = demo.users;
           renderActiveTab();
         } finally {
+          isLoadingData = false;
           document.getElementById('refreshIcon').textContent = '↻';
         }
+      }
+
+      function applySession(session) {
+        currentUser = session ? session.user : null;
+        const email = (currentUser && currentUser.email || '').toLowerCase();
+        isLiveMode = Boolean(currentUser && ADMIN_EMAILS.includes(email));
+        updateHeaderUI();
       }
 
       async function initAuth() {
         try {
           if (window.supabase && typeof window.supabase.createClient === 'function') {
             supa = window.supabase.createClient(SUPA_URL, SUPA_ANON);
+            supa.auth.onAuthStateChange((event, session) => {
+              const prevLive = isLiveMode;
+              const prevUid = currentUser && currentUser.id;
+              applySession(session);
+              if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'SIGNED_OUT') &&
+                  (prevLive !== isLiveMode || prevUid !== (currentUser && currentUser.id))) {
+                loadData();
+              }
+            });
             const { data } = await supa.auth.getSession();
-            currentUser = data && data.session ? data.session.user : null;
-            const email = (currentUser && currentUser.email || '').toLowerCase();
-            isLiveMode = Boolean(currentUser && ADMIN_EMAILS.includes(email));
+            applySession(data && data.session ? data.session : null);
           }
         } catch (_) {
-          isLiveMode = false;
+          applySession(null);
         }
-        updateHeaderUI();
         await loadData();
       }
 
