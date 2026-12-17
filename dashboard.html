@@ -143,16 +143,42 @@
     .loading .num, .loading .stat .v, .loading .stat .s { color: transparent !important; background: linear-gradient(90deg, #F1F1F4 25%, #F7F7F9 50%, #F1F1F4 75%); background-size: 200% 100%; animation: sk 1.2s linear infinite; border-radius: 6px; }
     .loading canvas { visibility: hidden; }
     .loading .track > div { width: 0 !important; }
+    body[data-view="boot"] #appView, body[data-view="boot"] #loginView,
+    body[data-view="login"] #appView, body[data-view="app"] #loginView, body[data-view="app"] #bootView,
+    body[data-view="login"] #bootView { display: none !important; }
+    #appView { display: flex; flex-direction: column; min-height: 100vh; }
+    .center { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+    .login-card { width: 100%; max-width: 340px; text-align: center; }
+    .login-card .logo { font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+    .login-card .msg { font-size: 13px; color: var(--muted); margin: 8px 0 28px; line-height: 1.6; min-height: 21px; }
+    .login-card .btn { width: 100%; height: 44px; font-size: 14px; border-radius: 12px; }
+    .login-card .btn + .btn { margin-top: 10px; }
+    .login-card .btn svg { width: 16px; height: 16px; }
     #toast { position: fixed; bottom: 20px; right: 20px; z-index: 50; padding: 10px 14px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.14); }
   </style>
 </head>
-<body>
+<body data-view="boot">
 
+  <div id="bootView" class="center"><span class="status"><span class="dot busy"></span>กำลังโหลด…</span></div>
+
+  <div id="loginView" class="center">
+    <div class="login-card">
+      <div class="logo">LineLux</div>
+      <p class="msg" id="loginMsg">Dashboard สำหรับแอดมิน</p>
+      <button type="button" id="btnLogin" class="btn btn-dark">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3Z"/><path fill="#fff" opacity=".85" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22Z"/><path fill="#fff" opacity=".7" d="M6.4 14a6 6 0 0 1 0-3.9V7.5H3.1a10 10 0 0 0 0 9.1L6.4 14Z"/><path fill="#fff" opacity=".55" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5L6.4 10C7.2 7.7 9.4 6 12 6Z"/></svg>
+        เข้าสู่ระบบด้วย Google
+      </button>
+      <button type="button" id="btnSwitch" class="btn hidden">ออกจากระบบ แล้วใช้บัญชีอื่น</button>
+    </div>
+  </div>
+
+  <div id="appView">
   <header>
     <div class="wrap bar">
       <div class="brand">
         <b>LineLux</b>
-        <span class="status"><span id="liveDot" class="dot"></span><span id="statusText">ข้อมูลตัวอย่าง</span></span>
+        <span class="status"><span id="liveDot" class="dot"></span><span id="statusText"></span></span>
       </div>
       <div class="actions">
         <div class="seg" id="rangeGroup">
@@ -164,7 +190,7 @@
         <button type="button" id="btnRefresh" class="btn icon-btn" title="รีเฟรช" aria-label="รีเฟรช">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
         </button>
-        <button type="button" id="btnAuth" class="btn btn-dark">เข้าสู่ระบบแอดมิน</button>
+        <button type="button" id="btnAuth" class="btn">ออกจากระบบ</button>
       </div>
     </div>
     <nav class="wrap tabs" id="tabBar">
@@ -328,6 +354,7 @@
       </div>
     </section>
   </main>
+  </div>
 
   <div id="toast" class="hidden"></div>
 
@@ -407,59 +434,6 @@
       }
       function cacheClear() {
         try { Object.keys(localStorage).filter(k => k.startsWith(CACHE_KEY)).forEach(k => localStorage.removeItem(k)); } catch (_) {}
-      }
-
-      // ---------- demo data ----------
-      function buildDemoData(days) {
-        const span = days > 0 ? days : 30, daily = [], now = Date.now();
-        for (let i = span - 1; i >= 0; i--) {
-          const dayStr = new Date(now + 7 * 3600000 - i * 86400000).toISOString().slice(0, 10);
-          const wave = Math.sin(i * 0.45) * 14 + (i % 7 === 1 ? 38 : 0);
-          const newU = Math.max(8, Math.round(28 + wave + (i === 9 ? 95 : 0)));
-          const actU = Math.max(newU + 12, Math.round(newU * 1.65 + 24));
-          const rev = Math.round((newU * 0.085) * 149 + (i % 4 === 0 ? 249 : 0));
-          daily.push({ day: dayStr, new_users: newU, active_users: actU, revenue_thb: rev, exports: Math.round(actU * 0.7) });
-        }
-        const totalRev = daily.reduce((s, r) => s + r.revenue_thb, 0);
-        const newSum = daily.reduce((s, r) => s + r.new_users, 0);
-        const campaigns = [
-          { code: 'tt_bio', label: 'TikTok Bio หลัก', platform: 'tiktok', clicks: 2840, signups: 612, font_creators: 398, paid_users: 41, revenue_thb: 6820 },
-          { code: 'tt_clip01', label: 'คลิปจดเลกเชอร์ #1', platform: 'tiktok', clicks: 1920, signups: 485, font_creators: 312, paid_users: 34, revenue_thb: 5190 },
-          { code: 'ig_story', label: 'IG Story รีวิวฟอนต์', platform: 'instagram', clicks: 640, signups: 148, font_creators: 91, paid_users: 11, revenue_thb: 1960 },
-          { code: 'yt_short', label: 'YouTube Shorts', platform: 'youtube', clicks: 410, signups: 88, font_creators: 54, paid_users: 6, revenue_thb: 1080 }
-        ];
-        const summary = {
-          kpis: {
-            total_users: 1499, new_users: newSum, dau_today: daily[daily.length - 1].active_users, wau_7d: 412,
-            total_revenue_thb: totalRev + 4850, period_revenue_thb: totalRev, paid_users: 92, conversion_pct: 6.1,
-            arppu_thb: Math.round((totalRev + 4850) / 92), total_fonts: 1842, total_docs: 2310, marketing_opt_in_count: 384
-          },
-          daily_series: daily,
-          funnel: { visitors: 5810, signups: 1499, font_creators: 968, first_font_completed: 412, billing_opened: 328, checkout_started: 144, paid_users: 92 },
-          fonts_distribution: [{ bucket: '0', count: 531 }, { bucket: '1', count: 642 }, { bucket: '2–3', count: 248 }, { bucket: '4+', count: 78 }],
-          docs_distribution: [{ bucket: '0', count: 615 }, { bucket: '1', count: 438 }, { bucket: '2–5', count: 341 }, { bucket: '6+', count: 105 }],
-          glyph_progress_distribution: [{ bucket: '0', count: 531 }, { bucket: '1–20', count: 244 }, { bucket: '21–60', count: 192 }, { bucket: '61–116', count: 120 }, { bucket: '117+', count: 412 }],
-          devices: [{ device_type: 'tablet', count: 780 }, { device_type: 'mobile', count: 425 }, { device_type: 'desktop', count: 294 }],
-          package_breakdown: [
-            { package_id: 'lifetime', label: 'สมุดไม่มีวันหมด', orders: 31, revenue_thb: 8869 },
-            { package_id: 'tok_400', label: 'กองสมุด 400 แผ่น', orders: 22, revenue_thb: 4378 },
-            { package_id: 'tok_150', label: 'สมุด 150 แผ่น', orders: 27, revenue_thb: 2673 },
-            { package_id: 'tok_60', label: 'ปึกกระดาษ 60 แผ่น', orders: 34, revenue_thb: 1666 }
-          ],
-          promo_modals: [
-            { modal: 'welcome', views: 1499, clicks: 1120, dismisses: 379 },
-            { modal: 'milestone24h', views: 340, clicks: 64, dismisses: 276 }
-          ],
-          campaigns
-        };
-        const users = [
-          { user_number: 1, email: 'admin@example.com', full_name: 'แอดมิน', created_at: '2026-11-27T09:11:40Z', campaign_code: 'direct', fonts_count: 5, max_glyphs: 124, docs_count: 9, exports_count: 14, blocked_exports_count: 0, is_lifetime: true, credits: 0, trial_tokens: 0, marketing_opt_in: true, total_spent_thb: 299 },
-          { user_number: 14, email: 'student14@example.com', full_name: 'นักเรียน 14', created_at: '2026-12-07T03:19:33Z', campaign_code: 'tt_clip01', fonts_count: 2, max_glyphs: 117, docs_count: 4, exports_count: 8, blocked_exports_count: 3, is_lifetime: false, credits: 0, trial_tokens: 0, marketing_opt_in: true, total_spent_thb: 0 },
-          { user_number: 128, email: 'designer@example.com', full_name: 'Natcha P.', created_at: '2026-12-08T08:22:10Z', campaign_code: 'ig_story', fonts_count: 1, max_glyphs: 117, docs_count: 5, exports_count: 12, blocked_exports_count: 4, is_lifetime: true, credits: 0, trial_tokens: 0, marketing_opt_in: true, total_spent_thb: 299 },
-          { user_number: 312, email: 'med@example.com', full_name: 'Beam K.', created_at: '2026-12-09T11:45:00Z', campaign_code: 'tt_bio', fonts_count: 1, max_glyphs: 45, docs_count: 1, exports_count: 2, blocked_exports_count: 0, is_lifetime: false, credits: 0, trial_tokens: 8, marketing_opt_in: false, total_spent_thb: 0 },
-          { user_number: 642, email: 'study@example.com', full_name: 'Mint S.', created_at: '2026-12-11T14:18:22Z', campaign_code: 'yt_short', fonts_count: 4, max_glyphs: 121, docs_count: 8, exports_count: 19, blocked_exports_count: 2, is_lifetime: false, credits: 120, trial_tokens: 0, marketing_opt_in: true, total_spent_thb: 99 }
-        ];
-        return { summary, users };
       }
 
       // ---------- charts ----------
@@ -573,7 +547,7 @@
             <td class="r num"><b>${m.views > 0 ? ((m.clicks / m.views) * 100).toFixed(1) + '%' : '—'}</b></td></tr>`).join('')
           : '<tr><td colspan="5" class="empty">ยังไม่มีข้อมูล</td></tr>';
 
-        const usersReady = !isLiveMode || usersLoadedLive;
+        const usersReady = usersLoadedLive;
         const setCount = (id, n) => { const el = $(id); el.textContent = usersReady ? fmtNum(n) + ' คน' : 'กำลังโหลด…'; };
         setCount('crmOptInCount', isLiveMode && k.marketing_opt_in_count != null ? k.marketing_opt_in_count : usersData.filter(u => u.marketing_opt_in).length);
         if (isLiveMode && k.marketing_opt_in_count != null) $('crmOptInCount').textContent = fmtNum(k.marketing_opt_in_count) + ' คน';
@@ -613,7 +587,7 @@
 
       function renderUserTable() {
         const tbody = $('userTableBody');
-        if (isLiveMode && !usersLoadedLive) {
+        if (!usersLoadedLive) {
           $('userTableMeta').textContent = '';
           tbody.innerHTML = '<tr><td colspan="9" class="empty">กำลังโหลดรายชื่อ…</td></tr>';
           return;
@@ -675,22 +649,18 @@
       function renderActiveTab() {
         ['overview', 'revenue', 'users', 'campaigns'].forEach(t => $('panel-' + t).classList.toggle('hidden', t !== activeTab));
         document.querySelectorAll('#tabBar [data-tab]').forEach(b => b.classList.toggle('on', b.getAttribute('data-tab') === activeTab));
-        if (!dashboardData) return;
-        if (activeTab === 'overview') renderOverview(dashboardData);
-        if (activeTab === 'revenue') renderRevenue(dashboardData);
-        if (activeTab === 'users') { renderUsageCharts(dashboardData); renderUserTable(); }
-        if (activeTab === 'campaigns') renderCampaigns(dashboardData);
+        const d = dashboardData || {};
+        if (activeTab === 'overview') renderOverview(d);
+        if (activeTab === 'revenue') renderRevenue(d);
+        if (activeTab === 'users') { renderUsageCharts(d); renderUserTable(); }
+        if (activeTab === 'campaigns') renderCampaigns(d);
       }
 
       // ---------- status line ----------
       let rtState = 'off', busy = false;
       function updateStatus() {
         const dot = $('liveDot'), txt = $('statusText');
-        dot.className = 'dot' + (isLiveMode ? (rtState === 'SUBSCRIBED' ? ' live' : ' poll') : '') + (busy ? ' busy' : '');
-        if (!isLiveMode) {
-          txt.textContent = currentUser ? 'บัญชีนี้ไม่ใช่แอดมิน · ข้อมูลตัวอย่าง' : (isStale ? 'ข้อมูลล่าสุดที่บันทึกไว้ · กำลังเชื่อมต่อ…' : 'ข้อมูลตัวอย่าง');
-          return;
-        }
+        dot.className = 'dot' + (rtState === 'SUBSCRIBED' ? ' live' : ' poll') + (busy ? ' busy' : '');
         const when = lastUpdated ? fmtTime(lastUpdated) : '';
         if (busy && !lastUpdated) txt.textContent = 'กำลังโหลด…';
         else if (isStale) txt.textContent = `ข้อมูลเมื่อ ${when} · กำลังอัปเดต…`;
@@ -726,7 +696,8 @@
         if (inFlight) { pending = true; return; }
         inFlight = true; setBusy(true);
         try {
-          if (isLiveMode && supa) {
+          if (!isLiveMode || !supa) return;
+          {
             // users list runs at the same time as the summary, not after it
             ensureUsersLoaded(!!opts.forceUsers || !!opts.quiet);
             const days = selectedDays;
@@ -738,19 +709,10 @@
             cacheSet(days, dashboardData);
             hideBanner(); setLoading(false);
             renderActiveTab();
-          } else {
-            const demo = buildDemoData(selectedDays);
-            dashboardData = demo.summary; usersData = demo.users;
-            lastUpdated = new Date(); isStale = false;
-            setLoading(false); renderActiveTab();
           }
         } catch (err) {
           const msg = err && err.message ? err.message : String(err);
-          if (isLiveMode && dashboardData) showBanner('อัปเดตไม่สำเร็จ แสดงข้อมูลล่าสุดที่มี (' + msg + ')');
-          else {
-            showBanner('โหลดข้อมูลจริงไม่ได้ (' + msg + ') — แสดงข้อมูลตัวอย่างแทน');
-            const demo = buildDemoData(selectedDays); dashboardData = demo.summary; usersData = demo.users; setLoading(false); renderActiveTab();
-          }
+          showBanner((dashboardData ? 'อัปเดตไม่สำเร็จ แสดงข้อมูลล่าสุดที่มี' : 'โหลดข้อมูลไม่สำเร็จ กดรีเฟรชเพื่อลองอีกครั้ง') + ' (' + msg + ')');
         } finally {
           inFlight = false; setBusy(false);
           if (pending) { pending = false; loadData({ quiet: true }); }
@@ -759,9 +721,15 @@
 
       // ---------- realtime ----------
       let rtChannel = null, rtDebounce = null, pollTimer = null;
+      let lastRtLoad = 0;
       function scheduleRefresh() {
+        // collect bursts of changes; reload at most once every 10 s
         clearTimeout(rtDebounce);
-        rtDebounce = setTimeout(() => { if (!document.hidden) loadData({ quiet: true }); else needsRefreshOnShow = true; }, 1500);
+        const wait = Math.max(1500, 10000 - (Date.now() - lastRtLoad));
+        rtDebounce = setTimeout(() => {
+          if (document.hidden) { needsRefreshOnShow = true; return; }
+          lastRtLoad = Date.now(); loadData({ quiet: true });
+        }, wait);
       }
       let needsRefreshOnShow = false;
       async function startRealtime() {
@@ -786,16 +754,28 @@
       });
 
       // ---------- auth ----------
-      function updateAuthButton() {
-        $('btnAuth').textContent = currentUser ? 'ออกจากระบบ' : 'เข้าสู่ระบบแอดมิน';
-        $('btnAuth').classList.toggle('btn-dark', !currentUser);
+      function setView(v) { document.body.dataset.view = v; }
+      function showLogin(msg, isOtherAccount) {
+        $('loginMsg').textContent = msg || 'Dashboard สำหรับแอดมิน';
+        $('btnLogin').classList.toggle('hidden', !!isOtherAccount);
+        $('btnSwitch').classList.toggle('hidden', !isOtherAccount);
+        setView('login');
+      }
+      function clearData() {
+        stopRealtime(); cacheClear();
+        dashboardData = null; usersData = []; usersLoadedLive = false; lastUpdated = null; isStale = false;
       }
       function applySession(session) {
-        const wasLive = isLiveMode;
         currentUser = session ? session.user : null;
         isLiveMode = Boolean(currentUser && ADMIN_EMAILS.includes((currentUser.email || '').toLowerCase()));
-        if (wasLive && !isLiveMode) { usersLoadedLive = false; usersData = []; }
-        updateAuthButton(); updateStatus();
+        if (isLiveMode) { setView('app'); updateStatus(); return; }
+        clearData();
+        if (currentUser) showLogin(`บัญชี ${currentUser.email || ''} ไม่มีสิทธิ์เข้าดู Dashboard`, true);
+        else showLogin();
+      }
+      async function signOut() {
+        try { if (supa) await supa.auth.signOut(); } catch (_) {}
+        applySession(null);
       }
 
       // ---------- CSV ----------
@@ -810,19 +790,12 @@
         showToast(`ดาวน์โหลด ${rows.length} แถว`);
       }
       async function exportCrmSegment(segment) {
-        if (isLiveMode && supa) {
-          try {
-            const { data, error } = await supa.rpc('admin_dashboard_users', { p_search: '', p_sort: 'newest', p_filter: segment, p_limit: 5000 });
-            if (error) throw error;
-            downloadCsv(`linelux_${segment}_${bkkToday()}.csv`, Array.isArray(data) ? data : []);
-          } catch (e) { showToast('ดาวน์โหลดไม่สำเร็จ: ' + (e.message || e)); }
-          return;
-        }
-        let rows = usersData;
-        if (segment === 'marketing_opt_in') rows = usersData.filter(u => u.marketing_opt_in);
-        if (segment === 'expiring_founding') rows = usersData.filter(u => !u.is_lifetime && u.user_number >= 1 && u.user_number <= 1000);
-        if (segment === 'paywall_hit') rows = usersData.filter(u => !u.is_lifetime && Number(u.blocked_exports_count) > 0);
-        downloadCsv(`linelux_${segment}_demo.csv`, rows);
+        if (!isLiveMode || !supa) return;
+        try {
+          const { data, error } = await supa.rpc('admin_dashboard_users', { p_search: '', p_sort: 'newest', p_filter: segment, p_limit: 5000 });
+          if (error) throw error;
+          downloadCsv(`linelux_${segment}_${bkkToday()}.csv`, Array.isArray(data) ? data : []);
+        } catch (e) { showToast('ดาวน์โหลดไม่สำเร็จ: ' + (e.message || e)); }
       }
 
       // ---------- campaigns ----------
@@ -831,34 +804,23 @@
         const label = $('campLabel').value.trim(), platform = $('campPlatform').value;
         const code = $('campCode').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
         if (!label || !code) { showToast('กรอกชื่อและโค้ดก่อน'); return; }
-        if (isLiveMode && supa) {
-          try {
-            const { error } = await supa.rpc('admin_campaign_upsert', { p_code: code, p_label: label, p_platform: platform, p_notes: '' });
-            if (error) throw error;
-            await loadData({ quiet: true });
-          } catch (err) { showToast('สร้างลิงก์ไม่สำเร็จ: ' + (err.message || err)); return; }
-        } else {
-          const list = dashboardData.campaigns || (dashboardData.campaigns = []);
-          const i = list.findIndex(c => c.code === code);
-          if (i >= 0) list[i] = { ...list[i], label, platform };
-          else list.unshift({ code, label, platform, clicks: 0, signups: 0, font_creators: 0, paid_users: 0, revenue_thb: 0 });
-          renderCampaigns(dashboardData);
-        }
+        if (!isLiveMode || !supa) return;
+        try {
+          const { error } = await supa.rpc('admin_campaign_upsert', { p_code: code, p_label: label, p_platform: platform, p_notes: '' });
+          if (error) throw error;
+          await loadData({ quiet: true });
+        } catch (err) { showToast('สร้างลิงก์ไม่สำเร็จ: ' + (err.message || err)); return; }
         $('campLabel').value = ''; $('campCode').value = '';
         copyText(`${getBaseUrl()}?c=${encodeURIComponent(code)}`);
       }
       async function handleDeleteCampaign(code) {
         if (!code) return;
-        if (isLiveMode && supa) {
-          try {
-            const { error } = await supa.rpc('admin_campaign_delete', { p_code: code });
-            if (error) throw error;
-            await loadData({ quiet: true }); showToast(`ลบ ${code} แล้ว`);
-          } catch (err) { showToast('ลบไม่สำเร็จ: ' + (err.message || err)); }
-        } else {
-          dashboardData.campaigns = (dashboardData.campaigns || []).filter(c => c.code !== code);
-          renderCampaigns(dashboardData); showToast(`ลบ ${code} แล้ว`);
-        }
+        if (!isLiveMode || !supa) return;
+        try {
+          const { error } = await supa.rpc('admin_campaign_delete', { p_code: code });
+          if (error) throw error;
+          await loadData({ quiet: true }); showToast(`ลบ ${code} แล้ว`);
+        } catch (err) { showToast('ลบไม่สำเร็จ: ' + (err.message || err)); }
       }
 
       // ---------- events ----------
@@ -879,15 +841,12 @@
       }));
       $('btnRefresh').addEventListener('click', () => loadData({ forceUsers: true }));
       $('btnDismissBanner').addEventListener('click', hideBanner);
-      $('btnAuth').addEventListener('click', async () => {
-        if (!supa) { showToast('ยังเชื่อมต่อ Supabase ไม่ได้'); return; }
-        if (currentUser) {
-          await supa.auth.signOut();
-          stopRealtime(); cacheClear(); applySession(null); await loadData(); showToast('ออกจากระบบแล้ว');
-          return;
-        }
+      $('btnAuth').addEventListener('click', signOut);
+      $('btnSwitch').addEventListener('click', signOut);
+      $('btnLogin').addEventListener('click', async () => {
+        if (!supa) { showToast('ยังเชื่อมต่อไม่ได้ ลองรีเฟรชหน้า'); return; }
         try { await supa.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }); }
-        catch (e) { showToast('เปิดหน้าล็อกอิน Google ไม่ได้'); }
+        catch (e) { showToast('เปิดหน้าเข้าสู่ระบบ Google ไม่ได้'); }
       });
       $('userSearch').addEventListener('input', e => { userSearch = e.target.value; renderUserTable(); });
       $('userSort').addEventListener('change', e => { userSort = e.target.value; renderUserTable(); });
@@ -903,38 +862,40 @@
       document.querySelectorAll('[data-crm-export]').forEach(b => b.addEventListener('click', () => exportCrmSegment(b.getAttribute('data-crm-export'))));
 
       // ---------- boot ----------
-      // 1) paint at once: last real numbers if this browser had them, else sample data
+      // 1) this browser has shown the dashboard before: show those numbers at once (re-checked below)
       let lastMode = null;
       try { lastMode = localStorage.getItem(CACHE_KEY + 'mode'); } catch (_) {}
       const cached = lastMode === 'live' ? cacheGet(selectedDays) : null;
-      if (cached) { dashboardData = cached.data; lastUpdated = new Date(cached.t); isStale = true; }
-      else { const demo = buildDemoData(selectedDays); dashboardData = demo.summary; usersData = demo.users; }
-      renderActiveTab(); updateStatus();
+      if (cached) {
+        dashboardData = cached.data; lastUpdated = new Date(cached.t); isStale = true;
+        setView('app'); renderActiveTab(); updateStatus();
+      }
 
       // 2) libraries load in parallel; nothing waits for the chart library
-      loadScript(LIB_CHART).then(() => { setupChartDefaults(); renderActiveTab(); }).catch(() => {});
+      loadScript(LIB_CHART).then(() => { setupChartDefaults(); if (dashboardData) renderActiveTab(); }).catch(() => {});
 
       loadScript(LIB_SUPABASE).then(async () => {
         supa = window.supabase.createClient(SUPA_URL, SUPA_ANON);
         const { data } = await supa.auth.getSession();
         applySession(data && data.session ? data.session : null);
-        if (!isLiveMode && cached) { const demo = buildDemoData(selectedDays); dashboardData = demo.summary; usersData = demo.users; isStale = false; renderActiveTab(); }
-        if (isLiveMode && !cached) setLoading(true);   // admin, first visit: grey bars instead of sample numbers
-        if (isLiveMode) startRealtime();
-        await loadData();
+        if (isLiveMode) {
+          if (!dashboardData) { setLoading(true); renderActiveTab(); }
+          startRealtime();
+          loadData();
+        }
         supa.auth.onAuthStateChange((event, session) => {
-          const prevLive = isLiveMode, prevUid = currentUser && currentUser.id;
           if (event === 'TOKEN_REFRESHED' && supa.realtime && supa.realtime.setAuth) { try { supa.realtime.setAuth(); } catch (_) {} }
+          const prevLive = isLiveMode, prevUid = currentUser && currentUser.id;
           applySession(session);
-          if (prevLive !== isLiveMode || prevUid !== (currentUser && currentUser.id)) {
-            loadData({ forceUsers: true });
-            if (isLiveMode) startRealtime(); else stopRealtime();
+          if (isLiveMode && (!prevLive || prevUid !== (currentUser && currentUser.id))) {
+            if (!dashboardData) { setLoading(true); renderActiveTab(); }
+            startRealtime(); loadData({ forceUsers: true });
           }
         });
       }).catch(() => {
-        showBanner('โหลดตัวเชื่อมต่อ Supabase ไม่ได้ — แสดงข้อมูลตัวอย่าง');
-        if (isStale) { const demo = buildDemoData(selectedDays); dashboardData = demo.summary; usersData = demo.users; isStale = false; renderActiveTab(); }
-        updateStatus();
+        clearData();
+        showLogin('เชื่อมต่อระบบไม่ได้ ลองรีเฟรชหน้าอีกครั้ง', false);
+        $('btnLogin').classList.add('hidden');
       });
     })();
   </script>
