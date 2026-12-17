@@ -518,11 +518,10 @@
     <style id="pen-ui">
       /* LineLux pen layer v2: dashed frames, glyph status, progress lines, link underlines, pen checkboxes */
       @keyframes penDraw{from{stroke-dashoffset:var(--len,100)}to{stroke-dashoffset:0}}
-      .pen-draw path{stroke-dasharray:var(--len,100);stroke-dashoffset:var(--len,100);animation:penDraw .6s cubic-bezier(.55,.05,.3,1) .12s forwards}
-      .pen-draw path+path{animation-delay:.2s}
-      .pen-late path{animation-delay:.45s}.pen-late path+path{animation-delay:.55s}
-      .pen-spark path{animation-delay:1.6s}.pen-spark path+path{animation-delay:1.7s}.pen-spark path+path+path{animation-delay:1.8s}
-      .pen-frame{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+      .pen-draw.pen-go path{stroke-dasharray:var(--len,100);stroke-dashoffset:var(--len,100);animation:penDraw .6s cubic-bezier(.55,.05,.3,1) .12s forwards}
+      .pen-draw.pen-go path+path{animation-delay:.2s}
+      .pen-late.pen-go path{animation-delay:.45s}.pen-late.pen-go path+path{animation-delay:.55s}
+            .pen-frame{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
       .pen-frame.pen-draw{--len:900}
       .pen-dash{color:#C7C7CC}.pen-dash path{transition:stroke .2s}
       button:hover>.pen-dash,button:focus-visible>.pen-dash{color:#1D1D1F}
@@ -534,7 +533,7 @@
       .pen-bar{position:relative;height:8px}.pen-bar.sm{height:6px}
       .pen-bar svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
       @keyframes penFill{from{clip-path:inset(-4px 100% -4px 0)}to{clip-path:inset(-4px var(--rest) -4px 0)}}
-      .pen-bar .pen-fill{clip-path:inset(-4px var(--rest) -4px 0);animation:penFill .8s cubic-bezier(.55,.05,.3,1) .1s both}
+      .pen-bar .pen-fill{clip-path:inset(-4px var(--rest) -4px 0)}.pen-bar .pen-fill.pen-go{animation:penFill .8s cubic-bezier(.55,.05,.3,1) .1s both}
       .ink-check,.ink-check-box{position:relative;display:inline-flex;width:24px;height:24px;flex-shrink:0;background:none!important;border:0!important}
       .ink-check input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;-webkit-appearance:none;appearance:none;z-index:1}
       .ink-check svg,.ink-check-box svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;opacity:1}
@@ -542,9 +541,32 @@
       .ink-check .pc-tick path+path,.ink-check-box .pc-tick path+path{transition-delay:.08s}
       .ink-check input:checked~.pc-tick path,.ink-check-box.is-checked .pc-tick path{stroke-dashoffset:0}
       .ink-check:has(input:focus-visible){outline:2px solid #1D1D1F;outline-offset:3px;border-radius:6px}
-      @media (prefers-reduced-motion:reduce){.pen-draw path{animation:none;stroke-dashoffset:0}.pen-ul-ink,.ink-check .pc-tick path,.ink-check-box .pc-tick path{transition:none}.pen-bar .pen-fill{animation:none}}
+      @media (prefers-reduced-motion:reduce){.pen-draw.pen-go path{animation:none;stroke-dashoffset:0}.pen-ul-ink,.ink-check .pc-tick path,.ink-check-box .pc-tick path{transition:none}.pen-bar .pen-fill{animation:none}}
     </style>
     <script>
+
+      // Pen animations run only as a direct answer to the user (tap, click, Enter/Space).
+      // Page load and background re-renders (auth, sync, data refresh) draw the marks already finished.
+      (function () {
+        var last = -1e9;
+        var mark = function () { last = performance.now(); };
+        addEventListener('pointerdown', mark, true);
+        addEventListener('pointerup', mark, true);
+        addEventListener('click', mark, true);
+        addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') mark(); }, true);
+        window.llUserJustActed = function () { return performance.now() - last < 450; };
+        var tag = function (el) { if (el.classList && (el.classList.contains('pen-draw') || el.classList.contains('pen-fill'))) el.classList.add('pen-go'); };
+        new MutationObserver(function (list) {
+          if (!window.llUserJustActed()) return;
+          list.forEach(function (m) {
+            m.addedNodes.forEach(function (n) {
+              if (n.nodeType !== 1) return;
+              tag(n);
+              if (n.querySelectorAll) n.querySelectorAll('.pen-draw,.pen-fill').forEach(tag);
+            });
+          });
+        }).observe(document.documentElement, { childList: true, subtree: true });
+      })();
       // Pen marks shared by the templates below
       window.LL_PEN = {"dashNewDoc": "<svg aria-hidden=\"true\" class=\"pen-frame pen-dash \" viewBox=\"0 0 178 154\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14.8 1.6 Q52.2 2.3 89.0 1.9 Q125.8 0.9 162.5 1.8 Q176.7 1.5 176.5 15.5 Q176.7 77.0 176.4 138.5 Q176.5 152.5 162.5 152.5 Q125.8 152.8 89.0 152.0 Q52.2 152.8 15.5 152.2 Q1.5 152.5 1.5 138.5 Q1.7 77.0 1.4 15.5 Q1.5 1.5 17.5 1.2\" stroke-width=\"1.6\" stroke-dasharray=\"7 7\" vector-effect=\"non-scaling-stroke\"></path></svg>", "dashQuick": "<svg aria-hidden=\"true\" class=\"pen-frame pen-dash \" viewBox=\"0 0 710 164\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14.7 1.2 Q64.0 0.8 112.5 1.7 Q161.0 2.6 209.5 1.1 Q258.0 1.8 306.5 1.1 Q355.0 1.9 403.5 1.6 Q452.0 2.0 500.5 2.0 Q549.0 1.3 597.5 1.8 Q646.0 2.2 694.5 1.3 Q708.5 1.5 708.5 15.5 Q707.9 82.0 708.0 148.5 Q708.5 162.5 694.5 162.5 Q646.0 162.0 597.5 162.0 Q549.0 162.5 500.5 162.8 Q452.0 163.4 403.5 162.3 Q355.0 161.6 306.5 162.8 Q258.0 162.1 209.5 163.0 Q161.0 162.4 112.5 162.6 Q64.0 161.7 15.5 162.0 Q1.5 162.5 1.5 148.5 Q0.9 82.0 1.6 15.5 Q1.5 1.5 17.5 1.8\" stroke-width=\"1.5\" stroke-dasharray=\"7 7\" vector-effect=\"non-scaling-stroke\"></path></svg>", "dashTrash": "<svg aria-hidden=\"true\" class=\"pen-frame pen-dash \" viewBox=\"0 0 1136 118\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15.9 1.4 Q61.5 2.6 107.6 1.5 Q153.6 1.6 199.7 1.3 Q245.7 1.0 291.8 1.4 Q337.8 2.1 383.8 1.3 Q429.9 0.4 475.9 1.0 Q522.0 2.2 568.0 1.7 Q614.0 1.8 660.1 1.1 Q706.1 2.5 752.2 2.0 Q798.2 1.6 844.2 1.0 Q890.3 1.5 936.3 1.8 Q982.4 0.5 1028.4 1.1 Q1074.5 2.2 1120.5 1.4 Q1134.6 1.5 1134.5 15.5 Q1133.9 59.0 1135.0 102.5 Q1134.5 116.5 1120.5 116.5 Q1074.5 116.6 1028.4 116.9 Q982.4 116.6 936.3 116.3 Q890.3 116.8 844.2 116.7 Q798.2 116.9 752.2 116.8 Q706.1 116.6 660.1 116.0 Q614.0 116.6 568.0 116.9 Q522.0 116.5 475.9 116.4 Q429.9 116.5 383.8 116.7 Q337.8 117.1 291.8 116.5 Q245.7 116.1 199.7 116.9 Q153.6 116.2 107.6 116.9 Q61.5 116.5 15.5 116.9 Q1.5 116.5 1.5 102.5 Q1.5 59.0 1.5 15.5 Q1.5 1.5 17.5 1.7\" stroke-width=\"1.5\" stroke-dasharray=\"7 7\" vector-effect=\"non-scaling-stroke\"></path></svg>", "selFrame": "<svg aria-hidden=\"true\" class=\"pen-frame pen-draw pen-sel\" viewBox=\"0 0 117 188\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M18.3 1.8 Q38.0 1.7 58.5 1.9 Q79.0 2.0 99.5 1.8 Q115.3 1.5 115.5 17.5 Q116.5 94.0 115.6 170.5 Q115.5 186.5 99.5 186.5 Q79.0 186.6 58.5 186.4 Q38.0 186.0 17.5 186.9 Q1.5 186.5 1.5 170.5 Q0.5 94.0 1.4 17.5 Q1.5 1.5 19.5 1.2\" stroke-width=\"1.9\" vector-effect=\"non-scaling-stroke\"></path><path d=\"M18.2 1.5 Q38.0 2.0 58.5 1.0 Q79.0 2.3 99.5 1.4 Q115.6 1.5 115.5 17.5 Q114.7 94.0 115.1 170.5 Q115.5 186.5 99.5 186.5 Q79.0 185.5 58.5 186.7 Q38.0 187.1 17.5 186.0 Q1.5 186.5 1.5 170.5 Q1.9 94.0 1.6 17.5 Q1.5 1.5 19.5 1.5\" stroke-width=\"1.1\" opacity=\"0.4\" vector-effect=\"non-scaling-stroke\"></path></svg>", "ulLink": "<svg aria-hidden=\"true\" class=\"pen-ul\" viewBox=\"0 0 100 8\" preserveAspectRatio=\"none\" fill=\"none\" stroke-linecap=\"round\"><path class=\"pen-ul-ink\" d=\"M1 4.2 Q 25 3.1, 50 4.3 T 99 3.7\" stroke=\"#1D1D1F\" stroke-width=\"1.7\" pathLength=\"100\"></path></svg>", "ulLinkBase": "<svg aria-hidden=\"true\" class=\"pen-ul\" viewBox=\"0 0 100 8\" preserveAspectRatio=\"none\" fill=\"none\" stroke-linecap=\"round\"><path d=\"M1 4.2 Q 25 3.1, 50 4.3 T 99 3.7\" stroke=\"#C7C7CC\" stroke-width=\"1.3\" vector-effect=\"non-scaling-stroke\"></path><path class=\"pen-ul-ink\" d=\"M1 4.2 Q 25 3.1, 50 4.3 T 99 3.7\" stroke=\"#1D1D1F\" stroke-width=\"1.7\" pathLength=\"100\"></path></svg>", "ulLabel": "<svg aria-hidden=\"true\" class=\"pen-draw\" viewBox=\"0 0 100 8\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" style=\"position:absolute;left:-6%;bottom:-6px;width:112%;height:7px;overflow:visible;pointer-events:none\"><path d=\"M1 4.2 Q 25 3.1, 50 4.3 T 99 3.7\" stroke-width=\"1.8\" pathLength=\"100\"></path><path d=\"M2 3.6 Q 27 4.6, 52 3.8 T 98 4.4\" stroke-width=\"1.1\" opacity=\"0.4\" pathLength=\"100\"></path></svg>", "dotTodo": "<svg aria-hidden=\"true\" class=\"pen-draw\" width=\"14\" height=\"14\" viewBox=\"0 0 14 14\" fill=\"none\" stroke=\"#AEAEB2\" stroke-linecap=\"round\"><path d=\"M7.4 1.9 Q 12.1 2.2, 12.2 7 Q 12 11.9, 7 12.1 Q 2.1 11.8, 1.9 7.1 Q 2 2.6, 6.2 1.8 Q 7.6 1.7, 8.3 2.3\" stroke-width=\"1.6\" pathLength=\"100\"></path></svg>", "dotDone": "<svg aria-hidden=\"true\" class=\"pen-draw\" width=\"14\" height=\"14\" viewBox=\"0 0 14 14\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2.2 7.4 Q 3.6 8.6, 5.4 11.2 Q 8 5.8, 12.6 1.6\" stroke-width=\"2\" pathLength=\"100\"></path><path d=\"M2.6 7.1 Q 4 8.9, 5.6 10.8 Q 8.4 5.6, 12.2 2.2\" stroke-width=\"1.2\" opacity=\"0.4\" pathLength=\"100\"></path></svg>", "circle100": "<svg aria-hidden=\"true\" class=\"pen-draw pen-late\" viewBox=\"0 0 120 56\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" style=\"position:absolute;inset:-8px -12px;width:calc(100% + 24px);height:calc(100% + 16px);overflow:visible;pointer-events:none\"><path d=\"M64 4.6 Q 112 4, 116 27 Q 116 51, 60 52 Q 6 52.6, 4 29 Q 3.6 7, 52 4.4 Q 70 3.6, 82 7.8\" stroke-width=\"2.2\" pathLength=\"100\"></path><path d=\"M62 6 Q 110 6.2, 113.6 28 Q 113 49, 58 50 Q 8.4 50.4, 6.6 28 Q 7 9, 54 5.8\" stroke-width=\"1.2\" opacity=\"0.4\" pathLength=\"100\"></path></svg>", "spark": "<svg aria-hidden=\"true\" class=\"pen-draw pen-spark\" width=\"34\" height=\"34\" viewBox=\"0 0 34 34\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" style=\"position:absolute;right:-30px;top:-14px;overflow:visible;pointer-events:none\"><path d=\"M6 20 Q 4.6 14, 3.2 9.4\" stroke-width=\"2.4\" pathLength=\"100\"></path><path d=\"M12.6 16.4 Q 15.2 10.6, 18.4 5.6\" stroke-width=\"2.4\" pathLength=\"100\"></path><path d=\"M17.4 22.6 Q 23 20.6, 28.8 19.6\" stroke-width=\"2.4\" pathLength=\"100\"></path></svg>", "trackA": "M2 4.4Q30 3.2 62 4.3T124 3.9T170 4.5T198 3.8", "trackB": "M3 3.8Q34 4.9 66 3.9T128 4.4T172 3.7T197 4.3"};
       window.LL_PEN.bar = function (pct, small) {
@@ -11583,7 +11605,7 @@ ${isGuest ? `
           if (!span) return;
           span.querySelectorAll('.ink-stroke-svg').forEach(el => el.remove());
           const navId = btn.getAttribute('data-nav') || span.textContent.trim();
-          const shouldAnim = forceAnimate || navId !== __inkAnimState.nav;
+          const shouldAnim = (forceAnimate || navId !== __inkAnimState.nav) && window.llUserJustActed();
           __inkAnimState.nav = navId;
           const svg = makeStrokeSvg('ink-stroke-nav', shouldAnim);
           span.appendChild(svg);
@@ -11595,7 +11617,7 @@ ${isGuest ? `
           tab.querySelectorAll('.ink-stroke-svg').forEach(el => el.remove());
           const docId = tab.getAttribute('data-doc-tab') || tab.textContent.trim();
           const hasClose = Boolean(tab.querySelector('[data-doc-tab-close]'));
-          const shouldAnim = forceAnimate || viewChanged || docId !== __inkAnimState.docTab;
+          const shouldAnim = (forceAnimate || viewChanged || docId !== __inkAnimState.docTab) && window.llUserJustActed();
           __inkAnimState.docTab = docId;
           const svg = makeStrokeSvg('ink-stroke-tab', shouldAnim, hasClose ? '' : 'ink-stroke-tab-full');
           tab.appendChild(svg);
@@ -11608,7 +11630,7 @@ ${isGuest ? `
           const groupEl = btn.closest('.ink-seg') || btn.parentElement;
           const groupKey = groupEl ? (groupEl.getAttribute('aria-label') || groupEl.id || `${curViewKey}:seg${idx}`) : `${curViewKey}:o${idx}`;
           const btnKey = btn.id || btn.textContent.trim();
-          const shouldAnim = forceAnimate || viewChanged || __inkAnimState.ovals[groupKey] !== btnKey;
+          const shouldAnim = (forceAnimate || viewChanged || __inkAnimState.ovals[groupKey] !== btnKey) && window.llUserJustActed();
           __inkAnimState.ovals[groupKey] = btnKey;
           const svg = makeStrokeSvg('ink-stroke-oval', shouldAnim);
           btn.appendChild(svg);
@@ -11622,13 +11644,14 @@ ${isGuest ? `
           if (rect.width === 0 && rect.height === 0) return;
           svg.classList.remove('ink-frame-animate');
           void svg.getBoundingClientRect();
-          measureAndAnimate(svg, 'frame', true);
-          svg.classList.add('ink-frame-animate');
+          const animFrame = window.llUserJustActed();
+          measureAndAnimate(svg, 'frame', animFrame);
+          if (animFrame) svg.classList.add('ink-frame-animate');
           svg.dataset.inkFrameDone = '1';
         });
 
         // 5. Title doodles (doodle_studio, doodle_home_bang, doodle_library, doodle_settings)
-        if (viewChanged || forceAnimate) {
+        if ((viewChanged || forceAnimate) && window.llUserJustActed()) {
           root.querySelectorAll('h1 svg[aria-hidden="true"]').forEach(svg => {
             svg.classList.remove('ink-doodle-animate');
             void svg.getBoundingClientRect();
