@@ -6,6 +6,9 @@
   <title>LineLux — Dashboard</title>
   <link rel="preconnect" href="https://mnapprclxzbnylwjyrns.supabase.co" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <!-- start downloading both libraries while the page is still parsing -->
+  <link rel="preload" as="script" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" />
+  <link rel="preload" as="script" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -29,6 +32,23 @@
     .hidden { display: none !important; }
     .muted { color: var(--muted); }
 
+    /* ---------- pen layer (same strokes as the LineLux app: main line + faint ghost line, drawn in) ---------- */
+    @keyframes penDraw { from { stroke-dashoffset: 600; } to { stroke-dashoffset: 0; } }
+    .pen { position: absolute; pointer-events: none; overflow: visible; fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+    .pen path { stroke-dasharray: 600; stroke-dashoffset: 600; } /* long dash: works with non-scaling strokes */
+    .pen path + path { opacity: .4; }
+    .pen-oval { inset: -3px -5px; width: calc(100% + 10px); height: calc(100% + 6px); }
+    .pen-ul { left: -4%; bottom: 3px; width: 108%; height: 7px; }
+    .on > .pen path, .pen.show path { animation: penDraw .42s cubic-bezier(.55,.05,.3,1) forwards; }
+    .on > .pen path + path, .pen.show path + path { animation-delay: .07s; }
+    .pen-hover-ul { position: relative; }
+    .pen-hover-ul:hover > .pen path, .pen-hover-ul:focus-visible > .pen path { animation: penDraw .38s cubic-bezier(.55,.05,.3,1) forwards; }
+    @media (prefers-reduced-motion: reduce) {
+      .on > .pen path, .pen.show path, .pen-hover-ul:hover > .pen path { animation: none; stroke-dashoffset: 0; }
+      .ptrack .ink { transition: none !important; }
+    }
+    :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
+
     /* header */
     header { position: sticky; top: 0; z-index: 30; background: rgba(250,250,250,.92); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--line); }
     .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; padding-bottom: 6px; flex-wrap: wrap; }
@@ -41,21 +61,22 @@
     .dot.busy { animation: pulse 1s ease-in-out infinite; }
     @keyframes pulse { 50% { opacity: .3; } }
     .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .seg { display: inline-flex; background: #EFEFF2; border-radius: 9px; padding: 2px; }
-    .seg button { font-size: 12px; padding: 5px 10px; border-radius: 7px; color: var(--muted-2); }
-    .seg button.on { background: var(--surface); color: var(--ink); font-weight: 500; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    .seg { display: inline-flex; gap: 4px; padding: 2px 4px; }
+    .seg button { position: relative; font-size: 12px; padding: 5px 10px; border-radius: 7px; color: var(--muted-2); }
+    .seg button:hover { color: var(--ink); }
+    .seg button.on { color: var(--ink); font-weight: 600; }
     .btn { height: 32px; padding: 0 12px; border-radius: 9px; font-size: 12px; font-weight: 500; border: 1px solid var(--line); background: var(--surface); display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
     .btn:hover { border-color: #D2D2D7; }
     .btn-dark { background: var(--ink); color: #fff; border-color: var(--ink); }
     .btn-dark:hover { background: #000; border-color: #000; }
     .icon-btn { width: 32px; padding: 0; }
-    .icon-btn svg { width: 15px; height: 15px; }
+    .icon-btn svg { width: 16px; height: 16px; }
     .spin svg { animation: spin .8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
     .tabs { display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none; }
     .tabs::-webkit-scrollbar { display: none; }
-    .tabs button { font-size: 13px; color: var(--muted); padding: 10px 0 11px; border-bottom: 2px solid transparent; white-space: nowrap; }
-    .tabs button.on { color: var(--ink); font-weight: 500; border-bottom-color: var(--ink); }
+    .tabs button { position: relative; font-size: 13px; color: var(--muted); padding: 10px 0 13px; white-space: nowrap; }
+    .tabs button.on { color: var(--ink); font-weight: 600; }
     .tabs button:hover { color: var(--ink); }
 
     main.wrap { flex: 1; padding-top: 24px; padding-bottom: 48px; }
@@ -64,11 +85,13 @@
     .card-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
     .title { font-size: 13px; font-weight: 600; margin: 0; }
     .grid { display: grid; gap: 16px; }
+    .g5 { grid-template-columns: repeat(5, minmax(0,1fr)); }
     .g4 { grid-template-columns: repeat(4, minmax(0,1fr)); }
     .g3 { grid-template-columns: repeat(3, minmax(0,1fr)); }
     .g2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
     .g-2-1 { grid-template-columns: minmax(0,2fr) minmax(0,1fr); }
-    @media (max-width: 960px) { .g4 { grid-template-columns: repeat(2, minmax(0,1fr)); } .g3, .g2, .g-2-1 { grid-template-columns: minmax(0,1fr); } }
+    @media (max-width: 1100px) { .g5 { grid-template-columns: repeat(3, minmax(0,1fr)); } }
+    @media (max-width: 960px) { .g4, .g5 { grid-template-columns: repeat(2, minmax(0,1fr)); } .g3, .g2, .g-2-1 { grid-template-columns: minmax(0,1fr); } }
     @media (max-width: 520px) { .wrap { padding: 0 16px; } .stat .v { font-size: 20px; } .big { font-size: 34px; } }
 
     /* revenue hero */
@@ -85,22 +108,28 @@
     .stat .v { font-size: 24px; font-weight: 600; letter-spacing: -.01em; margin-top: 6px; }
     .stat .s { font-size: 12px; color: var(--muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+    .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
     .legend span { display: inline-flex; align-items: center; gap: 6px; }
-    .legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .legend i { width: 14px; height: 0; border-top: 2px solid; display: inline-block; border-radius: 2px; }
+    .legend i.dash { border-top-style: dashed; }
     .tag { font-size: 12px; color: var(--muted); }
 
-    /* funnel */
+    /* funnel + package bars: pen tracks */
     .fn-row + .fn-row { margin-top: 12px; }
-    .fn-top { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; margin-bottom: 6px; }
+    .fn-top { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; margin-bottom: 4px; }
     .fn-top b { font-weight: 600; }
-    .track { height: 6px; background: var(--line-2); border-radius: 99px; overflow: hidden; }
-    .track > div { height: 100%; background: var(--ink); border-radius: 99px; transition: width .4s ease; }
+    .ptrack { position: relative; height: 9px; }
+    .ptrack svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; }
+    .ptrack .base path { stroke: #E5E5EA; stroke-width: 2.6; }
+    .ptrack .ink { stroke: var(--ink); transition: clip-path .55s cubic-bezier(.55,.05,.3,1); }
+    .ptrack .ink path { stroke-width: 2; }
+    .ptrack .ink path + path { stroke-width: 1.1; opacity: .4; }
+    .ptrack.sm { height: 7px; margin-top: 6px; }
+    .ptrack.sm .ink path { stroke-width: 1.7; }
 
     /* package list */
     .pk-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 16px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line-2); font-size: 13px; }
     .pk-row:first-child { border-top: 0; padding-top: 0; }
-    .pk-row .track { margin-top: 7px; height: 4px; }
     .pk-total { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 12px; font-weight: 600; }
 
     /* tables */
@@ -120,9 +149,10 @@
     .inp { height: 34px; padding: 0 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); outline: none; font-size: 12px; min-width: 0; }
     .inp:focus { border-color: var(--ink); }
     .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
-    .chips button { font-size: 12px; padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted-2); }
-    .chips button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; padding: 2px 4px; }
+    .chips button { position: relative; font-size: 12px; padding: 5px 11px; border-radius: 99px; color: var(--muted-2); }
+    .chips button:hover { color: var(--ink); }
+    .chips button.on { color: var(--ink); font-weight: 600; }
     .form { display: grid; grid-template-columns: 2fr 1.2fr 1.6fr auto; gap: 10px; align-items: end; }
     @media (max-width: 960px) { .form { grid-template-columns: minmax(0,1fr); } }
     .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 5px; }
@@ -136,21 +166,20 @@
 
     .banner { display: flex; justify-content: space-between; gap: 12px; align-items: center; font-size: 12px; background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-bottom: 16px; color: #424245; }
 
-    .sk { color: transparent !important; background: linear-gradient(90deg, #F1F1F4 25%, #F7F7F9 50%, #F1F1F4 75%); background-size: 200% 100%; animation: sk 1.2s linear infinite; border-radius: 6px; }
     @keyframes sk { to { background-position: -200% 0; } }
-
     .loading .num *, .loading .stat .s * { color: transparent !important; }
     .loading .num, .loading .stat .v, .loading .stat .s { color: transparent !important; background: linear-gradient(90deg, #F1F1F4 25%, #F7F7F9 50%, #F1F1F4 75%); background-size: 200% 100%; animation: sk 1.2s linear infinite; border-radius: 6px; }
     .loading canvas { visibility: hidden; }
-    .loading .track > div { width: 0 !important; }
+    .loading .ptrack .ink { clip-path: inset(-4px 100% -4px 0) !important; }
     body[data-view="boot"] #appView, body[data-view="boot"] #loginView,
     body[data-view="login"] #appView, body[data-view="app"] #loginView, body[data-view="app"] #bootView,
     body[data-view="login"] #bootView { display: none !important; }
     #appView { display: flex; flex-direction: column; min-height: 100vh; }
     .center { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
     .login-card { width: 100%; max-width: 340px; text-align: center; }
-    .login-card .logo { font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
-    .login-card .msg { font-size: 13px; color: var(--muted); margin: 8px 0 28px; line-height: 1.6; min-height: 21px; }
+    .login-card .logo { position: relative; display: inline-block; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+    .login-card .logo .pen-ul { bottom: -6px; }
+    .login-card .msg { font-size: 13px; color: var(--muted); margin: 12px 0 28px; line-height: 1.6; min-height: 21px; }
     .login-card .btn { width: 100%; height: 44px; font-size: 14px; border-radius: 12px; }
     .login-card .btn + .btn { margin-top: 10px; }
     .login-card .btn svg { width: 16px; height: 16px; }
@@ -163,7 +192,7 @@
 
   <div id="loginView" class="center">
     <div class="login-card">
-      <div class="logo">LineLux</div>
+      <div class="logo">LineLux<svg class="pen pen-ul show" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path pathLength="100" stroke-width="1.9" d="M1 4.2 Q 25 3.1, 50 4.3 T 99 3.7"/><path pathLength="100" stroke-width="1.1" d="M2 3.6 Q 27 4.6, 52 3.8 T 98 4.4"/></svg></div>
       <p class="msg" id="loginMsg">Dashboard สำหรับแอดมิน</p>
       <button type="button" id="btnLogin" class="btn btn-dark">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3Z"/><path fill="#fff" opacity=".85" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22Z"/><path fill="#fff" opacity=".7" d="M6.4 14a6 6 0 0 1 0-3.9V7.5H3.1a10 10 0 0 0 0 9.1L6.4 14Z"/><path fill="#fff" opacity=".55" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5L6.4 10C7.2 7.7 9.4 6 12 6Z"/></svg>
@@ -181,19 +210,19 @@
         <span class="status"><span id="liveDot" class="dot"></span><span id="statusText"></span></span>
       </div>
       <div class="actions">
-        <div class="seg" id="rangeGroup">
+        <div class="seg" id="rangeGroup" data-pen="oval">
           <button type="button" data-days="7">7 วัน</button>
           <button type="button" data-days="30" class="on">30 วัน</button>
           <button type="button" data-days="90">90 วัน</button>
           <button type="button" data-days="0">ทั้งหมด</button>
         </div>
         <button type="button" id="btnRefresh" class="btn icon-btn" title="รีเฟรช" aria-label="รีเฟรช">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke-width="1.9" d="M20.6 12.4 Q 20.4 19.8, 12.2 20.5 Q 4.2 20.3, 3.6 12.1 Q 3.9 4.1, 12 3.5 Q 16.4 3.6, 19.2 7.1"/><path stroke-width="1.9" d="M20.2 3.4 Q 20.4 5.8, 19.6 7.8 Q 17.4 8.1, 15.2 7.6"/><path stroke-width="1.2" opacity=".4" d="M20.2 12.8 Q 19.8 19.4, 12 20.1 Q 4.6 19.8, 4 12.3 Q 4.4 4.6, 12.2 3.9 Q 16.2 4.1, 18.8 7.4"/></svg>
         </button>
         <button type="button" id="btnAuth" class="btn">ออกจากระบบ</button>
       </div>
     </div>
-    <nav class="wrap tabs" id="tabBar">
+    <nav class="wrap tabs" id="tabBar" data-pen="ul">
       <button type="button" data-tab="overview" class="on">ภาพรวม</button>
       <button type="button" data-tab="revenue">รายได้</button>
       <button type="button" data-tab="users">ผู้ใช้</button>
@@ -223,13 +252,13 @@
         <div class="chart-box"><canvas id="chartRevenueDaily"></canvas></div>
       </div>
 
-      <div class="grid g4" id="kpiGrid"></div>
+      <div class="grid g5" id="kpiGrid"></div>
 
       <div class="grid g-2-1">
         <div class="card">
           <div class="card-h">
-            <h2 class="title">ผู้ใช้รายวัน</h2>
-            <div class="legend"><span><i style="background:#1D1D1F"></i>ใหม่</span><span><i style="background:#AEAEB2"></i>Active</span></div>
+            <h2 class="title">ผู้เข้าชมและผู้ใช้รายวัน</h2>
+            <div class="legend"><span><i class="dash" style="border-color:#8E8E93"></i>ผู้เข้าชม</span><span><i style="border-color:#1D1D1F"></i>สมัครใหม่</span><span><i style="border-color:#C7C7CC"></i>Active</span></div>
           </div>
           <div class="chart-box"><canvas id="chartUsersDaily"></canvas></div>
         </div>
@@ -280,8 +309,8 @@
         <div class="card-h">
           <h2 class="title">ผู้ใช้ <span class="muted num" id="userTableMeta" style="font-weight:400"></span></h2>
           <div class="toolbar">
-            <input id="userSearch" type="search" placeholder="ค้นหาอีเมล ชื่อ หรือโค้ด" class="inp" style="width:220px" />
-            <select id="userSort" class="inp">
+            <input id="userSearch" type="search" placeholder="ค้นหาอีเมล ชื่อ หรือโค้ด" aria-label="ค้นหาผู้ใช้" class="inp" style="width:220px" />
+            <select id="userSort" class="inp" aria-label="เรียงลำดับ">
               <option value="newest">สมัครล่าสุด</option>
               <option value="oldest">เก่าสุด (#1)</option>
               <option value="fonts">ฟอนต์มากสุด</option>
@@ -292,7 +321,7 @@
             <button type="button" id="btnExportUsersCsv" class="btn">CSV</button>
           </div>
         </div>
-        <div class="chips" id="userFilterPills">
+        <div class="chips" id="userFilterPills" data-pen="oval">
           <button type="button" data-ufilter="all" class="on">ทั้งหมด</button>
           <button type="button" data-ufilter="active_creators">สร้างฟอนต์แล้ว</button>
           <button type="button" data-ufilter="paid">จ่ายแล้ว</button>
@@ -362,17 +391,19 @@
     (function () {
       const SUPA_URL = 'https://mnapprclxzbnylwjyrns.supabase.co';
       const SUPA_ANON = 'sb_publishable_PQ7f3J0CCFm5MGyiP-F5sQ_pZkMmqBM';
+      const SUPA_STORAGE_KEY = 'sb-mnapprclxzbnylwjyrns-auth-token'; // where supabase-js keeps the session
       const ADMIN_EMAILS = ['chinawon.m@ku.th'];
       const LIB_SUPABASE = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
       const LIB_CHART = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
       const RT_TOPIC = 'admin-dashboard';
       const POLL_MS = 60000;          // safety refresh while the tab is open
-      const CACHE_KEY = 'lldash:v2:';  // aggregates only; no per-user data is cached
+      const CACHE_KEY = 'lldash:v3:';  // aggregates only; no per-user data is cached
 
       let supa = null, currentUser = null, isLiveMode = false;
+      let fastToken = null;            // access token read straight from storage, used before supabase-js has loaded
       let activeTab = 'overview', selectedDays = 30;
       let userFilter = 'all', userSort = 'newest', userSearch = '';
-      let dashboardData = null, usersData = [], charts = {};
+      let dashboardData = null, visitorsData = null, visitorsMissing = false, usersData = [], charts = {};
       let lastUpdated = null, isStale = false;
 
       // ---------- helpers ----------
@@ -425,16 +456,58 @@
       }
       function rangeLabel(d) { return d > 0 ? `${d} วันล่าสุด` : 'ทั้งหมด'; }
 
+      // ---------- pen marks ----------
+      const PEN_OVAL = '<svg class="pen pen-oval" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="100" stroke-width="1.8" vector-effect="non-scaling-stroke" d="M54 2.6 Q 96 2.4, 97.6 19 Q 97.2 37.4, 50 37.8 Q 3.2 37.6, 2.4 20.4 Q 2.8 3.4, 44 2.8 Q 58 2.4, 66 4.6"/><path pathLength="100" stroke-width="1" vector-effect="non-scaling-stroke" d="M52 4 Q 94.6 4.2, 95.8 20 Q 95 36, 48 36.2 Q 4.8 35.8, 4.2 19.6 Q 5 4.6, 46 4"/></svg>';
+      const PEN_UL = '<svg class="pen pen-ul" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path pathLength="100" stroke-width="2" vector-effect="non-scaling-stroke" d="M1 4.2 Q 25 3.1, 50 4.3 T 99 3.7"/><path pathLength="100" stroke-width="1.1" vector-effect="non-scaling-stroke" d="M2 3.6 Q 27 4.6, 52 3.8 T 98 4.4"/></svg>';
+      function addPens() {
+        document.querySelectorAll('[data-pen]').forEach(group => {
+          const mark = group.getAttribute('data-pen') === 'ul' ? PEN_UL : PEN_OVAL;
+          group.querySelectorAll(':scope > button').forEach(b => { if (!b.querySelector('.pen')) b.insertAdjacentHTML('beforeend', mark); });
+        });
+      }
+      const TRACK_A = 'M2 4.4Q30 3.2 62 4.3T124 3.9T170 4.5T198 3.8', TRACK_B = 'M3 3.8Q34 4.9 66 3.9T128 4.4T172 3.7T197 4.3';
+      function penTrack(pct, small) {
+        const rest = Math.max(0, Math.min(100, 100 - pct)).toFixed(1);
+        return `<div class="ptrack${small ? ' sm' : ''}"><svg class="base" viewBox="0 0 200 8" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="${TRACK_A}"/></svg>`
+          + `<svg class="ink" viewBox="0 0 200 8" preserveAspectRatio="none" aria-hidden="true" style="clip-path:inset(-4px ${rest}% -4px 0)"><path vector-effect="non-scaling-stroke" d="${TRACK_A}"/><path vector-effect="non-scaling-stroke" d="${TRACK_B}"/></svg></div>`;
+      }
+
       // ---------- cache (aggregates only) ----------
       function cacheGet(days) {
         try { const v = JSON.parse(localStorage.getItem(CACHE_KEY + 'sum:' + days) || 'null'); return v && v.data ? v : null; } catch (_) { return null; }
       }
-      function cacheSet(days, data) {
-        try { localStorage.setItem(CACHE_KEY + 'sum:' + days, JSON.stringify({ t: Date.now(), data })); localStorage.setItem(CACHE_KEY + 'mode', 'live'); } catch (_) {}
+      function cacheSet(days, data, visitors) {
+        try { localStorage.setItem(CACHE_KEY + 'sum:' + days, JSON.stringify({ t: Date.now(), data, visitors: visitors || null })); localStorage.setItem(CACHE_KEY + 'mode', 'live'); } catch (_) {}
       }
       function cacheClear() {
-        try { Object.keys(localStorage).filter(k => k.startsWith(CACHE_KEY)).forEach(k => localStorage.removeItem(k)); } catch (_) {}
+        try { Object.keys(localStorage).filter(k => k.startsWith(CACHE_KEY) || k.startsWith('lldash:v2:')).forEach(k => localStorage.removeItem(k)); } catch (_) {}
       }
+
+      // ---------- RPC: works before supabase-js has loaded ----------
+      function readStoredSession() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(SUPA_STORAGE_KEY) || 'null');
+          const s = raw && (raw.currentSession || raw);
+          if (!s || !s.access_token || !s.user) return null;
+          if (!s.expires_at || s.expires_at * 1000 < Date.now() + 30000) return null; // let supabase-js refresh it
+          return s;
+        } catch (_) { return null; }
+      }
+      async function rpc(name, args) {
+        if (supa) return supa.rpc(name, args);
+        if (!fastToken) return { data: null, error: { message: 'not signed in' } };
+        try {
+          const r = await fetch(`${SUPA_URL}/rest/v1/rpc/${name}`, {
+            method: 'POST',
+            headers: { apikey: SUPA_ANON, Authorization: 'Bearer ' + fastToken, 'Content-Type': 'application/json' },
+            body: JSON.stringify(args || {})
+          });
+          const body = await r.json().catch(() => null);
+          if (!r.ok) return { data: null, error: Object.assign({ message: (body && body.message) || ('HTTP ' + r.status) }, body || {}) };
+          return { data: body, error: null };
+        } catch (e) { return { data: null, error: { message: e.message || String(e) } }; }
+      }
+      const isMissingFn = err => !!err && (err.code === 'PGRST202' || err.code === '42883' || /Could not find the function|does not exist/i.test(err.message || ''));
 
       // ---------- charts ----------
       const GRID = '#F3F3F6', TICK = '#86868B';
@@ -471,6 +544,8 @@
         const t = bkkToday(), row = (series || []).find(r => r.day === t);
         return row ? row.revenue_thb || 0 : 0;
       }
+      // real visitor count from site_visits; null when the tracking SQL is not installed yet
+      function visitorCount() { return visitorsData && visitorsData.visitors != null ? Number(visitorsData.visitors) : null; }
 
       function renderOverview(d) {
         const k = d.kpis || {}, series = d.daily_series || [];
@@ -481,7 +556,11 @@
         $('revPaid').textContent = fmtNum(k.paid_users) + ' คน';
         $('revArppu').textContent = fmtBaht(k.arppu_thb);
 
+        const vc = visitorCount();
+        const signupRate = vc > 0 ? ` · สมัคร ${((Number(k.new_users || 0) / vc) * 100).toFixed(1)}%` : '';
         $('kpiGrid').innerHTML = [
+          stat('ผู้เข้าชม ' + rangeLabel(selectedDays), vc == null ? '—' : fmtNum(vc),
+               vc == null ? (visitorsMissing ? 'ยังไม่ได้ติดตั้งตัวนับ' : 'กำลังโหลด…') : `วันนี้ ${fmtNum(visitorsData.visitors_today)}${signupRate}`),
           stat('ผู้ใช้ทั้งหมด', fmtNum(k.total_users), `+${fmtNum(k.new_users)} ใหม่`),
           stat('Active วันนี้', fmtNum(k.dau_today), `7 วัน ${fmtNum(k.wau_7d)}`),
           stat('Conversion', `${Number(k.conversion_pct || 0).toFixed(1)}%`, `จ่ายแล้ว ${fmtNum(k.paid_users)} คน`),
@@ -494,28 +573,36 @@
           data: { labels, datasets: [{ label: 'รายได้', data: series.map(r => r.revenue_thb || 0), backgroundColor: '#1D1D1F', borderRadius: 4, maxBarThickness: 18 }] },
           options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => fmtBaht(c.parsed.y) } } }, scales: axes() }
         });
+        const vByDay = {};
+        ((visitorsData && visitorsData.daily) || []).forEach(r => { vByDay[String(r.day).slice(0, 10)] = Number(r.visitors) || 0; });
+        const sets = [
+          { label: 'สมัครใหม่', data: series.map(r => r.new_users || 0), borderColor: '#1D1D1F', backgroundColor: 'rgba(29,29,31,.06)', borderWidth: 2, tension: .35, fill: true, pointRadius: 0, pointHoverRadius: 4 },
+          { label: 'Active', data: series.map(r => r.active_users || 0), borderColor: '#C7C7CC', borderWidth: 2, tension: .35, pointRadius: 0, pointHoverRadius: 4 }
+        ];
+        if (visitorsData) sets.unshift({ label: 'ผู้เข้าชม', data: series.map(r => vByDay[r.day] || 0), borderColor: '#8E8E93', borderDash: [5, 4], borderWidth: 2, tension: .35, pointRadius: 0, pointHoverRadius: 4 });
         putChart('usersDaily', 'chartUsersDaily', {
           type: 'line',
-          data: { labels, datasets: [
-            { label: 'ใหม่', data: series.map(r => r.new_users || 0), borderColor: '#1D1D1F', backgroundColor: 'rgba(29,29,31,.06)', borderWidth: 2, tension: .35, fill: true, pointRadius: 0, pointHoverRadius: 4 },
-            { label: 'Active', data: series.map(r => r.active_users || 0), borderColor: '#AEAEB2', borderWidth: 2, tension: .35, pointRadius: 0, pointHoverRadius: 4 }
-          ] },
+          data: { labels, datasets: sets },
           options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false } }, scales: axes() }
         });
 
         const f = d.funnel || {};
+        // the summary's own "visitors" equals sign-ups (it only sees signed-in users); use the real count from site_visits
         const steps = [
-          ['เข้าชมเว็บ', f.visitors], ['สมัคร', f.signups], ['เริ่มสร้างฟอนต์', f.font_creators],
+          ['เข้าชมเว็บ', vc], ['สมัคร', f.signups], ['เริ่มสร้างฟอนต์', f.font_creators],
           ['ฟอนต์แรกครบ', f.first_font_completed], ['เปิดหน้าแพ็กเกจ', f.billing_opened],
           ['ไป Checkout', f.checkout_started], ['จ่ายสำเร็จ', f.paid_users]
-        ].map(([label, c]) => ({ label, count: Number(c) || 0 }));
-        const maxVal = Math.max(1, ...steps.map(s => s.count));
-        $('funnelSummaryTag').textContent = steps[1].count > 0 ? `สมัคร → จ่าย ${((steps[6].count / steps[1].count) * 100).toFixed(1)}%` : '';
+        ].map(([label, c]) => ({ label, count: c == null ? null : (Number(c) || 0) }));
+        const maxVal = Math.max(1, ...steps.map(s => s.count || 0));
+        const visitTxt = vc > 0 ? `เข้าชม → จ่าย ${((steps[6].count / vc) * 100).toFixed(2)}%` : '';
+        const signTxt = steps[1].count > 0 ? `สมัคร → จ่าย ${((steps[6].count / steps[1].count) * 100).toFixed(1)}%` : '';
+        $('funnelSummaryTag').textContent = visitTxt || signTxt;
         $('funnelContainer').innerHTML = steps.map((s, i) => {
           const prev = i > 0 ? steps[i - 1].count : 0;
-          const rate = i > 0 && prev > 0 ? `${((s.count / prev) * 100).toFixed(0)}%` : '';
-          return `<div class="fn-row"><div class="fn-top"><span>${esc(s.label)}</span><span class="num"><b>${fmtNum(s.count)}</b>${rate ? ` <span class="muted">· ${rate}</span>` : ''}</span></div>
-            <div class="track"><div style="width:${Math.max(1.5, (s.count / maxVal) * 100)}%"></div></div></div>`;
+          const rate = i > 0 && prev > 0 && s.count != null ? `${((s.count / prev) * 100).toFixed(0)}%` : '';
+          const val = s.count == null ? `<span class="muted">${visitorsMissing ? 'ยังไม่ได้ติดตั้ง' : '…'}</span>` : `<b>${fmtNum(s.count)}</b>`;
+          return `<div class="fn-row"><div class="fn-top"><span>${esc(s.label)}</span><span class="num">${val}${rate ? ` <span class="muted">· ${rate}</span>` : ''}</span></div>
+            ${penTrack(s.count == null ? 0 : Math.max(1.5, (s.count / maxVal) * 100))}</div>`;
         }).join('');
       }
 
@@ -533,7 +620,7 @@
         const sumOrd = packs.reduce((s, p) => s + (Number(p.orders) || 0), 0);
         $('packageList').innerHTML = packs.length ? packs.map(p => {
           const share = sumRev > 0 ? (p.revenue_thb || 0) / sumRev * 100 : 0;
-          return `<div class="pk-row"><div><div>${esc(p.label || p.package_id)}</div><div class="track"><div style="width:${Math.max(1, share)}%"></div></div></div>
+          return `<div class="pk-row"><div><div>${esc(p.label || p.package_id)}</div>${penTrack(Math.max(1, share), true)}</div>
             <span class="muted num">${fmtNum(p.orders)} ออเดอร์</span><b class="num" style="font-weight:600">${fmtBaht(p.revenue_thb)}</b></div>`;
         }).join('') + `<div class="pk-row pk-total"><span>รวม</span><span class="num">${fmtNum(sumOrd)} ออเดอร์</span><span class="num">${fmtBaht(sumRev)}</span></div>`
           : '<div class="empty">ยังไม่มียอดขาย</div>';
@@ -547,10 +634,10 @@
             <td class="r num"><b>${m.views > 0 ? ((m.clicks / m.views) * 100).toFixed(1) + '%' : '—'}</b></td></tr>`).join('')
           : '<tr><td colspan="5" class="empty">ยังไม่มีข้อมูล</td></tr>';
 
-        const usersReady = usersLoadedLive;
-        const setCount = (id, n) => { const el = $(id); el.textContent = usersReady ? fmtNum(n) + ' คน' : 'กำลังโหลด…'; };
-        setCount('crmOptInCount', isLiveMode && k.marketing_opt_in_count != null ? k.marketing_opt_in_count : usersData.filter(u => u.marketing_opt_in).length);
-        if (isLiveMode && k.marketing_opt_in_count != null) $('crmOptInCount').textContent = fmtNum(k.marketing_opt_in_count) + ' คน';
+        // opt-in count comes with the summary; the other two need the user list (loaded only for this tab)
+        if (k.marketing_opt_in_count != null) $('crmOptInCount').textContent = fmtNum(k.marketing_opt_in_count) + ' คน';
+        else $('crmOptInCount').textContent = usersLoadedLive ? fmtNum(usersData.filter(u => u.marketing_opt_in).length) + ' คน' : 'กำลังโหลด…';
+        const setCount = (id, n) => { $(id).textContent = usersLoadedLive ? fmtNum(n) + ' คน' : 'กำลังโหลด…'; };
         setCount('crmExpiringCount', usersData.filter(u => !u.is_lifetime && u.user_number >= 1 && u.user_number <= 1000 && !(Number(u.total_spent_thb) > 0)).length);
         setCount('crmPaywallCount', usersData.filter(u => !u.is_lifetime && Number(u.blocked_exports_count) > 0).length);
       }
@@ -671,14 +758,17 @@
 
       // ---------- data loading ----------
       let inFlight = false, pending = false, usersLoadedLive = false, usersInFlight = null;
+      const canQuery = () => isLiveMode && (supa || fastToken);
+      const tabNeedsUsers = () => activeTab === 'users' || activeTab === 'revenue';
 
+      // the 300-row user list is the heaviest query: load it only when a tab that shows it is open
       async function ensureUsersLoaded(force) {
-        if (!isLiveMode || !supa) return;
+        if (!canQuery()) return;
         if (usersLoadedLive && !force) return;
         if (usersInFlight) return usersInFlight;
         usersInFlight = (async () => {
           try {
-            const { data, error } = await supa.rpc('admin_dashboard_users', { p_search: '', p_sort: 'newest', p_filter: 'all', p_limit: 300 });
+            const { data, error } = await rpc('admin_dashboard_users', { p_search: '', p_sort: 'newest', p_filter: 'all', p_limit: 300 });
             if (error) throw error;
             usersData = Array.isArray(data) ? data : [];
             usersLoadedLive = true;
@@ -691,25 +781,36 @@
         return usersInFlight;
       }
 
+      async function loadVisitors(days) {
+        if (visitorsMissing) return;
+        const { data, error } = await rpc('admin_dashboard_visitors', { p_days: days });
+        if (days !== selectedDays) return;
+        if (error) {
+          if (isMissingFn(error)) { visitorsMissing = true; showBanner('ยังนับผู้เข้าชมไม่ได้: รันไฟล์ visitors.sql ใน Supabase และใส่โค้ดนับผู้เข้าชมในหน้าเว็บหลักก่อน'); }
+          return;
+        }
+        visitorsData = data || null;
+        if (dashboardData) { cacheSet(days, dashboardData, visitorsData); if (activeTab === 'overview') renderOverview(dashboardData); }
+      }
+
       async function loadData(opts) {
         opts = opts || {};
         if (inFlight) { pending = true; return; }
+        if (!canQuery()) return;
         inFlight = true; setBusy(true);
         try {
-          if (!isLiveMode || !supa) return;
-          {
-            // users list runs at the same time as the summary, not after it
-            ensureUsersLoaded(!!opts.forceUsers || !!opts.quiet);
-            const days = selectedDays;
-            const { data, error } = await supa.rpc('admin_dashboard_summary', { p_days: days });
-            if (error) throw error;
-            if (days !== selectedDays) { pending = true; return; }
-            dashboardData = data || dashboardData;
-            lastUpdated = new Date(); isStale = false;
-            cacheSet(days, dashboardData);
-            hideBanner(); setLoading(false);
-            renderActiveTab();
-          }
+          const days = selectedDays;
+          if (tabNeedsUsers() || opts.forceUsers) ensureUsersLoaded(!!opts.forceUsers || (!!opts.quiet && usersLoadedLive));
+          const visitorsP = loadVisitors(days); // runs alongside the summary
+          const { data, error } = await rpc('admin_dashboard_summary', { p_days: days });
+          if (error) throw error;
+          if (days !== selectedDays) { pending = true; return; }
+          dashboardData = data || dashboardData;
+          lastUpdated = new Date(); isStale = false;
+          cacheSet(days, dashboardData, visitorsData);
+          hideBannerUnlessVisitors(); setLoading(false);
+          renderActiveTab();
+          visitorsP.catch(() => {});
         } catch (err) {
           const msg = err && err.message ? err.message : String(err);
           showBanner((dashboardData ? 'อัปเดตไม่สำเร็จ แสดงข้อมูลล่าสุดที่มี' : 'โหลดข้อมูลไม่สำเร็จ กดรีเฟรชเพื่อลองอีกครั้ง') + ' (' + msg + ')');
@@ -718,6 +819,7 @@
           if (pending) { pending = false; loadData({ quiet: true }); }
         }
       }
+      function hideBannerUnlessVisitors() { if (!visitorsMissing) hideBanner(); }
 
       // ---------- realtime ----------
       let rtChannel = null, rtDebounce = null, pollTimer = null;
@@ -763,11 +865,12 @@
       }
       function clearData() {
         stopRealtime(); cacheClear();
-        dashboardData = null; usersData = []; usersLoadedLive = false; lastUpdated = null; isStale = false;
+        dashboardData = null; visitorsData = null; usersData = []; usersLoadedLive = false; lastUpdated = null; isStale = false; fastToken = null;
       }
+      const isAdmin = u => Boolean(u && ADMIN_EMAILS.includes((u.email || '').toLowerCase()));
       function applySession(session) {
         currentUser = session ? session.user : null;
-        isLiveMode = Boolean(currentUser && ADMIN_EMAILS.includes((currentUser.email || '').toLowerCase()));
+        isLiveMode = isAdmin(currentUser);
         if (isLiveMode) { setView('app'); updateStatus(); return; }
         clearData();
         if (currentUser) showLogin(`บัญชี ${currentUser.email || ''} ไม่มีสิทธิ์เข้าดู Dashboard`, true);
@@ -790,9 +893,9 @@
         showToast(`ดาวน์โหลด ${rows.length} แถว`);
       }
       async function exportCrmSegment(segment) {
-        if (!isLiveMode || !supa) return;
+        if (!canQuery()) return;
         try {
-          const { data, error } = await supa.rpc('admin_dashboard_users', { p_search: '', p_sort: 'newest', p_filter: segment, p_limit: 5000 });
+          const { data, error } = await rpc('admin_dashboard_users', { p_search: '', p_sort: 'newest', p_filter: segment, p_limit: 5000 });
           if (error) throw error;
           downloadCsv(`linelux_${segment}_${bkkToday()}.csv`, Array.isArray(data) ? data : []);
         } catch (e) { showToast('ดาวน์โหลดไม่สำเร็จ: ' + (e.message || e)); }
@@ -804,9 +907,9 @@
         const label = $('campLabel').value.trim(), platform = $('campPlatform').value;
         const code = $('campCode').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
         if (!label || !code) { showToast('กรอกชื่อและโค้ดก่อน'); return; }
-        if (!isLiveMode || !supa) return;
+        if (!canQuery()) return;
         try {
-          const { error } = await supa.rpc('admin_campaign_upsert', { p_code: code, p_label: label, p_platform: platform, p_notes: '' });
+          const { error } = await rpc('admin_campaign_upsert', { p_code: code, p_label: label, p_platform: platform, p_notes: '' });
           if (error) throw error;
           await loadData({ quiet: true });
         } catch (err) { showToast('สร้างลิงก์ไม่สำเร็จ: ' + (err.message || err)); return; }
@@ -814,37 +917,38 @@
         copyText(`${getBaseUrl()}?c=${encodeURIComponent(code)}`);
       }
       async function handleDeleteCampaign(code) {
-        if (!code) return;
-        if (!isLiveMode || !supa) return;
+        if (!code || !canQuery()) return;
         try {
-          const { error } = await supa.rpc('admin_campaign_delete', { p_code: code });
+          const { error } = await rpc('admin_campaign_delete', { p_code: code });
           if (error) throw error;
           await loadData({ quiet: true }); showToast(`ลบ ${code} แล้ว`);
         } catch (err) { showToast('ลบไม่สำเร็จ: ' + (err.message || err)); }
       }
 
       // ---------- events ----------
+      addPens();
       $('campBaseUrl').value = defaultBaseUrl();
       document.querySelectorAll('#tabBar [data-tab]').forEach(btn => btn.addEventListener('click', () => {
         activeTab = btn.getAttribute('data-tab');
         renderActiveTab();
-        if (isLiveMode && (activeTab === 'users' || activeTab === 'revenue')) ensureUsersLoaded(false);
+        if (isLiveMode && tabNeedsUsers()) ensureUsersLoaded(false);
       }));
       document.querySelectorAll('#rangeGroup [data-days]').forEach(btn => btn.addEventListener('click', () => {
         selectedDays = Number(btn.getAttribute('data-days'));
         document.querySelectorAll('#rangeGroup [data-days]').forEach(b => b.classList.toggle('on', b === btn));
+        visitorsData = null;
         if (isLiveMode) {
           const c = cacheGet(selectedDays);
-          if (c) { dashboardData = c.data; lastUpdated = new Date(c.t); isStale = true; renderActiveTab(); updateStatus(); }
+          if (c) { dashboardData = c.data; visitorsData = c.visitors || null; lastUpdated = new Date(c.t); isStale = true; renderActiveTab(); updateStatus(); }
         }
         loadData();
       }));
-      $('btnRefresh').addEventListener('click', () => loadData({ forceUsers: true }));
+      $('btnRefresh').addEventListener('click', () => loadData({ forceUsers: tabNeedsUsers() }));
       $('btnDismissBanner').addEventListener('click', hideBanner);
       $('btnAuth').addEventListener('click', signOut);
       $('btnSwitch').addEventListener('click', signOut);
       $('btnLogin').addEventListener('click', async () => {
-        if (!supa) { showToast('ยังเชื่อมต่อไม่ได้ ลองรีเฟรชหน้า'); return; }
+        if (!supa) { showToast('กำลังเชื่อมต่อ ลองอีกครั้งในอีกสักครู่'); return; }
         try { await supa.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }); }
         catch (e) { showToast('เปิดหน้าเข้าสู่ระบบ Google ไม่ได้'); }
       });
@@ -862,26 +966,38 @@
       document.querySelectorAll('[data-crm-export]').forEach(b => b.addEventListener('click', () => exportCrmSegment(b.getAttribute('data-crm-export'))));
 
       // ---------- boot ----------
-      // 1) this browser has shown the dashboard before: show those numbers at once (re-checked below)
+      // 1) cached numbers from the last visit appear at once
       let lastMode = null;
       try { lastMode = localStorage.getItem(CACHE_KEY + 'mode'); } catch (_) {}
       const cached = lastMode === 'live' ? cacheGet(selectedDays) : null;
       if (cached) {
-        dashboardData = cached.data; lastUpdated = new Date(cached.t); isStale = true;
+        dashboardData = cached.data; visitorsData = cached.visitors || null; lastUpdated = new Date(cached.t); isStale = true;
         setView('app'); renderActiveTab(); updateStatus();
       }
 
-      // 2) libraries load in parallel; nothing waits for the chart library
+      // 2) fast path: a saved admin session can query right away, without waiting ~100 KB of supabase-js
+      const stored = readStoredSession();
+      if (stored && isAdmin(stored.user)) {
+        fastToken = stored.access_token; currentUser = stored.user; isLiveMode = true;
+        setView('app');
+        if (!dashboardData) { setLoading(true); renderActiveTab(); }
+        loadData();
+      }
+
+      // 3) libraries load in parallel (already preloaded in <head>); nothing waits for the chart library
       loadScript(LIB_CHART).then(() => { setupChartDefaults(); if (dashboardData) renderActiveTab(); }).catch(() => {});
 
       loadScript(LIB_SUPABASE).then(async () => {
         supa = window.supabase.createClient(SUPA_URL, SUPA_ANON);
         const { data } = await supa.auth.getSession();
+        const wasFast = !!fastToken;
+        fastToken = null;
         applySession(data && data.session ? data.session : null);
         if (isLiveMode) {
           if (!dashboardData) { setLoading(true); renderActiveTab(); }
           startRealtime();
-          loadData();
+          // skip if the fast-path request is still running or just returned fresh data
+          if (!(wasFast && (inFlight || (lastUpdated && !isStale && Date.now() - lastUpdated.getTime() < 15000)))) loadData();
         }
         supa.auth.onAuthStateChange((event, session) => {
           if (event === 'TOKEN_REFRESHED' && supa.realtime && supa.realtime.setAuth) { try { supa.realtime.setAuth(); } catch (_) {} }
@@ -889,10 +1005,11 @@
           applySession(session);
           if (isLiveMode && (!prevLive || prevUid !== (currentUser && currentUser.id))) {
             if (!dashboardData) { setLoading(true); renderActiveTab(); }
-            startRealtime(); loadData({ forceUsers: true });
+            startRealtime(); loadData({ forceUsers: tabNeedsUsers() });
           }
         });
       }).catch(() => {
+        if (fastToken) { showBanner('เชื่อมต่อ Realtime ไม่ได้ ข้อมูลจะไม่อัปเดตอัตโนมัติ'); return; }
         clearData();
         showLogin('เชื่อมต่อระบบไม่ได้ ลองรีเฟรชหน้าอีกครั้ง', false);
         $('btnLogin').classList.add('hidden');
