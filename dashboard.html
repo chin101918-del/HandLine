@@ -1078,7 +1078,32 @@
       }
 
       let isLoadingData = false;
-      async function loadData() {
+      let usersLoadedLive = false;
+      let isLoadingUsers = false;
+
+      async function ensureUsersLoaded(force = false) {
+        if (!isLiveMode || !supa) return;
+        if ((usersLoadedLive && !force) || isLoadingUsers) return;
+        isLoadingUsers = true;
+        const tbody = document.getElementById('userTableBody');
+        if (tbody && !usersData.length) {
+          tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-[#6E6E73]">กำลังโหลดรายชื่อผู้ใช้…</td></tr>';
+        }
+        try {
+          const usrRes = await supa.rpc('admin_dashboard_users', { p_search: '', p_sort: 'newest', p_filter: 'all', p_limit: 300 });
+          if (usrRes.error) throw usrRes.error;
+          usersData = Array.isArray(usrRes.data) ? usrRes.data : [];
+          usersLoadedLive = true;
+          if (activeTab === 'users') renderUserTable();
+          if (activeTab === 'revenue' && dashboardData) renderRevenue(dashboardData);
+        } catch (err) {
+          showBanner('โหลดตารางรายบุคคลไม่สำเร็จ (' + (err.message || err) + ')');
+        } finally {
+          isLoadingUsers = false;
+        }
+      }
+
+      async function loadData(forceUsers = false) {
         if (isLoadingData) return;
         isLoadingData = true;
         document.getElementById('refreshIcon').textContent = '…';
@@ -1088,12 +1113,11 @@
             const sumRes = await supa.rpc('admin_dashboard_summary', { p_days: selectedDays });
             if (sumRes.error) throw sumRes.error;
             dashboardData = sumRes.data || buildDemoData(selectedDays).summary;
+            if (forceUsers) usersLoadedLive = false;
             renderActiveTab();
-
-            const usrRes = await supa.rpc('admin_dashboard_users', { p_search: '', p_sort: 'newest', p_filter: 'all', p_limit: 500 });
-            if (usrRes.error) throw usrRes.error;
-            usersData = Array.isArray(usrRes.data) ? usrRes.data : [];
-            renderActiveTab();
+            if (activeTab === 'users' || activeTab === 'revenue') {
+              ensureUsersLoaded(forceUsers);
+            }
           } else {
             const demo = buildDemoData(selectedDays);
             dashboardData = demo.summary;
@@ -1148,6 +1172,9 @@
         btn.addEventListener('click', () => {
           activeTab = btn.getAttribute('data-tab');
           renderActiveTab();
+          if (isLiveMode && (activeTab === 'users' || activeTab === 'revenue')) {
+            ensureUsersLoaded(false);
+          }
         });
       });
 
@@ -1159,7 +1186,7 @@
         });
       });
 
-      document.getElementById('btnRefresh').addEventListener('click', () => loadData());
+      document.getElementById('btnRefresh').addEventListener('click', () => loadData(true));
       document.getElementById('btnDismissBanner').addEventListener('click', () => document.getElementById('statusBanner').classList.add('hidden'));
 
       document.getElementById('btnAuth').addEventListener('click', async () => {
