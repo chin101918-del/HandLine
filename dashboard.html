@@ -3,527 +3,417 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LineLux — Admin & Marketing Dashboard</title>
+  <title>LineLux — Dashboard</title>
+  <link rel="preconnect" href="https://mnapprclxzbnylwjyrns.supabase.co" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #FAFAFA;
-      --surface: #FFFFFF;
-      --border: #E5E5EA;
-      --ink: #1D1D1F;
-      --muted: #6E6E73;
-      --subtle: #F5F5F7;
+      --bg: #FAFAFA; --surface: #FFFFFF; --line: #ECECF0; --line-2: #F3F3F6;
+      --ink: #1D1D1F; --muted: #86868B; --muted-2: #6E6E73; --soft: #F4F4F6;
+      --live: #34C759;
     }
     * { box-sizing: border-box; }
+    html, body { margin: 0; }
     body {
       font-family: 'Inter', 'IBM Plex Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: var(--bg);
-      color: var(--ink);
-      -webkit-font-smoothing: antialiased;
+      background: var(--bg); color: var(--ink); font-size: 14px;
+      -webkit-font-smoothing: antialiased; min-height: 100vh; display: flex; flex-direction: column;
     }
-    .ll-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-    }
-    .ll-btn-primary {
-      background: var(--ink);
-      color: #FFFFFF;
-      border-radius: 10px;
-      transition: background-color 0.15s ease, opacity 0.15s ease;
-    }
-    .ll-btn-primary:hover { background: #000000; }
-    .ll-btn-secondary {
-      background: var(--surface);
-      color: var(--ink);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      transition: border-color 0.15s ease, background-color 0.15s ease;
-    }
-    .ll-btn-secondary:hover { border-color: var(--ink); background: var(--subtle); }
-    .ll-input {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      outline: none;
-      transition: border-color 0.15s ease;
-    }
-    .ll-input:focus { border-color: var(--ink); }
-    .tab-btn {
-      border-radius: 10px;
-      transition: background-color 0.15s ease, color 0.15s ease;
-      white-space: nowrap;
-    }
-    .tab-btn.active {
-      background: var(--ink);
-      color: #FFFFFF;
-    }
-    .tab-btn:not(.active) {
-      color: var(--muted);
-    }
-    .tab-btn:not(.active):hover {
-      background: #ECECF0;
-      color: var(--ink);
-    }
-    .range-btn {
-      border-radius: 8px;
-      transition: background-color 0.15s ease, color 0.15s ease;
-    }
-    .range-btn.active {
-      background: var(--ink);
-      color: #FFFFFF;
-    }
-    .range-btn:not(.active) {
-      color: var(--muted);
-    }
-    .range-btn:not(.active):hover {
-      color: var(--ink);
-      background: #ECECF0;
-    }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; background: none; border: 0; padding: 0; }
+    .num { font-variant-numeric: tabular-nums; }
+    .wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); }
+
+    /* header */
+    header { position: sticky; top: 0; z-index: 30; background: rgba(250,250,250,.92); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--line); }
+    .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; padding-bottom: 6px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+    .brand b { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+    .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #C7C7CC; flex-shrink: 0; }
+    .dot.live { background: var(--live); box-shadow: 0 0 0 3px rgba(52,199,89,.18); }
+    .dot.poll { background: var(--ink); }
+    .dot.busy { animation: pulse 1s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: .3; } }
+    .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .seg { display: inline-flex; background: #EFEFF2; border-radius: 9px; padding: 2px; }
+    .seg button { font-size: 12px; padding: 5px 10px; border-radius: 7px; color: var(--muted-2); }
+    .seg button.on { background: var(--surface); color: var(--ink); font-weight: 500; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    .btn { height: 32px; padding: 0 12px; border-radius: 9px; font-size: 12px; font-weight: 500; border: 1px solid var(--line); background: var(--surface); display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+    .btn:hover { border-color: #D2D2D7; }
+    .btn-dark { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .btn-dark:hover { background: #000; border-color: #000; }
+    .icon-btn { width: 32px; padding: 0; }
+    .icon-btn svg { width: 15px; height: 15px; }
+    .spin svg { animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .tabs { display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tabs button { font-size: 13px; color: var(--muted); padding: 10px 0 11px; border-bottom: 2px solid transparent; white-space: nowrap; }
+    .tabs button.on { color: var(--ink); font-weight: 500; border-bottom-color: var(--ink); }
+    .tabs button:hover { color: var(--ink); }
+
+    main.wrap { flex: 1; padding-top: 24px; padding-bottom: 48px; }
+    .stack > * + * { margin-top: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; min-width: 0; }
+    .card-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+    .title { font-size: 13px; font-weight: 600; margin: 0; }
+    .grid { display: grid; gap: 16px; }
+    .g4 { grid-template-columns: repeat(4, minmax(0,1fr)); }
+    .g3 { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    .g2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .g-2-1 { grid-template-columns: minmax(0,2fr) minmax(0,1fr); }
+    @media (max-width: 960px) { .g4 { grid-template-columns: repeat(2, minmax(0,1fr)); } .g3, .g2, .g-2-1 { grid-template-columns: minmax(0,1fr); } }
+    @media (max-width: 520px) { .wrap { padding: 0 16px; } .stat .v { font-size: 20px; } .big { font-size: 34px; } }
+
+    /* revenue hero */
+    .hero { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); gap: 28px; align-items: stretch; padding: 24px; }
+    @media (max-width: 960px) { .hero { grid-template-columns: minmax(0,1fr); } }
+    .lbl { font-size: 12px; color: var(--muted); }
+    .big { font-size: 40px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; margin-top: 6px; }
+    .hero-stats { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px 20px; margin-top: 24px; }
+    .hero-stats div b { display: block; font-size: 17px; font-weight: 600; margin-top: 3px; }
+    .chart-box { position: relative; height: 240px; }
+    .chart-box.sm { height: 200px; }
+    .hero .chart-box { height: 100%; min-height: 200px; }
+
+    .stat .v { font-size: 24px; font-weight: 600; letter-spacing: -.01em; margin-top: 6px; }
+    .stat .s { font-size: 12px; color: var(--muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .tag { font-size: 12px; color: var(--muted); }
+
+    /* funnel */
+    .fn-row + .fn-row { margin-top: 12px; }
+    .fn-top { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; margin-bottom: 6px; }
+    .fn-top b { font-weight: 600; }
+    .track { height: 6px; background: var(--line-2); border-radius: 99px; overflow: hidden; }
+    .track > div { height: 100%; background: var(--ink); border-radius: 99px; transition: width .4s ease; }
+
+    /* package list */
+    .pk-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 16px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line-2); font-size: 13px; }
+    .pk-row:first-child { border-top: 0; padding-top: 0; }
+    .pk-row .track { margin-top: 7px; height: 4px; }
+    .pk-total { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 12px; font-weight: 600; }
+
+    /* tables */
+    .tbl-wrap { overflow-x: auto; margin: 0 -20px; padding: 0 20px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { text-align: left; font-weight: 500; color: var(--muted); padding: 0 10px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    td { padding: 11px 10px; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
+    tr:last-child td { border-bottom: 0; }
+    .r { text-align: right; }
+    th:first-child, td:first-child { padding-left: 0; } th:last-child, td:last-child { padding-right: 0; }
+    .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .pill { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--soft); color: var(--ink); white-space: nowrap; }
+    .pill.dark { background: var(--ink); color: #fff; }
+    .empty { padding: 28px 0; text-align: center; color: var(--muted); }
+
+    /* inputs */
+    .inp { height: 34px; padding: 0 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); outline: none; font-size: 12px; min-width: 0; }
+    .inp:focus { border-color: var(--ink); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .chips button { font-size: 12px; padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted-2); }
+    .chips button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .form { display: grid; grid-template-columns: 2fr 1.2fr 1.6fr auto; gap: 10px; align-items: end; }
+    @media (max-width: 960px) { .form { grid-template-columns: minmax(0,1fr); } }
+    .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+    .field .inp { width: 100%; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .crm { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line-2); }
+    .crm:first-child { border-top: 0; padding-top: 0; }
+    .crm b { display: block; font-size: 13px; font-weight: 500; }
+    .crm .num { font-size: 12px; color: var(--muted); }
+
+    .banner { display: flex; justify-content: space-between; gap: 12px; align-items: center; font-size: 12px; background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-bottom: 16px; color: #424245; }
+
+    .sk { color: transparent !important; background: linear-gradient(90deg, #F1F1F4 25%, #F7F7F9 50%, #F1F1F4 75%); background-size: 200% 100%; animation: sk 1.2s linear infinite; border-radius: 6px; }
+    @keyframes sk { to { background-position: -200% 0; } }
+
+    .loading .num *, .loading .stat .s * { color: transparent !important; }
+    .loading .num, .loading .stat .v, .loading .stat .s { color: transparent !important; background: linear-gradient(90deg, #F1F1F4 25%, #F7F7F9 50%, #F1F1F4 75%); background-size: 200% 100%; animation: sk 1.2s linear infinite; border-radius: 6px; }
+    .loading canvas { visibility: hidden; }
+    .loading .track > div { width: 0 !important; }
+    #toast { position: fixed; bottom: 20px; right: 20px; z-index: 50; padding: 10px 14px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.14); }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body>
 
-  <!-- Top Navigation -->
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E5E5EA]">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="w-8 h-8 rounded-[10px] bg-[#1D1D1F] text-white flex items-center justify-center font-bold text-sm shrink-0">LL</div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <h1 class="text-[15px] font-bold tracking-tight truncate">LineLux Dashboard</h1>
-            <span id="modeBadge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#F5F5F7] text-[#6E6E73] border border-[#E5E5EA]">Preview Mode</span>
-          </div>
-          <p id="adminSub" class="text-[11px] text-[#6E6E73] truncate">กำลังแสดงข้อมูลจำลอง · เข้าสู่ระบบแอดมินเพื่อดูข้อมูลจริง</p>
-        </div>
+  <header>
+    <div class="wrap bar">
+      <div class="brand">
+        <b>LineLux</b>
+        <span class="status"><span id="liveDot" class="dot"></span><span id="statusText">ข้อมูลตัวอย่าง</span></span>
       </div>
-
-      <div class="flex items-center gap-2 flex-wrap">
-        <div class="flex items-center bg-[#F5F5F7] p-1 rounded-[10px] border border-[#E5E5EA]" id="rangeGroup">
-          <button type="button" data-days="7" class="range-btn px-2.5 py-1 text-xs font-medium">7 วัน</button>
-          <button type="button" data-days="30" class="range-btn active px-2.5 py-1 text-xs font-medium">30 วัน</button>
-          <button type="button" data-days="90" class="range-btn px-2.5 py-1 text-xs font-medium">90 วัน</button>
-          <button type="button" data-days="0" class="range-btn px-2.5 py-1 text-xs font-medium">ทั้งหมด</button>
+      <div class="actions">
+        <div class="seg" id="rangeGroup">
+          <button type="button" data-days="7">7 วัน</button>
+          <button type="button" data-days="30" class="on">30 วัน</button>
+          <button type="button" data-days="90">90 วัน</button>
+          <button type="button" data-days="0">ทั้งหมด</button>
         </div>
-        <button type="button" id="btnRefresh" class="ll-btn-secondary h-8 px-3 text-xs font-semibold flex items-center gap-1.5">
-          <span id="refreshIcon">↻</span>
-          <span>รีเฟรช</span>
+        <button type="button" id="btnRefresh" class="btn icon-btn" title="รีเฟรช" aria-label="รีเฟรช">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
         </button>
-        <button type="button" id="btnAuth" class="ll-btn-primary h-8 px-3.5 text-xs font-semibold">เข้าสู่ระบบแอดมิน</button>
+        <button type="button" id="btnAuth" class="btn btn-dark">เข้าสู่ระบบแอดมิน</button>
       </div>
     </div>
-
-    <!-- Tabs -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 pb-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="tabBar">
-      <button type="button" data-tab="overview" class="tab-btn active px-3.5 py-1.5 text-xs font-semibold">ภาพรวม</button>
-      <button type="button" data-tab="users" class="tab-btn px-3.5 py-1.5 text-xs font-semibold">ผู้ใช้ & การใช้งาน</button>
-      <button type="button" data-tab="campaigns" class="tab-btn px-3.5 py-1.5 text-xs font-semibold">ลิงก์การตลาด</button>
-      <button type="button" data-tab="revenue" class="tab-btn px-3.5 py-1.5 text-xs font-semibold">รายได้ & CRM</button>
-    </div>
+    <nav class="wrap tabs" id="tabBar">
+      <button type="button" data-tab="overview" class="on">ภาพรวม</button>
+      <button type="button" data-tab="revenue">รายได้</button>
+      <button type="button" data-tab="users">ผู้ใช้</button>
+      <button type="button" data-tab="campaigns">ลิงก์การตลาด</button>
+    </nav>
   </header>
 
-  <!-- Notice Banner -->
-  <div id="statusBanner" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 pt-4">
-    <div class="ll-card px-4 py-3 flex flex-wrap items-center justify-between gap-3 bg-[#F5F5F7]">
-      <div class="text-xs text-[#424245]" id="statusBannerText"></div>
-      <button type="button" id="btnDismissBanner" class="text-xs font-semibold text-[#1D1D1F] hover:underline">ปิด</button>
+  <main class="wrap">
+    <div id="statusBanner" class="banner hidden">
+      <span id="statusBannerText"></span>
+      <button type="button" id="btnDismissBanner" class="btn" style="height:26px">ปิด</button>
     </div>
-  </div>
 
-  <!-- Main Content -->
-  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 flex-1">
-
-    <!-- TAB 1: OVERVIEW -->
-    <section id="panel-overview" class="space-y-5">
-      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3" id="kpiGrid"></div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div class="ll-card p-5 lg:col-span-2">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div>
-              <h2 class="text-sm font-bold tracking-tight">ผู้ใช้ใหม่ vs ผู้ใช้ Active รายวัน</h2>
-              <p class="text-xs text-[#6E6E73]">เทียบจำนวนสมัครใหม่กับจำนวนคนที่เข้ามาใช้งานจริงในแต่ละวัน (DAU)</p>
-            </div>
-            <div class="flex items-center gap-3 text-[11px] text-[#6E6E73]">
-              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#1D1D1F] inline-block"></span>ผู้ใช้ใหม่</span>
-              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#8E8E93] inline-block"></span>Active (DAU)</span>
-            </div>
-          </div>
-          <div class="relative h-64">
-            <canvas id="chartUsersDaily"></canvas>
+    <!-- OVERVIEW -->
+    <section id="panel-overview" class="stack">
+      <div class="card hero">
+        <div>
+          <div class="lbl">รายได้รวม</div>
+          <div class="big num" id="revTotal">฿0</div>
+          <div class="hero-stats">
+            <div><span class="lbl" id="revPeriodLbl">30 วันล่าสุด</span><b class="num" id="revPeriod">—</b></div>
+            <div><span class="lbl">วันนี้</span><b class="num" id="revToday">—</b></div>
+            <div><span class="lbl">ลูกค้าที่จ่าย</span><b class="num" id="revPaid">—</b></div>
+            <div><span class="lbl">เฉลี่ยต่อคน</span><b class="num" id="revArppu">—</b></div>
           </div>
         </div>
-
-        <div class="ll-card p-5">
-          <div class="mb-4">
-            <h2 class="text-sm font-bold tracking-tight">รายได้รายวัน (฿)</h2>
-            <p class="text-xs text-[#6E6E73]">ยอดชำระเงินสำเร็จจริงแยกตามวัน</p>
-          </div>
-          <div class="relative h-64">
-            <canvas id="chartRevenueDaily"></canvas>
-          </div>
-        </div>
+        <div class="chart-box"><canvas id="chartRevenueDaily"></canvas></div>
       </div>
 
-      <div class="ll-card p-5">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <div>
-            <h2 class="text-sm font-bold tracking-tight">Conversion Funnel (กรวยการตลาด)</h2>
-            <p class="text-xs text-[#6E6E73]">ดูอัตราการผ่านและจุดที่ผู้ใช้หลุดมากที่สุดตั้งแต่เข้าเว็บจนถึงจ่ายเงิน</p>
-          </div>
-          <span id="funnelSummaryTag" class="text-xs font-mono text-[#6E6E73]"></span>
-        </div>
-        <div id="funnelContainer" class="space-y-3"></div>
-      </div>
-    </section>
+      <div class="grid g4" id="kpiGrid"></div>
 
-    <!-- TAB 2: USERS & USAGE -->
-    <section id="panel-users" class="hidden space-y-5">
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="ll-card p-5">
-          <div class="mb-3">
-            <h2 class="text-sm font-bold tracking-tight">จำนวนฟอนต์ต่อผู้ใช้</h2>
-            <p class="text-xs text-[#6E6E73]">ผู้ใช้แต่ละคนสร้างฟอนต์ไปกี่ชุด</p>
+      <div class="grid g-2-1">
+        <div class="card">
+          <div class="card-h">
+            <h2 class="title">ผู้ใช้รายวัน</h2>
+            <div class="legend"><span><i style="background:#1D1D1F"></i>ใหม่</span><span><i style="background:#AEAEB2"></i>Active</span></div>
           </div>
-          <div class="relative h-56">
-            <canvas id="chartFontsDist"></canvas>
-          </div>
+          <div class="chart-box"><canvas id="chartUsersDaily"></canvas></div>
         </div>
-
-        <div class="ll-card p-5">
-          <div class="mb-3">
-            <h2 class="text-sm font-bold tracking-tight">จำนวนเอกสารต่อผู้ใช้</h2>
-            <p class="text-xs text-[#6E6E73]">ผู้ใช้แต่ละคนสร้างเอกสารใน Studio กี่ไฟล์</p>
+        <div class="card">
+          <div class="card-h">
+            <h2 class="title">Funnel</h2>
+            <span id="funnelSummaryTag" class="tag num"></span>
           </div>
-          <div class="relative h-56">
-            <canvas id="chartDocsDist"></canvas>
-          </div>
-        </div>
-
-        <div class="ll-card p-5">
-          <div class="mb-3">
-            <h2 class="text-sm font-bold tracking-tight">ความคืบหน้าการเขียนฟอนต์</h2>
-            <p class="text-xs text-[#6E6E73]">จำนวนตัวอักษรสูงสุดที่แต่ละคนเขียน</p>
-          </div>
-          <div class="relative h-56">
-            <canvas id="chartGlyphDist"></canvas>
-          </div>
-        </div>
-      </div>
-
-      <!-- Per-user Activity Table -->
-      <div class="ll-card p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 class="text-sm font-bold tracking-tight">พฤติกรรมผู้ใช้รายบุคคล</h2>
-            <p class="text-xs text-[#6E6E73]" id="userTableMeta">แสดงรายชื่อพร้อมจำนวนฟอนต์ เอกสาร การส่งออก และแหล่งที่มา</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <input id="userSearch" type="text" placeholder="ค้นหาอีเมล ชื่อ หรือโค้ดแคมเปญ..." class="ll-input h-9 px-3 text-xs w-56" />
-            <select id="userSort" class="ll-input h-9 px-2.5 text-xs">
-              <option value="newest">สมัครล่าสุด</option>
-              <option value="oldest">ลำดับแรกสุด (#1)</option>
-              <option value="fonts">สร้างฟอนต์มากสุด</option>
-              <option value="docs">สร้างเอกสารมากสุด</option>
-              <option value="exports">ส่งออกมากสุด</option>
-              <option value="spent">ยอดจ่ายสูงสุด</option>
-            </select>
-            <button type="button" id="btnExportUsersCsv" class="ll-btn-secondary h-9 px-3 text-xs font-semibold">Export CSV</button>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-1.5 flex-wrap" id="userFilterPills">
-          <button type="button" data-ufilter="all" class="range-btn active px-3 py-1 text-xs font-medium border border-transparent">ทั้งหมด</button>
-          <button type="button" data-ufilter="active_creators" class="range-btn px-3 py-1 text-xs font-medium border border-[#E5E5EA]">สร้างฟอนต์แล้ว</button>
-          <button type="button" data-ufilter="paid" class="range-btn px-3 py-1 text-xs font-medium border border-[#E5E5EA]">จ่ายเงินแล้ว</button>
-          <button type="button" data-ufilter="paywall_hit" class="range-btn px-3 py-1 text-xs font-medium border border-[#E5E5EA]">ติดกระดาษหมด</button>
-          <button type="button" data-ufilter="marketing_opt_in" class="range-btn px-3 py-1 text-xs font-medium border border-[#E5E5EA]">ยินยอมรับอีเมล</button>
-        </div>
-
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="border-b border-[#E5E5EA] text-[#6E6E73]">
-                <th class="py-2.5 pr-3 font-semibold">#</th>
-                <th class="py-2.5 pr-3 font-semibold">ผู้ใช้</th>
-                <th class="py-2.5 pr-3 font-semibold">สมัครเมื่อ</th>
-                <th class="py-2.5 pr-3 font-semibold">ลิงก์ (?c=)</th>
-                <th class="py-2.5 pr-3 font-semibold text-right">ฟอนต์ (สูงสุด)</th>
-                <th class="py-2.5 pr-3 font-semibold text-right">เอกสาร</th>
-                <th class="py-2.5 pr-3 font-semibold text-right">Export</th>
-                <th class="py-2.5 pr-3 font-semibold">แผน</th>
-                <th class="py-2.5 font-semibold text-right">ยอดจ่าย</th>
-              </tr>
-            </thead>
-            <tbody id="userTableBody" class="divide-y divide-[#F2F2F7]"></tbody>
-          </table>
+          <div id="funnelContainer"></div>
         </div>
       </div>
     </section>
 
-    <!-- TAB 3: CAMPAIGNS & LINK GENERATOR -->
-    <section id="panel-campaigns" class="hidden space-y-5">
-      <div class="ll-card p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-sm font-bold tracking-tight">สร้างลิงก์แคมเปญการตลาด (Campaign Link Generator)</h2>
-            <p class="text-xs text-[#6E6E73]">สร้างโค้ดสั้น <code class="bg-[#F5F5F7] px-1.5 py-0.5 rounded text-[#1D1D1F]">?c=โค้ด</code> เพื่อนำไปวางใน Bio หรือใต้คลิปแต่ละแพลตฟอร์ม (แยกจากลิงก์ชวนเพื่อน ?ref=)</p>
-          </div>
-          <div class="flex items-center gap-2 text-xs">
-            <label for="campBaseUrl" class="text-[#6E6E73]">URL เว็บหลัก:</label>
-            <input id="campBaseUrl" type="text" class="ll-input h-8 px-2.5 text-xs w-52 font-mono" />
-          </div>
+    <!-- REVENUE -->
+    <section id="panel-revenue" class="stack hidden">
+      <div class="grid g4" id="revKpiGrid"></div>
+      <div class="grid g2">
+        <div class="card">
+          <div class="card-h"><h2 class="title">ตามแพ็กเกจ</h2></div>
+          <div id="packageList"></div>
         </div>
-
-        <form id="campaignForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-          <div class="lg:col-span-4">
-            <label class="block text-[11px] font-semibold text-[#6E6E73] mb-1">ชื่อแคมเปญ / ชื่อคลิป</label>
-            <input id="campLabel" type="text" required placeholder="เช่น TikTok Bio หลัก หรือ คลิปจดเลกเชอร์ #1" class="ll-input w-full h-9 px-3 text-xs" />
-          </div>
-          <div class="lg:col-span-3">
-            <label class="block text-[11px] font-semibold text-[#6E6E73] mb-1">แพลตฟอร์ม</label>
-            <select id="campPlatform" class="ll-input w-full h-9 px-3 text-xs">
-              <option value="tiktok">TikTok</option>
-              <option value="instagram">Instagram</option>
-              <option value="youtube">YouTube</option>
-              <option value="facebook">Facebook</option>
-              <option value="x">X (Twitter)</option>
-              <option value="line">LINE</option>
-              <option value="other">อื่นๆ</option>
-            </select>
-          </div>
-          <div class="lg:col-span-3">
-            <label class="block text-[11px] font-semibold text-[#6E6E73] mb-1">โค้ดลิงก์ (a-z, 0-9, _)</label>
-            <div class="flex gap-1.5">
-              <input id="campCode" type="text" required placeholder="tt_clip01" class="ll-input w-full h-9 px-3 text-xs font-mono" />
-              <button type="button" id="btnGenCode" class="ll-btn-secondary h-9 px-2.5 text-xs font-semibold shrink-0">สุ่ม</button>
-            </div>
-          </div>
-          <div class="lg:col-span-2">
-            <button type="submit" class="ll-btn-primary w-full h-9 text-xs font-semibold">สร้างลิงก์</button>
-          </div>
-        </form>
-      </div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div class="ll-card p-5 lg:col-span-2">
-          <div class="mb-3">
-            <h2 class="text-sm font-bold tracking-tight">เทียบผลงานแต่ละแคมเปญ</h2>
-            <p class="text-xs text-[#6E6E73]">เปรียบเทียบยอดคลิก สมัครใหม่ และลูกค้าที่จ่ายเงินจริง</p>
-          </div>
-          <div class="relative h-64">
-            <canvas id="chartCampaigns"></canvas>
-          </div>
-        </div>
-
-        <div class="ll-card p-5">
-          <div class="mb-3">
-            <h2 class="text-sm font-bold tracking-tight">สัดส่วนอุปกรณ์</h2>
-            <p class="text-xs text-[#6E6E73]">iPad / มือถือ / คอมพิวเตอร์</p>
-          </div>
-          <div class="relative h-64">
-            <canvas id="chartDevices"></canvas>
-          </div>
-        </div>
-      </div>
-
-      <div class="ll-card p-5 space-y-3">
-        <h2 class="text-sm font-bold tracking-tight">รายการลิงก์แคมเปญทั้งหมด</h2>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="border-b border-[#E5E5EA] text-[#6E6E73]">
-                <th class="py-2.5 pr-3 font-semibold">ชื่อแคมเปญ</th>
-                <th class="py-2.5 pr-3 font-semibold">แพลตฟอร์ม</th>
-                <th class="py-2.5 pr-3 font-semibold">โค้ด / ลิงก์</th>
-                <th class="py-2.5 pr-3 font-semibold text-right">คลิก</th>
-                <th class="py-2.5 pr-3 font-semibold text-right">สมัคร</th>
-                <th class="py-2.5 pr-3 font-semibold text-right">สร้างฟอนต์</th>
-                <th class="py-2.5 pr-3 font-semibold text-right">จ่ายเงิน</th>
-                <th class="py-2.5 pr-3 font-semibold text-right">รายได้ (฿)</th>
-                <th class="py-2.5 pr-3 font-semibold text-right">Conv %</th>
-                <th class="py-2.5 font-semibold text-right">จัดการ</th>
-              </tr>
-            </thead>
-            <tbody id="campaignTableBody" class="divide-y divide-[#F2F2F7]"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 4: REVENUE & CRM -->
-    <section id="panel-revenue" class="hidden space-y-5">
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="ll-card p-5">
-          <div class="mb-3">
-            <h2 class="text-sm font-bold tracking-tight">ยอดขายแยกตามแพ็กเกจและโปรโมชัน</h2>
-            <p class="text-xs text-[#6E6E73]">เปรียบเทียบรายได้รวมของแต่ละแพ็กเกจ (฿)</p>
-          </div>
-          <div class="relative h-64">
-            <canvas id="chartPackages"></canvas>
-          </div>
-        </div>
-
-        <div class="ll-card p-5 space-y-3">
-          <div>
-            <h2 class="text-sm font-bold tracking-tight">ประสิทธิภาพ Modal โปรโมชัน</h2>
-            <p class="text-xs text-[#6E6E73]">จำนวนครั้งที่แสดงผลเทียบกับการกดรับสิทธิ์ (CTR)</p>
-          </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr class="border-b border-[#E5E5EA] text-[#6E6E73]">
-                  <th class="py-2 pr-3 font-semibold">Modal</th>
-                  <th class="py-2 pr-3 font-semibold text-right">แสดงผล</th>
-                  <th class="py-2 pr-3 font-semibold text-right">กดรับสิทธิ์</th>
-                  <th class="py-2 pr-3 font-semibold text-right">ไว้ทีหลัง</th>
-                  <th class="py-2 font-semibold text-right">CTR</th>
-                </tr>
-              </thead>
-              <tbody id="promoModalTableBody" class="divide-y divide-[#F2F2F7]"></tbody>
+        <div class="card">
+          <div class="card-h"><h2 class="title">Modal โปรโมชัน</h2></div>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>Modal</th><th class="r">แสดง</th><th class="r">กดรับ</th><th class="r">ปิด</th><th class="r">CTR</th></tr></thead>
+              <tbody id="promoModalTableBody"></tbody>
             </table>
           </div>
         </div>
       </div>
+      <div class="card">
+        <div class="card-h"><h2 class="title">ส่งออกรายชื่อ (CSV)</h2></div>
+        <div class="crm"><div><b>ยินยอมรับอีเมล</b><span class="num" id="crmOptInCount">—</span></div><button type="button" data-crm-export="marketing_opt_in" class="btn">ดาวน์โหลด</button></div>
+        <div class="crm"><div><b>#1–1,000 ที่ยังไม่ซื้อ</b><span class="num" id="crmExpiringCount">—</span></div><button type="button" data-crm-export="expiring_founding" class="btn">ดาวน์โหลด</button></div>
+        <div class="crm"><div><b>กระดาษหมด แต่ยังไม่ซื้อ</b><span class="num" id="crmPaywallCount">—</span></div><button type="button" data-crm-export="paywall_hit" class="btn">ดาวน์โหลด</button></div>
+      </div>
+    </section>
 
-      <!-- CRM CSV Export Cards -->
-      <div class="ll-card p-5 space-y-4">
-        <div>
-          <h2 class="text-sm font-bold tracking-tight">ส่งออกรายชื่อการตลาด (CRM Export CSV)</h2>
-          <p class="text-xs text-[#6E6E73]">ดาวน์โหลดไฟล์ CSV รองรับภาษาไทยใน Excel สำหรับส่งอีเมลแจ้งเตือนหรือติดตามปิดการขาย</p>
+    <!-- USERS -->
+    <section id="panel-users" class="stack hidden">
+      <div class="grid g3">
+        <div class="card"><div class="card-h"><h2 class="title">ฟอนต์ต่อคน</h2></div><div class="chart-box sm"><canvas id="chartFontsDist"></canvas></div></div>
+        <div class="card"><div class="card-h"><h2 class="title">เอกสารต่อคน</h2></div><div class="chart-box sm"><canvas id="chartDocsDist"></canvas></div></div>
+        <div class="card"><div class="card-h"><h2 class="title">ตัวอักษรที่เขียน</h2></div><div class="chart-box sm"><canvas id="chartGlyphDist"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="card-h">
+          <h2 class="title">ผู้ใช้ <span class="muted num" id="userTableMeta" style="font-weight:400"></span></h2>
+          <div class="toolbar">
+            <input id="userSearch" type="search" placeholder="ค้นหาอีเมล ชื่อ หรือโค้ด" class="inp" style="width:220px" />
+            <select id="userSort" class="inp">
+              <option value="newest">สมัครล่าสุด</option>
+              <option value="oldest">เก่าสุด (#1)</option>
+              <option value="fonts">ฟอนต์มากสุด</option>
+              <option value="docs">เอกสารมากสุด</option>
+              <option value="exports">ส่งออกมากสุด</option>
+              <option value="spent">จ่ายมากสุด</option>
+            </select>
+            <button type="button" id="btnExportUsersCsv" class="btn">CSV</button>
+          </div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div class="rounded-[12px] border border-[#E5E5EA] bg-[#FAFAFA] p-4 flex flex-col justify-between gap-3">
-            <div>
-              <div class="text-xs font-bold">ยินยอมรับอีเมลโปรโมชัน</div>
-              <p class="text-[11px] text-[#6E6E73] mt-0.5">ผู้ใช้ทั้งหมดที่เปิดรับข่าวสาร (`marketing_opt_in = true`)</p>
-              <div class="text-xl font-bold mt-2 font-mono" id="crmOptInCount">—</div>
-            </div>
-            <button type="button" data-crm-export="marketing_opt_in" class="ll-btn-secondary h-9 text-xs font-semibold w-full">ดาวน์โหลด CSV</button>
-          </div>
+        <div class="chips" id="userFilterPills">
+          <button type="button" data-ufilter="all" class="on">ทั้งหมด</button>
+          <button type="button" data-ufilter="active_creators">สร้างฟอนต์แล้ว</button>
+          <button type="button" data-ufilter="paid">จ่ายแล้ว</button>
+          <button type="button" data-ufilter="paywall_hit">กระดาษหมด</button>
+          <button type="button" data-ufilter="marketing_opt_in">รับอีเมล</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th><th>ผู้ใช้</th><th>สมัคร</th><th>ลิงก์</th>
+                <th class="r">ฟอนต์</th><th class="r">เอกสาร</th><th class="r">ส่งออก</th><th>แผน</th><th class="r">จ่าย</th>
+              </tr>
+            </thead>
+            <tbody id="userTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
 
-          <div class="rounded-[12px] border border-[#E5E5EA] bg-[#FAFAFA] p-4 flex flex-col justify-between gap-3">
-            <div>
-              <div class="text-xs font-bold">กลุ่ม #1–#1,000 ที่ยังไม่ซื้อ</div>
-              <p class="text-[11px] text-[#6E6E73] mt-0.5">ผู้ใช้ที่ยังมีสิทธิ์ราคาพิเศษ ฿49 / ฿199 แต่ยังไม่ปลดล็อก</p>
-              <div class="text-xl font-bold mt-2 font-mono" id="crmExpiringCount">—</div>
-            </div>
-            <button type="button" data-crm-export="expiring_founding" class="ll-btn-secondary h-9 text-xs font-semibold w-full">ดาวน์โหลด CSV</button>
+    <!-- CAMPAIGNS -->
+    <section id="panel-campaigns" class="stack hidden">
+      <div class="card">
+        <div class="card-h">
+          <h2 class="title">สร้างลิงก์แคมเปญ</h2>
+          <input id="campBaseUrl" type="text" class="inp mono" style="width:230px" aria-label="URL เว็บหลัก" />
+        </div>
+        <form id="campaignForm" class="form">
+          <div class="field"><label for="campLabel">ชื่อ</label><input id="campLabel" type="text" required placeholder="TikTok Bio หลัก" class="inp" /></div>
+          <div class="field"><label for="campPlatform">แพลตฟอร์ม</label>
+            <select id="campPlatform" class="inp">
+              <option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="youtube">YouTube</option>
+              <option value="facebook">Facebook</option><option value="x">X</option><option value="line">LINE</option><option value="other">อื่นๆ</option>
+            </select>
           </div>
-
-          <div class="rounded-[12px] border border-[#E5E5EA] bg-[#FAFAFA] p-4 flex flex-col justify-between gap-3">
-            <div>
-              <div class="text-xs font-bold">ติดกระดาษหมดแล้วยังไม่ซื้อ</div>
-              <p class="text-[11px] text-[#6E6E73] mt-0.5">ผู้ใช้ที่มีความต้องการส่งออกจริง (High Intent Leads)</p>
-              <div class="text-xl font-bold mt-2 font-mono" id="crmPaywallCount">—</div>
-            </div>
-            <button type="button" data-crm-export="paywall_hit" class="ll-btn-secondary h-9 text-xs font-semibold w-full">ดาวน์โหลด CSV</button>
+          <div class="field"><label for="campCode">โค้ด (?c=)</label>
+            <div style="display:flex;gap:6px"><input id="campCode" type="text" required placeholder="tt_clip01" class="inp mono" /><button type="button" id="btnGenCode" class="btn">สุ่ม</button></div>
           </div>
+          <button type="submit" class="btn btn-dark" style="height:34px">สร้างลิงก์</button>
+        </form>
+      </div>
+      <div class="grid g-2-1">
+        <div class="card"><div class="card-h"><h2 class="title">ผลแต่ละแคมเปญ</h2></div><div class="chart-box"><canvas id="chartCampaigns"></canvas></div></div>
+        <div class="card"><div class="card-h"><h2 class="title">อุปกรณ์</h2></div><div class="chart-box"><canvas id="chartDevices"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2 class="title">ลิงก์ทั้งหมด</h2></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>แคมเปญ</th><th>โค้ด</th><th class="r">คลิก</th><th class="r">สมัคร</th><th class="r">สร้างฟอนต์</th>
+                <th class="r">จ่าย</th><th class="r">รายได้</th><th class="r">Conv</th><th class="r"></th>
+              </tr>
+            </thead>
+            <tbody id="campaignTableBody"></tbody>
+          </table>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Toast -->
-  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-[10px] bg-[#1D1D1F] text-white text-xs font-medium shadow-lg"></div>
+  <div id="toast" class="hidden"></div>
 
   <script>
     (function () {
       const SUPA_URL = 'https://mnapprclxzbnylwjyrns.supabase.co';
       const SUPA_ANON = 'sb_publishable_PQ7f3J0CCFm5MGyiP-F5sQ_pZkMmqBM';
       const ADMIN_EMAILS = ['chinawon.m@ku.th'];
+      const LIB_SUPABASE = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
+      const LIB_CHART = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
+      const RT_TOPIC = 'admin-dashboard';
+      const POLL_MS = 60000;          // safety refresh while the tab is open
+      const CACHE_KEY = 'lldash:v2:';  // aggregates only; no per-user data is cached
 
-      let supa = null;
-      let currentUser = null;
-      let isLiveMode = false;
-      let activeTab = 'overview';
-      let selectedDays = 30;
-      let userFilter = 'all';
-      let userSort = 'newest';
-      let userSearch = '';
+      let supa = null, currentUser = null, isLiveMode = false;
+      let activeTab = 'overview', selectedDays = 30;
+      let userFilter = 'all', userSort = 'newest', userSearch = '';
+      let dashboardData = null, usersData = [], charts = {};
+      let lastUpdated = null, isStale = false;
 
-      let dashboardData = null;
-      let usersData = [];
-      let charts = {};
-
-      // ---- Helpers ----
-      function esc(s) {
-        return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-      }
-      function fmtNum(n) {
-        return Number(n || 0).toLocaleString('th-TH');
-      }
-      function fmtBaht(n) {
-        return '฿' + Number(n || 0).toLocaleString('th-TH');
-      }
+      // ---------- helpers ----------
+      const $ = id => document.getElementById(id);
+      function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+      const fmtNum = n => Number(n || 0).toLocaleString('th-TH');
+      const fmtBaht = n => '฿' + Number(n || 0).toLocaleString('th-TH');
       function fmtDateTH(iso) {
         if (!iso) return '—';
         const d = new Date(iso);
         if (!Number.isFinite(d.getTime())) return '—';
-        return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) + ' ' +
-          d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false });
+        return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
       }
+      const fmtTime = d => d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+      function bkkToday() { return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); }
       let toastTimer = null;
       function showToast(msg) {
-        const el = document.getElementById('toast');
-        el.textContent = msg;
-        el.classList.remove('hidden');
-        if (toastTimer) clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+        const el = $('toast'); el.textContent = msg; el.classList.remove('hidden');
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
       }
-      function showBanner(msg) {
-        const b = document.getElementById('statusBanner');
-        document.getElementById('statusBannerText').textContent = msg;
-        b.classList.remove('hidden');
-      }
+      function showBanner(msg) { $('statusBannerText').textContent = msg; $('statusBanner').classList.remove('hidden'); }
+      function hideBanner() { $('statusBanner').classList.add('hidden'); }
       function copyText(text) {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(() => showToast('คัดลอกลิงก์แล้ว')).catch(() => fallbackCopy(text));
-        } else {
-          fallbackCopy(text);
-        }
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => showToast('คัดลอกลิงก์แล้ว')).catch(() => fallbackCopy(text));
+        else fallbackCopy(text);
       }
       function fallbackCopy(text) {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
+        const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
         try { document.execCommand('copy'); showToast('คัดลอกลิงก์แล้ว'); } catch (_) {}
         document.body.removeChild(ta);
       }
-
+      function loadScript(src) {
+        return new Promise((resolve, reject) => {
+          const s = document.createElement('script'); s.src = src; s.async = true; s.crossOrigin = 'anonymous';
+          s.onload = resolve; s.onerror = () => reject(new Error('load failed: ' + src));
+          document.head.appendChild(s);
+        });
+      }
       function defaultBaseUrl() {
         try {
-          if (window.location.protocol === 'https:' && !/googleusercontent|localhost|127\.0\.0\.1/.test(window.location.hostname)) {
-            return window.location.origin + '/';
-          }
+          if (location.protocol === 'https:' && !/googleusercontent|claudeusercontent|localhost|127\.0\.0\.1/.test(location.hostname)) return location.origin + '/';
         } catch (_) {}
-        return 'https://linelux.app/';
+        return 'https://linelux.vercel.app/';
       }
       function getBaseUrl() {
-        let v = (document.getElementById('campBaseUrl').value || '').trim();
-        if (!v) v = defaultBaseUrl();
+        let v = ($('campBaseUrl').value || '').trim() || defaultBaseUrl();
         if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
         return v.replace(/\?.*$/, '');
       }
+      function rangeLabel(d) { return d > 0 ? `${d} วันล่าสุด` : 'ทั้งหมด'; }
 
-      // ---- Demo Data Generator (for Canvas preview before admin login) ----
+      // ---------- cache (aggregates only) ----------
+      function cacheGet(days) {
+        try { const v = JSON.parse(localStorage.getItem(CACHE_KEY + 'sum:' + days) || 'null'); return v && v.data ? v : null; } catch (_) { return null; }
+      }
+      function cacheSet(days, data) {
+        try { localStorage.setItem(CACHE_KEY + 'sum:' + days, JSON.stringify({ t: Date.now(), data })); localStorage.setItem(CACHE_KEY + 'mode', 'live'); } catch (_) {}
+      }
+      function cacheClear() {
+        try { Object.keys(localStorage).filter(k => k.startsWith(CACHE_KEY)).forEach(k => localStorage.removeItem(k)); } catch (_) {}
+      }
+
+      // ---------- demo data ----------
       function buildDemoData(days) {
-        const span = days > 0 ? days : 30;
-        const daily = [];
-        const now = new Date();
+        const span = days > 0 ? days : 30, daily = [], now = Date.now();
         for (let i = span - 1; i >= 0; i--) {
-          const d = new Date(now.getTime() - i * 86400000);
-          const dayStr = d.toISOString().slice(0, 10);
+          const dayStr = new Date(now + 7 * 3600000 - i * 86400000).toISOString().slice(0, 10);
           const wave = Math.sin(i * 0.45) * 14 + (i % 7 === 1 ? 38 : 0);
           const newU = Math.max(8, Math.round(28 + wave + (i === 9 ? 95 : 0)));
           const actU = Math.max(newU + 12, Math.round(newU * 1.65 + 24));
@@ -533,474 +423,400 @@
         const totalRev = daily.reduce((s, r) => s + r.revenue_thb, 0);
         const newSum = daily.reduce((s, r) => s + r.new_users, 0);
         const campaigns = [
-          { code: 'tt_bio', label: 'TikTok Bio หลัก', platform: 'tiktok', active: true, created_at: '2026-12-07T02:00:00Z', clicks: 2840, signups: 612, font_creators: 398, paid_users: 41, revenue_thb: 6820 },
-          { code: 'tt_clip01', label: 'คลิปจดเลกเชอร์ไวรัล #1', platform: 'tiktok', active: true, created_at: '2026-12-07T03:30:00Z', clicks: 1920, signups: 485, font_creators: 312, paid_users: 34, revenue_thb: 5190 },
-          { code: 'ig_story', label: 'IG Story รีวิวฟอนต์', platform: 'instagram', active: true, created_at: '2026-12-10T06:00:00Z', clicks: 640, signups: 148, font_creators: 91, paid_users: 11, revenue_thb: 1960 },
-          { code: 'yt_short', label: 'YouTube Shorts แนะนำเว็บ', platform: 'youtube', active: true, created_at: '2026-12-12T08:00:00Z', clicks: 410, signups: 88, font_creators: 54, paid_users: 6, revenue_thb: 1080 }
+          { code: 'tt_bio', label: 'TikTok Bio หลัก', platform: 'tiktok', clicks: 2840, signups: 612, font_creators: 398, paid_users: 41, revenue_thb: 6820 },
+          { code: 'tt_clip01', label: 'คลิปจดเลกเชอร์ #1', platform: 'tiktok', clicks: 1920, signups: 485, font_creators: 312, paid_users: 34, revenue_thb: 5190 },
+          { code: 'ig_story', label: 'IG Story รีวิวฟอนต์', platform: 'instagram', clicks: 640, signups: 148, font_creators: 91, paid_users: 11, revenue_thb: 1960 },
+          { code: 'yt_short', label: 'YouTube Shorts', platform: 'youtube', clicks: 410, signups: 88, font_creators: 54, paid_users: 6, revenue_thb: 1080 }
         ];
         const summary = {
           kpis: {
-            total_users: 1499,
-            new_users: newSum,
-            dau_today: daily[daily.length - 1].active_users,
-            wau_7d: 412,
-            total_revenue_thb: totalRev + 4850,
-            period_revenue_thb: totalRev,
-            paid_users: 92,
-            conversion_pct: 6.1,
-            arppu_thb: Math.round((totalRev + 4850) / 92),
-            total_fonts: 1842,
-            total_docs: 2310,
-            marketing_opt_in_count: 384,
-            founding_100_paid: 28,
-            early_1000_paid: 46
+            total_users: 1499, new_users: newSum, dau_today: daily[daily.length - 1].active_users, wau_7d: 412,
+            total_revenue_thb: totalRev + 4850, period_revenue_thb: totalRev, paid_users: 92, conversion_pct: 6.1,
+            arppu_thb: Math.round((totalRev + 4850) / 92), total_fonts: 1842, total_docs: 2310, marketing_opt_in_count: 384
           },
           daily_series: daily,
-          funnel: {
-            visitors: 5810,
-            signups: 1499,
-            font_creators: 968,
-            first_font_completed: 412,
-            billing_opened: 328,
-            checkout_started: 144,
-            paid_users: 92
-          },
-          fonts_distribution: [
-            { bucket: '0 ฟอนต์', count: 531 },
-            { bucket: '1 ฟอนต์', count: 642 },
-            { bucket: '2–3 ฟอนต์', count: 248 },
-            { bucket: '4+ ฟอนต์', count: 78 }
-          ],
-          docs_distribution: [
-            { bucket: '0 เอกสาร', count: 615 },
-            { bucket: '1 เอกสาร', count: 438 },
-            { bucket: '2–5 เอกสาร', count: 341 },
-            { bucket: '6+ เอกสาร', count: 105 }
-          ],
-          glyph_progress_distribution: [
-            { bucket: '0 ตัว', count: 531 },
-            { bucket: '1–20 ตัว', count: 244 },
-            { bucket: '21–60 ตัว', count: 192 },
-            { bucket: '61–116 ตัว', count: 120 },
-            { bucket: 'ครบ 117+ ตัว', count: 412 }
-          ],
-          devices: [
-            { device_type: 'tablet', count: 780 },
-            { device_type: 'mobile', count: 425 },
-            { device_type: 'desktop', count: 294 }
-          ],
+          funnel: { visitors: 5810, signups: 1499, font_creators: 968, first_font_completed: 412, billing_opened: 328, checkout_started: 144, paid_users: 92 },
+          fonts_distribution: [{ bucket: '0', count: 531 }, { bucket: '1', count: 642 }, { bucket: '2–3', count: 248 }, { bucket: '4+', count: 78 }],
+          docs_distribution: [{ bucket: '0', count: 615 }, { bucket: '1', count: 438 }, { bucket: '2–5', count: 341 }, { bucket: '6+', count: 105 }],
+          glyph_progress_distribution: [{ bucket: '0', count: 531 }, { bucket: '1–20', count: 244 }, { bucket: '21–60', count: 192 }, { bucket: '61–116', count: 120 }, { bucket: '117+', count: 412 }],
+          devices: [{ device_type: 'tablet', count: 780 }, { device_type: 'mobile', count: 425 }, { device_type: 'desktop', count: 294 }],
           package_breakdown: [
-            { package_id: 'lifetime_49', label: '100 คนแรก (฿49)', orders: 28, revenue_thb: 1372 },
-            { package_id: 'lifetime_199', label: '1,000 คนแรก / โปรฯ (฿199)', orders: 46, revenue_thb: 9154 },
-            { package_id: 'lifetime_249', label: 'สมุดไม่มีวันหมด (฿249)', orders: 9, revenue_thb: 2241 },
-            { package_id: 'tok_18', label: 'กระดาษ 18 แผ่น (฿29)', orders: 34, revenue_thb: 986 },
-            { package_id: 'tok_40', label: 'กระดาษ 40 แผ่น (฿59)', orders: 19, revenue_thb: 1121 },
-            { package_id: 'tok_100', label: 'กระดาษ 100 แผ่น (฿129)', orders: 8, revenue_thb: 1032 }
+            { package_id: 'lifetime', label: 'สมุดไม่มีวันหมด', orders: 31, revenue_thb: 8869 },
+            { package_id: 'tok_400', label: 'กองสมุด 400 แผ่น', orders: 22, revenue_thb: 4378 },
+            { package_id: 'tok_150', label: 'สมุด 150 แผ่น', orders: 27, revenue_thb: 2673 },
+            { package_id: 'tok_60', label: 'ปึกกระดาษ 60 แผ่น', orders: 34, revenue_thb: 1666 }
           ],
           promo_modals: [
-            { modal: 'founding100', views: 94, clicks: 41, dismisses: 53 },
-            { modal: 'early1000', views: 610, clicks: 118, dismisses: 492 },
-            { modal: 'milestone24h', views: 340, clicks: 64, dismisses: 276 },
-            { modal: 'welcome', views: 1499, clicks: 1120, dismisses: 379 }
+            { modal: 'welcome', views: 1499, clicks: 1120, dismisses: 379 },
+            { modal: 'milestone24h', views: 340, clicks: 64, dismisses: 276 }
           ],
           campaigns
         };
-
-        const demoUsers = [
-          { user_number: 1, email: 'chinawon.m@ku.th', full_name: 'Chinawon MALEEPAT', created_at: '2026-11-27T09:11:40Z', campaign_code: 'direct', fonts_count: 5, max_glyphs: 124, docs_count: 9, exports_count: 14, blocked_exports_count: 0, is_lifetime: true, credits: 10, trial_tokens: 0, founding_offer_until: null, marketing_opt_in: true, total_spent_thb: 49 },
-          { user_number: 5, email: 'prutaporn.isa@docchula.com', full_name: 'Prutaporn Isarankura', created_at: '2026-12-07T02:51:56Z', campaign_code: 'tt_bio', fonts_count: 3, max_glyphs: 118, docs_count: 6, exports_count: 11, blocked_exports_count: 2, is_lifetime: true, credits: 5, trial_tokens: 0, founding_offer_until: null, marketing_opt_in: true, total_spent_thb: 49 },
-          { user_number: 14, email: 'nb44598@satrinon.ac.th', full_name: 'กนกจันทร์ จันทร์ประสาทพร', created_at: '2026-12-07T03:19:33Z', campaign_code: 'tt_clip01', fonts_count: 2, max_glyphs: 117, docs_count: 4, exports_count: 8, blocked_exports_count: 3, is_lifetime: false, credits: 0, trial_tokens: 0, founding_offer_until: new Date(Date.now() + 2 * 86400000).toISOString(), marketing_opt_in: true, total_spent_thb: 0 },
-          { user_number: 40, email: 'sirapatsorn.thi@student.mahidol.edu', full_name: 'SIRAPATSORN T.', created_at: '2026-12-07T04:01:13Z', campaign_code: 'tt_clip01', fonts_count: 2, max_glyphs: 92, docs_count: 3, exports_count: 5, blocked_exports_count: 1, is_lifetime: false, credits: 2, trial_tokens: 4, founding_offer_until: new Date(Date.now() + 4 * 86400000).toISOString(), marketing_opt_in: true, total_spent_thb: 29 },
-          { user_number: 128, email: 'natcha.design@gmail.com', full_name: 'Natcha P.', created_at: '2026-12-08T08:22:10Z', campaign_code: 'ig_story', fonts_count: 1, max_glyphs: 117, docs_count: 5, exports_count: 12, blocked_exports_count: 4, is_lifetime: true, credits: 5, trial_tokens: 0, founding_offer_until: null, marketing_opt_in: true, total_spent_thb: 199 },
-          { user_number: 312, email: 'beam.med@gmail.com', full_name: 'Beam K.', created_at: '2026-12-09T11:45:00Z', campaign_code: 'tt_bio', fonts_count: 1, max_glyphs: 45, docs_count: 1, exports_count: 2, blocked_exports_count: 0, is_lifetime: false, credits: 0, trial_tokens: 8, founding_offer_until: new Date(Date.now() + 3 * 86400000).toISOString(), marketing_opt_in: false, total_spent_thb: 0 },
-          { user_number: 642, email: 'mint.study@gmail.com', full_name: 'Mint S.', created_at: '2026-12-11T14:18:22Z', campaign_code: 'yt_short', fonts_count: 4, max_glyphs: 121, docs_count: 8, exports_count: 19, blocked_exports_count: 2, is_lifetime: true, credits: 0, trial_tokens: 0, founding_offer_until: null, marketing_opt_in: true, total_spent_thb: 199 },
-          { user_number: 1104, email: 'pluem.art@gmail.com', full_name: 'Pluem W.', created_at: '2026-12-14T09:05:11Z', campaign_code: 'tt_clip01', fonts_count: 1, max_glyphs: 117, docs_count: 2, exports_count: 10, blocked_exports_count: 3, is_lifetime: false, credits: 0, trial_tokens: 0, founding_offer_until: null, marketing_opt_in: true, total_spent_thb: 59 }
+        const users = [
+          { user_number: 1, email: 'admin@example.com', full_name: 'แอดมิน', created_at: '2026-11-27T09:11:40Z', campaign_code: 'direct', fonts_count: 5, max_glyphs: 124, docs_count: 9, exports_count: 14, blocked_exports_count: 0, is_lifetime: true, credits: 0, trial_tokens: 0, marketing_opt_in: true, total_spent_thb: 299 },
+          { user_number: 14, email: 'student14@example.com', full_name: 'นักเรียน 14', created_at: '2026-12-07T03:19:33Z', campaign_code: 'tt_clip01', fonts_count: 2, max_glyphs: 117, docs_count: 4, exports_count: 8, blocked_exports_count: 3, is_lifetime: false, credits: 0, trial_tokens: 0, marketing_opt_in: true, total_spent_thb: 0 },
+          { user_number: 128, email: 'designer@example.com', full_name: 'Natcha P.', created_at: '2026-12-08T08:22:10Z', campaign_code: 'ig_story', fonts_count: 1, max_glyphs: 117, docs_count: 5, exports_count: 12, blocked_exports_count: 4, is_lifetime: true, credits: 0, trial_tokens: 0, marketing_opt_in: true, total_spent_thb: 299 },
+          { user_number: 312, email: 'med@example.com', full_name: 'Beam K.', created_at: '2026-12-09T11:45:00Z', campaign_code: 'tt_bio', fonts_count: 1, max_glyphs: 45, docs_count: 1, exports_count: 2, blocked_exports_count: 0, is_lifetime: false, credits: 0, trial_tokens: 8, marketing_opt_in: false, total_spent_thb: 0 },
+          { user_number: 642, email: 'study@example.com', full_name: 'Mint S.', created_at: '2026-12-11T14:18:22Z', campaign_code: 'yt_short', fonts_count: 4, max_glyphs: 121, docs_count: 8, exports_count: 19, blocked_exports_count: 2, is_lifetime: false, credits: 120, trial_tokens: 0, marketing_opt_in: true, total_spent_thb: 99 }
         ];
-        return { summary, users: demoUsers };
+        return { summary, users };
       }
 
-      // ---- Chart Rendering ----
-      function destroyChart(key) {
-        if (charts[key]) {
-          charts[key].destroy();
-          delete charts[key];
-        }
+      // ---------- charts ----------
+      const GRID = '#F3F3F6', TICK = '#86868B';
+      function axes(extra) {
+        return Object.assign({
+          x: { grid: { display: false }, border: { display: false }, ticks: { color: TICK, font: { size: 11 }, maxRotation: 0, autoSkipPadding: 12 } },
+          y: { beginAtZero: true, grid: { color: GRID }, border: { display: false }, ticks: { color: TICK, font: { size: 11 }, maxTicksLimit: 5 } }
+        }, extra || {});
+      }
+      function putChart(key, id, cfg) {
+        if (!window.Chart) return;
+        const el = $(id); if (!el) return;
+        const c = charts[key];
+        if (c && c.canvas === el && c.config.type === cfg.type) { c.data = cfg.data; c.options = cfg.options; c.update('none'); return; }
+        if (c) c.destroy();
+        charts[key] = new Chart(el, cfg);
+      }
+      function setupChartDefaults() {
+        if (!window.Chart) return;
+        Chart.defaults.font.family = "'Inter','IBM Plex Sans Thai',sans-serif";
+        Chart.defaults.color = TICK;
+        Chart.defaults.plugins.tooltip.backgroundColor = '#1D1D1F';
+        Chart.defaults.plugins.tooltip.padding = 10;
+        Chart.defaults.plugins.tooltip.cornerRadius = 8;
+        Chart.defaults.plugins.tooltip.displayColors = false;
+        Chart.defaults.animation = { duration: 250 };
+      }
+
+      // ---------- renderers ----------
+      function stat(label, val, sub) {
+        return `<div class="card stat"><div class="lbl">${esc(label)}</div><div class="v num">${esc(val)}</div>${sub ? `<div class="s num">${esc(sub)}</div>` : ''}</div>`;
+      }
+      function todayRevenue(series) {
+        const t = bkkToday(), row = (series || []).find(r => r.day === t);
+        return row ? row.revenue_thb || 0 : 0;
       }
 
       function renderOverview(d) {
-        const k = d.kpis || {};
-        const kpis = [
-          { label: 'ผู้ใช้ทั้งหมด', val: fmtNum(k.total_users), sub: `+${fmtNum(k.new_users)} ในช่วงที่เลือก` },
-          { label: 'Active วันนี้ (DAU)', val: fmtNum(k.dau_today), sub: `7 วันล่าสุด ${fmtNum(k.wau_7d)} คน` },
-          { label: 'รายได้รวม', val: fmtBaht(k.total_revenue_thb), sub: `ช่วงนี้ ${fmtBaht(k.period_revenue_thb)}` },
-          { label: 'Conversion Rate', val: `${Number(k.conversion_pct || 0).toFixed(1)}%`, sub: `จ่ายแล้ว ${fmtNum(k.paid_users)} คน (เฉลี่ย ${fmtBaht(k.arppu_thb)})` },
-          { label: 'ฟอนต์ที่สร้าง', val: fmtNum(k.total_fonts), sub: 'ไม่รวมไฟล์ที่ลบ' },
-          { label: 'เอกสารทั้งหมด', val: fmtNum(k.total_docs), sub: `รับอีเมล ${fmtNum(k.marketing_opt_in_count)} คน` }
-        ];
-        document.getElementById('kpiGrid').innerHTML = kpis.map(item => `
-          <div class="ll-card p-4">
-            <div class="text-[11px] font-medium text-[#6E6E73]">${esc(item.label)}</div>
-            <div class="text-xl font-bold tracking-tight mt-1 font-mono">${esc(item.val)}</div>
-            <div class="text-[11px] text-[#6E6E73] mt-1 truncate">${esc(item.sub)}</div>
-          </div>
-        `).join('');
+        const k = d.kpis || {}, series = d.daily_series || [];
+        $('revTotal').textContent = fmtBaht(k.total_revenue_thb);
+        $('revPeriodLbl').textContent = rangeLabel(selectedDays);
+        $('revPeriod').textContent = fmtBaht(k.period_revenue_thb);
+        $('revToday').textContent = fmtBaht(todayRevenue(series));
+        $('revPaid').textContent = fmtNum(k.paid_users) + ' คน';
+        $('revArppu').textContent = fmtBaht(k.arppu_thb);
 
-        const series = d.daily_series || [];
-        const labels = series.map(r => r.day ? r.day.slice(5) : '');
+        $('kpiGrid').innerHTML = [
+          stat('ผู้ใช้ทั้งหมด', fmtNum(k.total_users), `+${fmtNum(k.new_users)} ใหม่`),
+          stat('Active วันนี้', fmtNum(k.dau_today), `7 วัน ${fmtNum(k.wau_7d)}`),
+          stat('Conversion', `${Number(k.conversion_pct || 0).toFixed(1)}%`, `จ่ายแล้ว ${fmtNum(k.paid_users)} คน`),
+          stat('ฟอนต์', fmtNum(k.total_fonts), `เอกสาร ${fmtNum(k.total_docs)}`)
+        ].join('');
 
-        destroyChart('usersDaily');
-        charts.usersDaily = new Chart(document.getElementById('chartUsersDaily'), {
-          type: 'line',
-          data: {
-            labels,
-            datasets: [
-              {
-                label: 'ผู้ใช้ใหม่',
-                data: series.map(r => r.new_users || 0),
-                borderColor: '#1D1D1F',
-                backgroundColor: 'rgba(29,29,31,0.08)',
-                borderWidth: 2,
-                tension: 0.3,
-                fill: true,
-                pointRadius: 2
-              },
-              {
-                label: 'Active (DAU)',
-                data: series.map(r => r.active_users || 0),
-                borderColor: '#8E8E93',
-                borderDash: [4, 4],
-                borderWidth: 2,
-                tension: 0.3,
-                fill: false,
-                pointRadius: 2
-              }
-            ]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: {
-              x: { grid: { display: false }, ticks: { color: '#6E6E73', font: { size: 11 } } },
-              y: { beginAtZero: true, grid: { color: '#F2F2F7' }, ticks: { color: '#6E6E73', font: { size: 11 } } }
-            }
-          }
-        });
-
-        destroyChart('revenueDaily');
-        charts.revenueDaily = new Chart(document.getElementById('chartRevenueDaily'), {
+        const labels = series.map(r => r.day ? r.day.slice(8) + '/' + r.day.slice(5, 7) : '');
+        putChart('revenueDaily', 'chartRevenueDaily', {
           type: 'bar',
-          data: {
-            labels,
-            datasets: [{
-              label: 'รายได้ (฿)',
-              data: series.map(r => r.revenue_thb || 0),
-              backgroundColor: '#1D1D1F',
-              borderRadius: 6
-            }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: {
-              x: { grid: { display: false }, ticks: { color: '#6E6E73', font: { size: 10 }, maxTicksLimit: 8 } },
-              y: { beginAtZero: true, grid: { color: '#F2F2F7' }, ticks: { color: '#6E6E73', font: { size: 11 } } }
-            }
-          }
+          data: { labels, datasets: [{ label: 'รายได้', data: series.map(r => r.revenue_thb || 0), backgroundColor: '#1D1D1F', borderRadius: 4, maxBarThickness: 18 }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => fmtBaht(c.parsed.y) } } }, scales: axes() }
+        });
+        putChart('usersDaily', 'chartUsersDaily', {
+          type: 'line',
+          data: { labels, datasets: [
+            { label: 'ใหม่', data: series.map(r => r.new_users || 0), borderColor: '#1D1D1F', backgroundColor: 'rgba(29,29,31,.06)', borderWidth: 2, tension: .35, fill: true, pointRadius: 0, pointHoverRadius: 4 },
+            { label: 'Active', data: series.map(r => r.active_users || 0), borderColor: '#AEAEB2', borderWidth: 2, tension: .35, pointRadius: 0, pointHoverRadius: 4 }
+          ] },
+          options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false } }, scales: axes() }
         });
 
-        // Funnel
         const f = d.funnel || {};
         const steps = [
-          { label: 'เข้าชมเว็บ (Visitors)', count: f.visitors || 0 },
-          { label: 'สมัครสมาชิก (Signups)', count: f.signups || 0 },
-          { label: 'เริ่มสร้างฟอนต์', count: f.font_creators || 0 },
-          { label: 'เขียนครบฟอนต์แรก (117+ ตัว)', count: f.first_font_completed || 0 },
-          { label: 'เปิดหน้าแพ็กเกจ / จ่ายเงิน', count: f.billing_opened || 0 },
-          { label: 'กดไปหน้า Stripe Checkout', count: f.checkout_started || 0 },
-          { label: 'ชำระเงินสำเร็จ', count: f.paid_users || 0 }
-        ];
+          ['เข้าชมเว็บ', f.visitors], ['สมัคร', f.signups], ['เริ่มสร้างฟอนต์', f.font_creators],
+          ['ฟอนต์แรกครบ', f.first_font_completed], ['เปิดหน้าแพ็กเกจ', f.billing_opened],
+          ['ไป Checkout', f.checkout_started], ['จ่ายสำเร็จ', f.paid_users]
+        ].map(([label, c]) => ({ label, count: Number(c) || 0 }));
         const maxVal = Math.max(1, ...steps.map(s => s.count));
-        const overallPct = steps[1].count > 0 ? ((steps[steps.length - 1].count / steps[1].count) * 100).toFixed(1) : '0.0';
-        document.getElementById('funnelSummaryTag').textContent = `สมัคร → จ่ายเงิน: ${overallPct}%`;
-        document.getElementById('funnelContainer').innerHTML = steps.map((s, idx) => {
-          const widthPct = Math.max(2, Math.round((s.count / maxVal) * 100));
-          const prevCount = idx > 0 ? steps[idx - 1].count : s.count;
-          const stepRate = idx > 0 && prevCount > 0 ? `${((s.count / prevCount) * 100).toFixed(1)}% จากขั้นก่อนหน้า` : 'ฐานตั้งต้น';
-          return `
-            <div class="space-y-1">
-              <div class="flex items-center justify-between text-xs">
-                <span class="font-medium text-[#1D1D1F]">${idx + 1}. ${esc(s.label)}</span>
-                <span class="font-mono"><strong class="text-[#1D1D1F]">${fmtNum(s.count)}</strong> <span class="text-[#6E6E73] text-[11px]">(${stepRate})</span></span>
-              </div>
-              <div class="h-2.5 rounded-full bg-[#F2F2F7] overflow-hidden">
-                <div class="h-full bg-[#1D1D1F] rounded-full transition-all" style="width:${widthPct}%"></div>
-              </div>
-            </div>`;
+        $('funnelSummaryTag').textContent = steps[1].count > 0 ? `สมัคร → จ่าย ${((steps[6].count / steps[1].count) * 100).toFixed(1)}%` : '';
+        $('funnelContainer').innerHTML = steps.map((s, i) => {
+          const prev = i > 0 ? steps[i - 1].count : 0;
+          const rate = i > 0 && prev > 0 ? `${((s.count / prev) * 100).toFixed(0)}%` : '';
+          return `<div class="fn-row"><div class="fn-top"><span>${esc(s.label)}</span><span class="num"><b>${fmtNum(s.count)}</b>${rate ? ` <span class="muted">· ${rate}</span>` : ''}</span></div>
+            <div class="track"><div style="width:${Math.max(1.5, (s.count / maxVal) * 100)}%"></div></div></div>`;
         }).join('');
       }
 
+      function renderRevenue(d) {
+        const k = d.kpis || {};
+        $('revKpiGrid').innerHTML = [
+          stat('รายได้รวม', fmtBaht(k.total_revenue_thb)),
+          stat(rangeLabel(selectedDays), fmtBaht(k.period_revenue_thb)),
+          stat('วันนี้', fmtBaht(todayRevenue(d.daily_series))),
+          stat('เฉลี่ยต่อคนที่จ่าย', fmtBaht(k.arppu_thb), `${fmtNum(k.paid_users)} คน`)
+        ].join('');
+
+        const packs = [...(d.package_breakdown || [])].sort((a, b) => (b.revenue_thb || 0) - (a.revenue_thb || 0));
+        const sumRev = packs.reduce((s, p) => s + (Number(p.revenue_thb) || 0), 0);
+        const sumOrd = packs.reduce((s, p) => s + (Number(p.orders) || 0), 0);
+        $('packageList').innerHTML = packs.length ? packs.map(p => {
+          const share = sumRev > 0 ? (p.revenue_thb || 0) / sumRev * 100 : 0;
+          return `<div class="pk-row"><div><div>${esc(p.label || p.package_id)}</div><div class="track"><div style="width:${Math.max(1, share)}%"></div></div></div>
+            <span class="muted num">${fmtNum(p.orders)} ออเดอร์</span><b class="num" style="font-weight:600">${fmtBaht(p.revenue_thb)}</b></div>`;
+        }).join('') + `<div class="pk-row pk-total"><span>รวม</span><span class="num">${fmtNum(sumOrd)} ออเดอร์</span><span class="num">${fmtBaht(sumRev)}</span></div>`
+          : '<div class="empty">ยังไม่มียอดขาย</div>';
+
+        const modalLabels = { founding100: 'สิทธิ์ 100 คนแรก', early1000: 'สิทธิ์ 1,000 คนแรก', milestone24h: 'เขียนฟอนต์แรกครบ', welcome: 'ต้อนรับ', first_font_quest: 'เควสฟอนต์แรก' };
+        const modals = d.promo_modals || [];
+        $('promoModalTableBody').innerHTML = modals.length ? modals.map(m => `<tr>
+            <td>${esc(modalLabels[m.modal] || m.modal)}</td>
+            <td class="r num">${fmtNum(m.views)}</td><td class="r num">${fmtNum(m.clicks)}</td>
+            <td class="r num muted">${fmtNum(m.dismisses)}</td>
+            <td class="r num"><b>${m.views > 0 ? ((m.clicks / m.views) * 100).toFixed(1) + '%' : '—'}</b></td></tr>`).join('')
+          : '<tr><td colspan="5" class="empty">ยังไม่มีข้อมูล</td></tr>';
+
+        const usersReady = !isLiveMode || usersLoadedLive;
+        const setCount = (id, n) => { const el = $(id); el.textContent = usersReady ? fmtNum(n) + ' คน' : 'กำลังโหลด…'; };
+        setCount('crmOptInCount', isLiveMode && k.marketing_opt_in_count != null ? k.marketing_opt_in_count : usersData.filter(u => u.marketing_opt_in).length);
+        if (isLiveMode && k.marketing_opt_in_count != null) $('crmOptInCount').textContent = fmtNum(k.marketing_opt_in_count) + ' คน';
+        setCount('crmExpiringCount', usersData.filter(u => !u.is_lifetime && u.user_number >= 1 && u.user_number <= 1000 && !(Number(u.total_spent_thb) > 0)).length);
+        setCount('crmPaywallCount', usersData.filter(u => !u.is_lifetime && Number(u.blocked_exports_count) > 0).length);
+      }
+
       function renderUsageCharts(d) {
-        const makeBar = (key, elId, rows) => {
-          destroyChart(key);
-          charts[key] = new Chart(document.getElementById(elId), {
-            type: 'bar',
-            data: {
-              labels: (rows || []).map(r => r.bucket),
-              datasets: [{
-                data: (rows || []).map(r => r.count || 0),
-                backgroundColor: '#1D1D1F',
-                borderRadius: 6
-              }]
-            },
-            options: {
-              responsive: true,
-              maintainAspectRatio: false,
-              plugins: { legend: { display: false } },
-              scales: {
-                x: { grid: { display: false }, ticks: { color: '#6E6E73', font: { size: 11 } } },
-                y: { beginAtZero: true, grid: { color: '#F2F2F7' }, ticks: { color: '#6E6E73', font: { size: 11 } } }
-              }
-            }
-          });
-        };
-        makeBar('fontsDist', 'chartFontsDist', d.fonts_distribution);
-        makeBar('docsDist', 'chartDocsDist', d.docs_distribution);
-        makeBar('glyphDist', 'chartGlyphDist', d.glyph_progress_distribution);
+        const bar = (key, id, rows) => putChart(key, id, {
+          type: 'bar',
+          data: { labels: (rows || []).map(r => r.bucket), datasets: [{ data: (rows || []).map(r => r.count || 0), backgroundColor: '#1D1D1F', borderRadius: 4, maxBarThickness: 36 }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: axes() }
+        });
+        bar('fontsDist', 'chartFontsDist', d.fonts_distribution);
+        bar('docsDist', 'chartDocsDist', d.docs_distribution);
+        bar('glyphDist', 'chartGlyphDist', d.glyph_progress_distribution);
       }
 
       function getFilteredUsers() {
         const q = userSearch.trim().toLowerCase();
-        let list = usersData.filter(u => {
+        return usersData.filter(u => {
           if (userFilter === 'active_creators' && !(Number(u.fonts_count) > 0)) return false;
           if (userFilter === 'paid' && !(u.is_lifetime || Number(u.total_spent_thb) > 0)) return false;
           if (userFilter === 'paywall_hit' && !(Number(u.blocked_exports_count) > 0 && !u.is_lifetime)) return false;
           if (userFilter === 'marketing_opt_in' && !u.marketing_opt_in) return false;
-          if (q) {
-            const hay = `${u.email || ''} ${u.full_name || ''} ${u.campaign_code || ''} ${u.user_number || ''}`.toLowerCase();
-            if (!hay.includes(q)) return false;
-          }
+          if (q && !`${u.email || ''} ${u.full_name || ''} ${u.campaign_code || ''} ${u.user_number || ''}`.toLowerCase().includes(q)) return false;
           return true;
-        });
-        list = [...list].sort((a, b) => {
-          if (userSort === 'oldest') return (a.user_number || 999999) - (b.user_number || 999999);
+        }).sort((a, b) => {
+          if (userSort === 'oldest') return (a.user_number || 1e9) - (b.user_number || 1e9);
           if (userSort === 'fonts') return (b.fonts_count || 0) - (a.fonts_count || 0) || (b.max_glyphs || 0) - (a.max_glyphs || 0);
           if (userSort === 'docs') return (b.docs_count || 0) - (a.docs_count || 0);
           if (userSort === 'exports') return (b.exports_count || 0) - (a.exports_count || 0);
           if (userSort === 'spent') return (b.total_spent_thb || 0) - (a.total_spent_thb || 0);
           return new Date(b.created_at || 0) - new Date(a.created_at || 0);
         });
-        return list;
       }
 
       function renderUserTable() {
-        const list = getFilteredUsers();
-        document.getElementById('userTableMeta').textContent = `แสดง ${fmtNum(list.length)} จาก ${fmtNum(usersData.length)} รายการที่โหลด`;
-        const tbody = document.getElementById('userTableBody');
-        if (!list.length) {
-          tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-[#6E6E73]">ไม่พบข้อมูลผู้ใช้ตามเงื่อนไขที่เลือก</td></tr>';
+        const tbody = $('userTableBody');
+        if (isLiveMode && !usersLoadedLive) {
+          $('userTableMeta').textContent = '';
+          tbody.innerHTML = '<tr><td colspan="9" class="empty">กำลังโหลดรายชื่อ…</td></tr>';
           return;
         }
-        tbody.innerHTML = list.map(u => `
-          <tr class="hover:bg-[#FAFAFA]">
-            <td class="py-2.5 pr-3 font-mono text-[#6E6E73]">#${u.user_number || '—'}</td>
-            <td class="py-2.5 pr-3">
-              <div class="font-medium text-[#1D1D1F]">${esc(u.email || '—')}</div>
-              <div class="text-[11px] text-[#6E6E73]">${esc(u.full_name || '')} ${u.marketing_opt_in ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-[#F5F5F7] text-[#1D1D1F]">รับอีเมล</span>' : ''}</div>
-            </td>
-            <td class="py-2.5 pr-3 text-[#6E6E73] whitespace-nowrap">${fmtDateTH(u.created_at)}</td>
-            <td class="py-2.5 pr-3 font-mono text-[11px]">${u.campaign_code && u.campaign_code !== 'direct' ? `<span class="px-2 py-0.5 rounded-full bg-[#F5F5F7] border border-[#E5E5EA]">${esc(u.campaign_code)}</span>` : '<span class="text-[#8E8E93]">direct</span>'}</td>
-            <td class="py-2.5 pr-3 text-right font-mono">${fmtNum(u.fonts_count)} <span class="text-[11px] text-[#6E6E73]">(${fmtNum(u.max_glyphs)} ตัว)</span></td>
-            <td class="py-2.5 pr-3 text-right font-mono">${fmtNum(u.docs_count)}</td>
-            <td class="py-2.5 pr-3 text-right font-mono">${fmtNum(u.exports_count)}${Number(u.blocked_exports_count) > 0 ? ` <span class="text-[11px] text-[#6E6E73]">(ติด ${u.blocked_exports_count})</span>` : ''}</td>
-            <td class="py-2.5 pr-3 whitespace-nowrap">${u.is_lifetime ? '<span class="px-2 py-0.5 rounded-full bg-[#1D1D1F] text-white text-[10px] font-semibold">Lifetime</span>' : `<span class="text-[#6E6E73]">Free (${fmtNum((u.credits || 0) + (u.trial_tokens || 0))} แผ่น)</span>`}</td>
-            <td class="py-2.5 text-right font-mono font-semibold">${Number(u.total_spent_thb) > 0 ? fmtBaht(u.total_spent_thb) : '—'}</td>
-          </tr>
-        `).join('');
+        const list = getFilteredUsers();
+        $('userTableMeta').textContent = `· ${fmtNum(list.length)} / ${fmtNum(usersData.length)}`;
+        if (!list.length) { tbody.innerHTML = '<tr><td colspan="9" class="empty">ไม่พบผู้ใช้</td></tr>'; return; }
+        tbody.innerHTML = list.map(u => `<tr>
+            <td class="num muted">${u.user_number || '—'}</td>
+            <td><div>${esc(u.email || '—')}</div><div class="sub">${esc(u.full_name || '')}${u.marketing_opt_in ? ' · รับอีเมล' : ''}</div></td>
+            <td class="muted" style="white-space:nowrap">${fmtDateTH(u.created_at)}</td>
+            <td>${u.campaign_code && u.campaign_code !== 'direct' ? `<span class="pill mono">${esc(u.campaign_code)}</span>` : '<span class="muted">—</span>'}</td>
+            <td class="r num">${fmtNum(u.fonts_count)} <span class="muted">· ${fmtNum(u.max_glyphs)}</span></td>
+            <td class="r num">${fmtNum(u.docs_count)}</td>
+            <td class="r num">${fmtNum(u.exports_count)}${Number(u.blocked_exports_count) > 0 ? ` <span class="muted">· ติด ${fmtNum(u.blocked_exports_count)}</span>` : ''}</td>
+            <td style="white-space:nowrap">${u.is_lifetime ? '<span class="pill dark">ไม่มีวันหมด</span>' : `<span class="muted num">${fmtNum((u.credits || 0) + (u.trial_tokens || 0))} แผ่น</span>`}</td>
+            <td class="r num">${Number(u.total_spent_thb) > 0 ? `<b>${fmtBaht(u.total_spent_thb)}</b>` : '<span class="muted">—</span>'}</td>
+          </tr>`).join('');
       }
 
       function renderCampaigns(d) {
-        const camps = d.campaigns || [];
-        const base = getBaseUrl();
-
-        destroyChart('campaigns');
-        charts.campaigns = new Chart(document.getElementById('chartCampaigns'), {
+        const camps = d.campaigns || [], base = getBaseUrl();
+        putChart('campaigns', 'chartCampaigns', {
           type: 'bar',
-          data: {
-            labels: camps.map(c => c.label || c.code),
-            datasets: [
-              { label: 'คลิก', data: camps.map(c => c.clicks || 0), backgroundColor: '#D1D1D6', borderRadius: 5 },
-              { label: 'สมัครใหม่', data: camps.map(c => c.signups || 0), backgroundColor: '#6E6E73', borderRadius: 5 },
-              { label: 'จ่ายเงิน', data: camps.map(c => c.paid_users || 0), backgroundColor: '#1D1D1F', borderRadius: 5 }
-            ]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
-            scales: {
-              x: { grid: { display: false }, ticks: { color: '#6E6E73', font: { size: 11 } } },
-              y: { beginAtZero: true, grid: { color: '#F2F2F7' }, ticks: { color: '#6E6E73', font: { size: 11 } } }
-            }
-          }
+          data: { labels: camps.map(c => c.label || c.code), datasets: [
+            { label: 'คลิก', data: camps.map(c => c.clicks || 0), backgroundColor: '#E5E5EA', borderRadius: 4, maxBarThickness: 22 },
+            { label: 'สมัคร', data: camps.map(c => c.signups || 0), backgroundColor: '#8E8E93', borderRadius: 4, maxBarThickness: 22 },
+            { label: 'จ่าย', data: camps.map(c => c.paid_users || 0), backgroundColor: '#1D1D1F', borderRadius: 4, maxBarThickness: 22 }
+          ] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, font: { size: 11 } } } }, scales: axes() }
         });
-
-        const devMap = { tablet: 'iPad / Tablet', mobile: 'มือถือ', desktop: 'คอมพิวเตอร์' };
-        const devs = d.devices || [];
-        destroyChart('devices');
-        charts.devices = new Chart(document.getElementById('chartDevices'), {
+        const devMap = { tablet: 'iPad', mobile: 'มือถือ', desktop: 'คอม' }, devs = d.devices || [];
+        putChart('devices', 'chartDevices', {
           type: 'doughnut',
-          data: {
-            labels: devs.map(x => devMap[x.device_type] || x.device_type || 'อื่นๆ'),
-            datasets: [{
-              data: devs.map(x => x.count || 0),
-              backgroundColor: ['#1D1D1F', '#6E6E73', '#D1D1D6'],
-              borderWidth: 0
-            }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            cutout: '62%',
-            plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } }
-          }
+          data: { labels: devs.map(x => devMap[x.device_type] || x.device_type || 'อื่นๆ'), datasets: [{ data: devs.map(x => x.count || 0), backgroundColor: ['#1D1D1F', '#8E8E93', '#E5E5EA', '#C7C7CC'], borderWidth: 0 }] },
+          options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, font: { size: 11 } } } } }
         });
 
-        const tbody = document.getElementById('campaignTableBody');
-        if (!camps.length) {
-          tbody.innerHTML = '<tr><td colspan="10" class="py-8 text-center text-[#6E6E73]">ยังไม่มีลิงก์แคมเปญ — สร้างลิงก์แรกด้านบนได้เลย</td></tr>';
-          return;
-        }
+        const tbody = $('campaignTableBody');
+        if (!camps.length) { tbody.innerHTML = '<tr><td colspan="9" class="empty">ยังไม่มีลิงก์</td></tr>'; return; }
         tbody.innerHTML = camps.map(c => {
           const fullUrl = `${base}?c=${encodeURIComponent(c.code)}`;
-          const conv = c.signups > 0 ? ((c.paid_users / c.signups) * 100).toFixed(1) + '%' : '0.0%';
-          return `
-            <tr class="hover:bg-[#FAFAFA]">
-              <td class="py-2.5 pr-3 font-medium text-[#1D1D1F]">${esc(c.label || c.code)}</td>
-              <td class="py-2.5 pr-3 uppercase text-[10px] font-semibold text-[#6E6E73]">${esc(c.platform || 'other')}</td>
-              <td class="py-2.5 pr-3 font-mono text-[11px] text-[#424245]">?c=${esc(c.code)}</td>
-              <td class="py-2.5 pr-3 text-right font-mono">${fmtNum(c.clicks)}</td>
-              <td class="py-2.5 pr-3 text-right font-mono">${fmtNum(c.signups)}</td>
-              <td class="py-2.5 pr-3 text-right font-mono">${fmtNum(c.font_creators)}</td>
-              <td class="py-2.5 pr-3 text-right font-mono font-semibold">${fmtNum(c.paid_users)}</td>
-              <td class="py-2.5 pr-3 text-right font-mono font-semibold">${fmtBaht(c.revenue_thb)}</td>
-              <td class="py-2.5 pr-3 text-right font-mono text-[#6E6E73]">${conv}</td>
-              <td class="py-2.5 text-right whitespace-nowrap space-x-1.5">
-                <button type="button" data-copy-url="${esc(fullUrl)}" class="ll-btn-secondary px-2.5 py-1 text-[11px] font-semibold">คัดลอก</button>
-                <button type="button" data-del-camp="${esc(c.code)}" class="text-[11px] text-[#6E6E73] hover:text-[#1D1D1F] px-1.5 py-1">ลบ</button>
-              </td>
-            </tr>`;
+          const conv = c.signups > 0 ? ((c.paid_users / c.signups) * 100).toFixed(1) + '%' : '—';
+          return `<tr>
+              <td><div>${esc(c.label || c.code)}</div><div class="sub">${esc(c.platform || 'other')}</div></td>
+              <td class="mono muted">?c=${esc(c.code)}</td>
+              <td class="r num">${fmtNum(c.clicks)}</td><td class="r num">${fmtNum(c.signups)}</td>
+              <td class="r num">${fmtNum(c.font_creators)}</td><td class="r num"><b>${fmtNum(c.paid_users)}</b></td>
+              <td class="r num"><b>${fmtBaht(c.revenue_thb)}</b></td><td class="r num muted">${conv}</td>
+              <td class="r" style="white-space:nowrap">
+                <button type="button" data-copy-url="${esc(fullUrl)}" class="btn" style="height:28px">คัดลอก</button>
+                <button type="button" data-del-camp="${esc(c.code)}" class="btn" style="height:28px;color:#86868B">ลบ</button>
+              </td></tr>`;
         }).join('');
-
-        tbody.querySelectorAll('[data-copy-url]').forEach(btn => {
-          btn.addEventListener('click', () => copyText(btn.getAttribute('data-copy-url')));
-        });
-        tbody.querySelectorAll('[data-del-camp]').forEach(btn => {
-          btn.addEventListener('click', () => handleDeleteCampaign(btn.getAttribute('data-del-camp')));
-        });
-      }
-
-      function renderRevenue(d) {
-        const packs = d.package_breakdown || [];
-        destroyChart('packages');
-        charts.packages = new Chart(document.getElementById('chartPackages'), {
-          type: 'bar',
-          data: {
-            labels: packs.map(p => p.label || p.package_id),
-            datasets: [{
-              label: 'รายได้ (฿)',
-              data: packs.map(p => p.revenue_thb || 0),
-              backgroundColor: '#1D1D1F',
-              borderRadius: 6
-            }]
-          },
-          options: {
-            indexAxis: 'y',
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: {
-              x: { beginAtZero: true, grid: { color: '#F2F2F7' }, ticks: { color: '#6E6E73', font: { size: 11 } } },
-              y: { grid: { display: false }, ticks: { color: '#1D1D1F', font: { size: 11 } } }
-            }
-          }
-        });
-
-        const modalLabels = {
-          founding100: 'สิทธิ์ 100 คนแรก (฿49)',
-          early1000: 'สิทธิ์ 1,000 คนแรก (฿199)',
-          milestone24h: 'เขียนฟอนต์แรกครบ (฿199)',
-          welcome: 'ต้อนรับทดลองฟรี 10 แผ่น',
-          first_font_quest: 'เควสฟอนต์แรก (+5 แผ่น)'
-        };
-        const modals = d.promo_modals || [];
-        document.getElementById('promoModalTableBody').innerHTML = modals.length ? modals.map(m => {
-          const ctr = m.views > 0 ? ((m.clicks / m.views) * 100).toFixed(1) + '%' : '0.0%';
-          return `
-            <tr>
-              <td class="py-2.5 pr-3 font-medium">${esc(modalLabels[m.modal] || m.modal)}</td>
-              <td class="py-2.5 pr-3 text-right font-mono">${fmtNum(m.views)}</td>
-              <td class="py-2.5 pr-3 text-right font-mono font-semibold">${fmtNum(m.clicks)}</td>
-              <td class="py-2.5 pr-3 text-right font-mono text-[#6E6E73]">${fmtNum(m.dismisses)}</td>
-              <td class="py-2.5 text-right font-mono font-semibold">${ctr}</td>
-            </tr>`;
-        }).join('') : '<tr><td colspan="5" class="py-6 text-center text-[#6E6E73]">ยังไม่มีข้อมูลการแสดงผล Modal</td></tr>';
-
-        // CRM counts
-        const optInCount = usersData.filter(u => u.marketing_opt_in).length;
-        const expiringCount = usersData.filter(u => !u.is_lifetime && u.user_number >= 1 && u.user_number <= 1000).length;
-        const paywallCount = usersData.filter(u => !u.is_lifetime && Number(u.blocked_exports_count) > 0).length;
-        document.getElementById('crmOptInCount').textContent = fmtNum(isLiveMode ? (d.kpis && d.kpis.marketing_opt_in_count != null ? d.kpis.marketing_opt_in_count : optInCount) : optInCount) + ' คน';
-        document.getElementById('crmExpiringCount').textContent = fmtNum(expiringCount) + ' คน';
-        document.getElementById('crmPaywallCount').textContent = fmtNum(paywallCount) + ' คน';
+        tbody.querySelectorAll('[data-copy-url]').forEach(b => b.addEventListener('click', () => copyText(b.getAttribute('data-copy-url'))));
+        tbody.querySelectorAll('[data-del-camp]').forEach(b => b.addEventListener('click', () => handleDeleteCampaign(b.getAttribute('data-del-camp'))));
       }
 
       function renderActiveTab() {
+        ['overview', 'revenue', 'users', 'campaigns'].forEach(t => $('panel-' + t).classList.toggle('hidden', t !== activeTab));
+        document.querySelectorAll('#tabBar [data-tab]').forEach(b => b.classList.toggle('on', b.getAttribute('data-tab') === activeTab));
         if (!dashboardData) return;
-        ['overview', 'users', 'campaigns', 'revenue'].forEach(t => {
-          document.getElementById('panel-' + t).classList.toggle('hidden', t !== activeTab);
-        });
-        document.querySelectorAll('#tabBar [data-tab]').forEach(btn => {
-          btn.classList.toggle('active', btn.getAttribute('data-tab') === activeTab);
-        });
         if (activeTab === 'overview') renderOverview(dashboardData);
+        if (activeTab === 'revenue') renderRevenue(dashboardData);
         if (activeTab === 'users') { renderUsageCharts(dashboardData); renderUserTable(); }
         if (activeTab === 'campaigns') renderCampaigns(dashboardData);
-        if (activeTab === 'revenue') renderRevenue(dashboardData);
       }
 
-      // ---- CSV Export (UTF-8 BOM for Thai Excel) ----
+      // ---------- status line ----------
+      let rtState = 'off', busy = false;
+      function updateStatus() {
+        const dot = $('liveDot'), txt = $('statusText');
+        dot.className = 'dot' + (isLiveMode ? (rtState === 'SUBSCRIBED' ? ' live' : ' poll') : '') + (busy ? ' busy' : '');
+        if (!isLiveMode) {
+          txt.textContent = currentUser ? 'บัญชีนี้ไม่ใช่แอดมิน · ข้อมูลตัวอย่าง' : (isStale ? 'ข้อมูลล่าสุดที่บันทึกไว้ · กำลังเชื่อมต่อ…' : 'ข้อมูลตัวอย่าง');
+          return;
+        }
+        const when = lastUpdated ? fmtTime(lastUpdated) : '';
+        if (busy && !lastUpdated) txt.textContent = 'กำลังโหลด…';
+        else if (isStale) txt.textContent = `ข้อมูลเมื่อ ${when} · กำลังอัปเดต…`;
+        else txt.textContent = (rtState === 'SUBSCRIBED' ? 'Realtime' : 'Live') + (when ? ` · อัปเดต ${when}` : '');
+      }
+      function setLoading(v) { document.querySelector('main').classList.toggle('loading', v); }
+      function setBusy(v) { busy = v; $('btnRefresh').classList.toggle('spin', v); updateStatus(); }
+
+      // ---------- data loading ----------
+      let inFlight = false, pending = false, usersLoadedLive = false, usersInFlight = null;
+
+      async function ensureUsersLoaded(force) {
+        if (!isLiveMode || !supa) return;
+        if (usersLoadedLive && !force) return;
+        if (usersInFlight) return usersInFlight;
+        usersInFlight = (async () => {
+          try {
+            const { data, error } = await supa.rpc('admin_dashboard_users', { p_search: '', p_sort: 'newest', p_filter: 'all', p_limit: 300 });
+            if (error) throw error;
+            usersData = Array.isArray(data) ? data : [];
+            usersLoadedLive = true;
+            if (activeTab === 'users') renderUserTable();
+            if (activeTab === 'revenue' && dashboardData) renderRevenue(dashboardData);
+          } catch (err) {
+            showBanner('โหลดรายชื่อผู้ใช้ไม่สำเร็จ: ' + (err.message || err));
+          } finally { usersInFlight = null; }
+        })();
+        return usersInFlight;
+      }
+
+      async function loadData(opts) {
+        opts = opts || {};
+        if (inFlight) { pending = true; return; }
+        inFlight = true; setBusy(true);
+        try {
+          if (isLiveMode && supa) {
+            // users list runs at the same time as the summary, not after it
+            ensureUsersLoaded(!!opts.forceUsers || !!opts.quiet);
+            const days = selectedDays;
+            const { data, error } = await supa.rpc('admin_dashboard_summary', { p_days: days });
+            if (error) throw error;
+            if (days !== selectedDays) { pending = true; return; }
+            dashboardData = data || dashboardData;
+            lastUpdated = new Date(); isStale = false;
+            cacheSet(days, dashboardData);
+            hideBanner(); setLoading(false);
+            renderActiveTab();
+          } else {
+            const demo = buildDemoData(selectedDays);
+            dashboardData = demo.summary; usersData = demo.users;
+            lastUpdated = new Date(); isStale = false;
+            setLoading(false); renderActiveTab();
+          }
+        } catch (err) {
+          const msg = err && err.message ? err.message : String(err);
+          if (isLiveMode && dashboardData) showBanner('อัปเดตไม่สำเร็จ แสดงข้อมูลล่าสุดที่มี (' + msg + ')');
+          else {
+            showBanner('โหลดข้อมูลจริงไม่ได้ (' + msg + ') — แสดงข้อมูลตัวอย่างแทน');
+            const demo = buildDemoData(selectedDays); dashboardData = demo.summary; usersData = demo.users; setLoading(false); renderActiveTab();
+          }
+        } finally {
+          inFlight = false; setBusy(false);
+          if (pending) { pending = false; loadData({ quiet: true }); }
+        }
+      }
+
+      // ---------- realtime ----------
+      let rtChannel = null, rtDebounce = null, pollTimer = null;
+      function scheduleRefresh() {
+        clearTimeout(rtDebounce);
+        rtDebounce = setTimeout(() => { if (!document.hidden) loadData({ quiet: true }); else needsRefreshOnShow = true; }, 1500);
+      }
+      let needsRefreshOnShow = false;
+      async function startRealtime() {
+        stopRealtime();
+        if (!isLiveMode || !supa) return;
+        try {
+          if (supa.realtime && typeof supa.realtime.setAuth === 'function') await supa.realtime.setAuth();
+          rtChannel = supa.channel(RT_TOPIC, { config: { private: true } })
+            .on('broadcast', { event: 'change' }, scheduleRefresh)
+            .subscribe(status => { rtState = status; updateStatus(); });
+        } catch (_) { rtState = 'off'; }
+        pollTimer = setInterval(() => { if (!document.hidden) loadData({ quiet: true }); }, POLL_MS);
+      }
+      function stopRealtime() {
+        clearInterval(pollTimer); pollTimer = null;
+        if (rtChannel && supa) { try { supa.removeChannel(rtChannel); } catch (_) {} }
+        rtChannel = null; rtState = 'off';
+      }
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden || !isLiveMode) return;
+        if (needsRefreshOnShow || !lastUpdated || Date.now() - lastUpdated.getTime() > 20000) { needsRefreshOnShow = false; loadData({ quiet: true }); }
+      });
+
+      // ---------- auth ----------
+      function updateAuthButton() {
+        $('btnAuth').textContent = currentUser ? 'ออกจากระบบ' : 'เข้าสู่ระบบแอดมิน';
+        $('btnAuth').classList.toggle('btn-dark', !currentUser);
+      }
+      function applySession(session) {
+        const wasLive = isLiveMode;
+        currentUser = session ? session.user : null;
+        isLiveMode = Boolean(currentUser && ADMIN_EMAILS.includes((currentUser.email || '').toLowerCase()));
+        if (wasLive && !isLiveMode) { usersLoadedLive = false; usersData = []; }
+        updateAuthButton(); updateStatus();
+      }
+
+      // ---------- CSV ----------
       function downloadCsv(filename, rows) {
-        if (!rows || !rows.length) { showToast('ไม่มีข้อมูลสำหรับดาวน์โหลด'); return; }
+        if (!rows || !rows.length) { showToast('ไม่มีข้อมูล'); return; }
         const headers = ['user_number', 'email', 'full_name', 'created_at', 'campaign_code', 'fonts_count', 'max_glyphs', 'docs_count', 'exports_count', 'blocked_exports_count', 'is_lifetime', 'total_spent_thb', 'marketing_opt_in'];
-        const escapeCell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-        const lines = [headers.join(',')].concat(rows.map(r => headers.map(h => escapeCell(r[h])).join(',')));
-        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showToast(`ดาวน์โหลด ${filename} (${rows.length} แถว)`);
+        const cell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+        const lines = [headers.join(',')].concat(rows.map(r => headers.map(h => cell(r[h])).join(',')));
+        const url = URL.createObjectURL(new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }));
+        const a = document.createElement('a'); a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+        showToast(`ดาวน์โหลด ${rows.length} แถว`);
       }
-
       async function exportCrmSegment(segment) {
         if (isLiveMode && supa) {
           try {
-            const { data, error } = await supa.rpc('admin_dashboard_users', {
-              p_search: '', p_sort: 'newest', p_filter: segment, p_limit: 5000
-            });
+            const { data, error } = await supa.rpc('admin_dashboard_users', { p_search: '', p_sort: 'newest', p_filter: segment, p_limit: 5000 });
             if (error) throw error;
-            downloadCsv(`linelux_${segment}_${new Date().toISOString().slice(0, 10)}.csv`, Array.isArray(data) ? data : []);
-            return;
-          } catch (e) {
-            showToast('โหลดข้อมูลส่งออกไม่สำเร็จ: ' + (e.message || e));
-            return;
-          }
+            downloadCsv(`linelux_${segment}_${bkkToday()}.csv`, Array.isArray(data) ? data : []);
+          } catch (e) { showToast('ดาวน์โหลดไม่สำเร็จ: ' + (e.message || e)); }
+          return;
         }
         let rows = usersData;
         if (segment === 'marketing_opt_in') rows = usersData.filter(u => u.marketing_opt_in);
@@ -1009,241 +825,117 @@
         downloadCsv(`linelux_${segment}_demo.csv`, rows);
       }
 
-      // ---- Campaign CRUD ----
+      // ---------- campaigns ----------
       async function handleCreateCampaign(e) {
         e.preventDefault();
-        const label = document.getElementById('campLabel').value.trim();
-        const platform = document.getElementById('campPlatform').value;
-        const code = document.getElementById('campCode').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
-        if (!label || !code) { showToast('กรุณากรอกชื่อแคมเปญและโค้ดลิงก์'); return; }
-
+        const label = $('campLabel').value.trim(), platform = $('campPlatform').value;
+        const code = $('campCode').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+        if (!label || !code) { showToast('กรอกชื่อและโค้ดก่อน'); return; }
         if (isLiveMode && supa) {
           try {
             const { error } = await supa.rpc('admin_campaign_upsert', { p_code: code, p_label: label, p_platform: platform, p_notes: '' });
             if (error) throw error;
-            await loadData();
-          } catch (err) {
-            showToast('สร้างลิงก์ไม่สำเร็จ: ' + (err.message || err));
-            return;
-          }
+            await loadData({ quiet: true });
+          } catch (err) { showToast('สร้างลิงก์ไม่สำเร็จ: ' + (err.message || err)); return; }
         } else {
-          const existingIdx = dashboardData.campaigns.findIndex(c => c.code === code);
-          const item = { code, label, platform, active: true, created_at: new Date().toISOString(), clicks: 0, signups: 0, font_creators: 0, paid_users: 0, revenue_thb: 0 };
-          if (existingIdx >= 0) dashboardData.campaigns[existingIdx] = { ...dashboardData.campaigns[existingIdx], label, platform };
-          else dashboardData.campaigns.unshift(item);
+          const list = dashboardData.campaigns || (dashboardData.campaigns = []);
+          const i = list.findIndex(c => c.code === code);
+          if (i >= 0) list[i] = { ...list[i], label, platform };
+          else list.unshift({ code, label, platform, clicks: 0, signups: 0, font_creators: 0, paid_users: 0, revenue_thb: 0 });
           renderCampaigns(dashboardData);
         }
-        document.getElementById('campLabel').value = '';
-        document.getElementById('campCode').value = '';
-        const fullUrl = `${getBaseUrl()}?c=${encodeURIComponent(code)}`;
-        copyText(fullUrl);
+        $('campLabel').value = ''; $('campCode').value = '';
+        copyText(`${getBaseUrl()}?c=${encodeURIComponent(code)}`);
       }
-
       async function handleDeleteCampaign(code) {
         if (!code) return;
         if (isLiveMode && supa) {
           try {
             const { error } = await supa.rpc('admin_campaign_delete', { p_code: code });
             if (error) throw error;
-            await loadData();
-            showToast(`ลบโค้ด ${code} แล้ว`);
-          } catch (err) {
-            showToast('ลบไม่สำเร็จ: ' + (err.message || err));
-          }
+            await loadData({ quiet: true }); showToast(`ลบ ${code} แล้ว`);
+          } catch (err) { showToast('ลบไม่สำเร็จ: ' + (err.message || err)); }
         } else {
-          dashboardData.campaigns = dashboardData.campaigns.filter(c => c.code !== code);
-          renderCampaigns(dashboardData);
-          showToast(`ลบโค้ด ${code} แล้ว`);
+          dashboardData.campaigns = (dashboardData.campaigns || []).filter(c => c.code !== code);
+          renderCampaigns(dashboardData); showToast(`ลบ ${code} แล้ว`);
         }
       }
 
-      // ---- Live Data Loading & Auth ----
-      function updateHeaderUI() {
-        const badge = document.getElementById('modeBadge');
-        const sub = document.getElementById('adminSub');
-        const btn = document.getElementById('btnAuth');
-        if (isLiveMode && currentUser) {
-          badge.textContent = 'Live';
-          badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#1D1D1F] text-white';
-          sub.textContent = `ข้อมูลจริงจาก Supabase · ${currentUser.email}`;
-          btn.textContent = 'ออกจากระบบ';
-        } else {
-          badge.textContent = 'Preview Mode';
-          badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#F5F5F7] text-[#6E6E73] border border-[#E5E5EA]';
-          sub.textContent = currentUser
-            ? `บัญชี ${currentUser.email} ไม่มีสิทธิ์แอดมิน (แสดงข้อมูลจำลอง)`
-            : 'กำลังแสดงข้อมูลจำลอง · เข้าสู่ระบบแอดมินเพื่อดูข้อมูลจริง';
-          btn.textContent = currentUser ? 'ออกจากระบบ' : 'เข้าสู่ระบบแอดมิน';
+      // ---------- events ----------
+      $('campBaseUrl').value = defaultBaseUrl();
+      document.querySelectorAll('#tabBar [data-tab]').forEach(btn => btn.addEventListener('click', () => {
+        activeTab = btn.getAttribute('data-tab');
+        renderActiveTab();
+        if (isLiveMode && (activeTab === 'users' || activeTab === 'revenue')) ensureUsersLoaded(false);
+      }));
+      document.querySelectorAll('#rangeGroup [data-days]').forEach(btn => btn.addEventListener('click', () => {
+        selectedDays = Number(btn.getAttribute('data-days'));
+        document.querySelectorAll('#rangeGroup [data-days]').forEach(b => b.classList.toggle('on', b === btn));
+        if (isLiveMode) {
+          const c = cacheGet(selectedDays);
+          if (c) { dashboardData = c.data; lastUpdated = new Date(c.t); isStale = true; renderActiveTab(); updateStatus(); }
         }
-      }
-
-      let isLoadingData = false;
-      let usersLoadedLive = false;
-      let isLoadingUsers = false;
-
-      async function ensureUsersLoaded(force = false) {
-        if (!isLiveMode || !supa) return;
-        if ((usersLoadedLive && !force) || isLoadingUsers) return;
-        isLoadingUsers = true;
-        const tbody = document.getElementById('userTableBody');
-        if (tbody && !usersData.length) {
-          tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-[#6E6E73]">กำลังโหลดรายชื่อผู้ใช้…</td></tr>';
-        }
-        try {
-          const usrRes = await supa.rpc('admin_dashboard_users', { p_search: '', p_sort: 'newest', p_filter: 'all', p_limit: 300 });
-          if (usrRes.error) throw usrRes.error;
-          usersData = Array.isArray(usrRes.data) ? usrRes.data : [];
-          usersLoadedLive = true;
-          if (activeTab === 'users') renderUserTable();
-          if (activeTab === 'revenue' && dashboardData) renderRevenue(dashboardData);
-        } catch (err) {
-          showBanner('โหลดตารางรายบุคคลไม่สำเร็จ (' + (err.message || err) + ')');
-        } finally {
-          isLoadingUsers = false;
-        }
-      }
-
-      async function loadData(forceUsers = false) {
-        if (isLoadingData) return;
-        isLoadingData = true;
-        document.getElementById('refreshIcon').textContent = '…';
-        try {
-          if (isLiveMode && supa) {
-            document.getElementById('statusBanner').classList.add('hidden');
-            const sumRes = await supa.rpc('admin_dashboard_summary', { p_days: selectedDays });
-            if (sumRes.error) throw sumRes.error;
-            dashboardData = sumRes.data || buildDemoData(selectedDays).summary;
-            if (forceUsers) usersLoadedLive = false;
-            renderActiveTab();
-            if (activeTab === 'users' || activeTab === 'revenue') {
-              ensureUsersLoaded(forceUsers);
-            }
-          } else {
-            const demo = buildDemoData(selectedDays);
-            dashboardData = demo.summary;
-            usersData = demo.users;
-            renderActiveTab();
-          }
-        } catch (err) {
-          showBanner('ยังโหลดข้อมูลจริงจาก Supabase ไม่ได้ (' + (err.message || 'กรุณารัน SQL ติดตั้ง Dashboard RPC ก่อน') + ') — แสดงข้อมูลจำลองแทนชั่วคราว');
-          const demo = buildDemoData(selectedDays);
-          dashboardData = demo.summary;
-          usersData = demo.users;
-          renderActiveTab();
-        } finally {
-          isLoadingData = false;
-          document.getElementById('refreshIcon').textContent = '↻';
-        }
-      }
-
-      function applySession(session) {
-        currentUser = session ? session.user : null;
-        const email = (currentUser && currentUser.email || '').toLowerCase();
-        isLiveMode = Boolean(currentUser && ADMIN_EMAILS.includes(email));
-        updateHeaderUI();
-      }
-
-      async function initAuth() {
-        try {
-          if (window.supabase && typeof window.supabase.createClient === 'function') {
-            supa = window.supabase.createClient(SUPA_URL, SUPA_ANON);
-            supa.auth.onAuthStateChange((event, session) => {
-              const prevLive = isLiveMode;
-              const prevUid = currentUser && currentUser.id;
-              applySession(session);
-              if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'SIGNED_OUT') &&
-                  (prevLive !== isLiveMode || prevUid !== (currentUser && currentUser.id))) {
-                loadData();
-              }
-            });
-            const { data } = await supa.auth.getSession();
-            applySession(data && data.session ? data.session : null);
-          }
-        } catch (_) {
-          applySession(null);
-        }
-        await loadData();
-      }
-
-      // ---- Event Wiring ----
-      document.getElementById('campBaseUrl').value = defaultBaseUrl();
-
-      document.querySelectorAll('#tabBar [data-tab]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          activeTab = btn.getAttribute('data-tab');
-          renderActiveTab();
-          if (isLiveMode && (activeTab === 'users' || activeTab === 'revenue')) {
-            ensureUsersLoaded(false);
-          }
-        });
-      });
-
-      document.querySelectorAll('#rangeGroup [data-days]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          selectedDays = Number(btn.getAttribute('data-days'));
-          document.querySelectorAll('#rangeGroup [data-days]').forEach(b => b.classList.toggle('active', b === btn));
-          loadData();
-        });
-      });
-
-      document.getElementById('btnRefresh').addEventListener('click', () => loadData(true));
-      document.getElementById('btnDismissBanner').addEventListener('click', () => document.getElementById('statusBanner').classList.add('hidden'));
-
-      document.getElementById('btnAuth').addEventListener('click', async () => {
-        if (!supa) { showToast('ไม่พบการเชื่อมต่อ Supabase'); return; }
+        loadData();
+      }));
+      $('btnRefresh').addEventListener('click', () => loadData({ forceUsers: true }));
+      $('btnDismissBanner').addEventListener('click', hideBanner);
+      $('btnAuth').addEventListener('click', async () => {
+        if (!supa) { showToast('ยังเชื่อมต่อ Supabase ไม่ได้'); return; }
         if (currentUser) {
           await supa.auth.signOut();
-          currentUser = null;
-          isLiveMode = false;
-          updateHeaderUI();
-          await loadData();
-          showToast('ออกจากระบบแล้ว');
+          stopRealtime(); cacheClear(); applySession(null); await loadData(); showToast('ออกจากระบบแล้ว');
           return;
         }
-        try {
-          await supa.auth.signInWithOAuth({
-            provider: 'google',
-            options: { redirectTo: window.location.origin + window.location.pathname }
-          });
-        } catch (e) {
-          showToast('ไม่สามารถเปิดหน้าล็อกอิน Google ได้ในโหมดพรีวิว');
-        }
+        try { await supa.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }); }
+        catch (e) { showToast('เปิดหน้าล็อกอิน Google ไม่ได้'); }
       });
+      $('userSearch').addEventListener('input', e => { userSearch = e.target.value; renderUserTable(); });
+      $('userSort').addEventListener('change', e => { userSort = e.target.value; renderUserTable(); });
+      document.querySelectorAll('#userFilterPills [data-ufilter]').forEach(btn => btn.addEventListener('click', () => {
+        userFilter = btn.getAttribute('data-ufilter');
+        document.querySelectorAll('#userFilterPills [data-ufilter]').forEach(b => b.classList.toggle('on', b === btn));
+        renderUserTable();
+      }));
+      $('btnExportUsersCsv').addEventListener('click', () => downloadCsv(`linelux_users_${bkkToday()}.csv`, getFilteredUsers()));
+      $('campaignForm').addEventListener('submit', handleCreateCampaign);
+      $('btnGenCode').addEventListener('click', () => { $('campCode').value = `${$('campPlatform').value.slice(0, 2)}_${Math.random().toString(36).slice(2, 6)}`; });
+      $('campBaseUrl').addEventListener('change', () => { if (activeTab === 'campaigns' && dashboardData) renderCampaigns(dashboardData); });
+      document.querySelectorAll('[data-crm-export]').forEach(b => b.addEventListener('click', () => exportCrmSegment(b.getAttribute('data-crm-export'))));
 
-      document.getElementById('userSearch').addEventListener('input', (e) => {
-        userSearch = e.target.value;
-        renderUserTable();
-      });
-      document.getElementById('userSort').addEventListener('change', (e) => {
-        userSort = e.target.value;
-        renderUserTable();
-      });
-      document.querySelectorAll('#userFilterPills [data-ufilter]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          userFilter = btn.getAttribute('data-ufilter');
-          document.querySelectorAll('#userFilterPills [data-ufilter]').forEach(b => b.classList.toggle('active', b === btn));
-          renderUserTable();
+      // ---------- boot ----------
+      // 1) paint at once: last real numbers if this browser had them, else sample data
+      let lastMode = null;
+      try { lastMode = localStorage.getItem(CACHE_KEY + 'mode'); } catch (_) {}
+      const cached = lastMode === 'live' ? cacheGet(selectedDays) : null;
+      if (cached) { dashboardData = cached.data; lastUpdated = new Date(cached.t); isStale = true; }
+      else { const demo = buildDemoData(selectedDays); dashboardData = demo.summary; usersData = demo.users; }
+      renderActiveTab(); updateStatus();
+
+      // 2) libraries load in parallel; nothing waits for the chart library
+      loadScript(LIB_CHART).then(() => { setupChartDefaults(); renderActiveTab(); }).catch(() => {});
+
+      loadScript(LIB_SUPABASE).then(async () => {
+        supa = window.supabase.createClient(SUPA_URL, SUPA_ANON);
+        const { data } = await supa.auth.getSession();
+        applySession(data && data.session ? data.session : null);
+        if (!isLiveMode && cached) { const demo = buildDemoData(selectedDays); dashboardData = demo.summary; usersData = demo.users; isStale = false; renderActiveTab(); }
+        if (isLiveMode && !cached) setLoading(true);   // admin, first visit: grey bars instead of sample numbers
+        if (isLiveMode) startRealtime();
+        await loadData();
+        supa.auth.onAuthStateChange((event, session) => {
+          const prevLive = isLiveMode, prevUid = currentUser && currentUser.id;
+          if (event === 'TOKEN_REFRESHED' && supa.realtime && supa.realtime.setAuth) { try { supa.realtime.setAuth(); } catch (_) {} }
+          applySession(session);
+          if (prevLive !== isLiveMode || prevUid !== (currentUser && currentUser.id)) {
+            loadData({ forceUsers: true });
+            if (isLiveMode) startRealtime(); else stopRealtime();
+          }
         });
+      }).catch(() => {
+        showBanner('โหลดตัวเชื่อมต่อ Supabase ไม่ได้ — แสดงข้อมูลตัวอย่าง');
+        if (isStale) { const demo = buildDemoData(selectedDays); dashboardData = demo.summary; usersData = demo.users; isStale = false; renderActiveTab(); }
+        updateStatus();
       });
-      document.getElementById('btnExportUsersCsv').addEventListener('click', () => {
-        downloadCsv(`linelux_users_${new Date().toISOString().slice(0, 10)}.csv`, getFilteredUsers());
-      });
-
-      document.getElementById('campaignForm').addEventListener('submit', handleCreateCampaign);
-      document.getElementById('btnGenCode').addEventListener('click', () => {
-        const pf = document.getElementById('campPlatform').value.slice(0, 2);
-        const rnd = Math.random().toString(36).slice(2, 6);
-        document.getElementById('campCode').value = `${pf}_${rnd}`;
-      });
-      document.getElementById('campBaseUrl').addEventListener('change', () => {
-        if (activeTab === 'campaigns' && dashboardData) renderCampaigns(dashboardData);
-      });
-
-      document.querySelectorAll('[data-crm-export]').forEach(btn => {
-        btn.addEventListener('click', () => exportCrmSegment(btn.getAttribute('data-crm-export')));
-      });
-
-      initAuth();
     })();
   </script>
 </body>
