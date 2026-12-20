@@ -5222,12 +5222,30 @@
       function syncUserFontsFromCloud(silent = false) { return runCloudSync({ silent }); }
       function syncAllProjectsToCloud() { return runCloudSync({ silent: true }); }
 
+      // Batched upload: changes made while drawing or typing are sent together, at most once every
+      // CLOUD_PUSH_BATCH_MS (was ~1 s after every save → one upload per glyph). Everything is saved on the
+      // device first, so nothing is lost; leaving or hiding the tab sends what is waiting right away.
+      const CLOUD_PUSH_BATCH_MS = 15000;
+      let cloudBatchDueAt = 0;
+      function flushCloudBatch() {
+        if (!cloudBatchDueAt) return;
+        clearTimeout(allCloudSyncTimer);
+        cloudBatchDueAt = 0;
+        if (supabaseClient && currentUser) runCloudSync({ silent: true });
+      }
       function scheduleAutoCloudSync(immediate = false) {
         if (!supabaseClient || !currentUser) return;
         cloudPushOutstanding = true;
+        if (immediate) { clearTimeout(allCloudSyncTimer); cloudBatchDueAt = 0; runCloudSync({ silent: true }); return; }
+        if (cloudBatchDueAt) return;                        // a batch is already waiting; this change joins it
+        cloudBatchDueAt = Date.now() + CLOUD_PUSH_BATCH_MS;
         clearTimeout(allCloudSyncTimer);
-        if (immediate) runCloudSync({ silent: true });
-        else allCloudSyncTimer = setTimeout(() => runCloudSync({ silent: true }), 1200);
+        allCloudSyncTimer = setTimeout(flushCloudBatch, CLOUD_PUSH_BATCH_MS);
+      }
+      if (!window.__llCloudBatchBound) {
+        window.__llCloudBatchBound = true;
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushCloudBatch(); });
+        window.addEventListener('pagehide', flushCloudBatch);
       }
 
       // ---- Light change check (sync-7) -------------------------------------------------------------
