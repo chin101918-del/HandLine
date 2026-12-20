@@ -5293,12 +5293,11 @@
           clearTimeout(cloudRealtimeKick);
           cloudRealtimeKick = setTimeout(() => runCloudSync({ silent: true }), 700);
         };
-        try {
-          cloudRealtimeChannel = supabaseClient.channel('linelux-sync-' + uid)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'font_projects', filter: 'user_id=eq.' + uid }, kick)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_documents', filter: 'user_id=eq.' + uid }, kick)
-            .subscribe((status) => { cloudRealtimeStatus = String(status || 'unknown'); });
-        } catch (_) { cloudRealtimeChannel = null; cloudRealtimeStatus = 'error'; }
+        // Realtime "postgres_changes" is off: on a small database it re-reads every saved row (documents, fonts)
+        // for every signed-in user and used most of the CPU. Devices pick up changes with the light
+        // sync_version check below (every 60 s while visible, and right away when the tab comes back).
+        void kick; void uid;
+        cloudRealtimeChannel = null; cloudRealtimeStatus = 'polling';
         // Light polling while visible: every 60s without Realtime, every 5 min with it
         cloudPollTimer = setInterval(() => {
           if (!currentUser || document.visibilityState !== 'visible') return;
