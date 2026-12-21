@@ -3498,7 +3498,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-21.2';
+      const LINELUX_APP_BUILD = '2026-12-21.3';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -5770,10 +5770,14 @@
         showToast._timer = setTimeout(() => el.classList.add('hidden'), 2900);
       }
 
+      // Optical stroke-weight compensation so subscript/superscript (0.60x size) keep natural pen thickness (~0.93x)
+      const SCRIPT_STROKE_WIDTH_BOOST = 1.55;
+
       // --- Smooth Curve Drawing (Quadratic Midpoint Bezier) ---
-      function drawSmoothStroke(ctx, stroke, scale = 1, offsetX = 0, offsetY = 0, pressureSensitive = true, inkColor = '#1D1D1F') {
+      function drawSmoothStroke(ctx, stroke, scale = 1, offsetX = 0, offsetY = 0, pressureSensitive = true, inkColor = '#1D1D1F', widthBoost = 1) {
         const pts = stroke.points;
         if (!pts || pts.length === 0) return;
+        const effW = stroke.width * scale * (widthBoost || 1);
         ctx.strokeStyle = inkColor;
         ctx.fillStyle = inkColor;
         ctx.lineCap = 'round';
@@ -5781,7 +5785,7 @@
 
         if (pts.length === 1) {
           const p = pts[0];
-          const r = Math.max(1, stroke.width * scale * 0.5 * (pressureSensitive ? 0.65 + 0.7 * (p.pressure ?? 0.5) : 1));
+          const r = Math.max(1, effW * 0.5 * (pressureSensitive ? 0.65 + 0.7 * (p.pressure ?? 0.5) : 1));
           ctx.beginPath();
           ctx.arc(offsetX + p.x * scale, offsetY + p.y * scale, r, 0, Math.PI * 2);
           ctx.fill();
@@ -5791,7 +5795,7 @@
         if (pts.length === 2) {
           const p0 = pts[0], p1 = pts[1];
           const pr = pressureSensitive ? ((p0.pressure ?? 0.5) + (p1.pressure ?? 0.5)) / 2 : 0.5;
-          ctx.lineWidth = Math.max(1.1, stroke.width * scale * (0.65 + 0.7 * pr));
+          ctx.lineWidth = Math.max(1.1, effW * (0.65 + 0.7 * pr));
           ctx.beginPath();
           ctx.moveTo(offsetX + p0.x * scale, offsetY + p0.y * scale);
           ctx.lineTo(offsetX + p1.x * scale, offsetY + p1.y * scale);
@@ -5804,7 +5808,7 @@
         let prevMidY = offsetY + ((pts[0].y + pts[1].y) * 0.5) * scale;
 
         // First half-segment
-        ctx.lineWidth = Math.max(1.1, stroke.width * scale * (pressureSensitive ? 0.65 + 0.7 * (pts[0].pressure ?? 0.5) : 1));
+        ctx.lineWidth = Math.max(1.1, effW * (pressureSensitive ? 0.65 + 0.7 * (pts[0].pressure ?? 0.5) : 1));
         ctx.beginPath();
         ctx.moveTo(offsetX + pts[0].x * scale, offsetY + pts[0].y * scale);
         ctx.lineTo(prevMidX, prevMidY);
@@ -5816,7 +5820,7 @@
           const midX = offsetX + ((curr.x + next.x) * 0.5) * scale;
           const midY = offsetY + ((curr.y + next.y) * 0.5) * scale;
           const pr = pressureSensitive ? (curr.pressure ?? 0.5) : 0.5;
-          ctx.lineWidth = Math.max(1.1, stroke.width * scale * (0.65 + 0.7 * pr));
+          ctx.lineWidth = Math.max(1.1, effW * (0.65 + 0.7 * pr));
           ctx.beginPath();
           ctx.moveTo(prevMidX, prevMidY);
           ctx.quadraticCurveTo(offsetX + curr.x * scale, offsetY + curr.y * scale, midX, midY);
@@ -5827,7 +5831,7 @@
 
         // Final half-segment
         const last = pts[pts.length - 1];
-        ctx.lineWidth = Math.max(1.1, stroke.width * scale * (pressureSensitive ? 0.65 + 0.7 * (last.pressure ?? 0.5) : 1));
+        ctx.lineWidth = Math.max(1.1, effW * (pressureSensitive ? 0.65 + 0.7 * (last.pressure ?? 0.5) : 1));
         ctx.beginPath();
         ctx.moveTo(prevMidX, prevMidY);
         ctx.lineTo(offsetX + last.x * scale, offsetY + last.y * scale);
@@ -6962,7 +6966,8 @@
                   for (const pt of st.points) { if (pt.y < minStY) minStY = pt.y; }
                   if (minStY >= belowCutY) continue;
                 }
-                drawSmoothStroke(ctx, st, scale, offsetX, offsetY, state.pressureSensitive, item.textColor || inkColor);
+                const strokeBoost = (item.scriptPos === 'sub' || item.scriptPos === 'sup') ? SCRIPT_STROKE_WIDTH_BOOST : 1;
+                drawSmoothStroke(ctx, st, scale, offsetX, offsetY, state.pressureSensitive, item.textColor || inkColor, strokeBoost);
               }
               ctx.restore();
             } else {
@@ -9286,9 +9291,10 @@
         ops.push('Q');
       }
 
-      function emitVectorStrokeOps(ops, stroke, scale, offsetX, offsetY, pivotX, pivotY, shear, pressureSensitive, inkColor, toPdfX, toPdfY, ptScale) {
+      function emitVectorStrokeOps(ops, stroke, scale, offsetX, offsetY, pivotX, pivotY, shear, pressureSensitive, inkColor, toPdfX, toPdfY, ptScale, widthBoost = 1) {
         const pts = stroke.points;
         if (!pts || pts.length === 0) return;
+        const effW = stroke.width * scale * (widthBoost || 1);
         const rgb = parseCssColorToPdfRgb(inkColor, '#1D1D1F');
         const rgbS = pdfRgbStr(rgb);
         const mapPt = (gx, gy) => {
@@ -9298,13 +9304,13 @@
           return { x: toPdfX(sx), y: toPdfY(cy) };
         };
         const widthPt = (pr) => {
-          const cssW = Math.max(1.1, stroke.width * scale * (0.65 + 0.7 * pr));
+          const cssW = Math.max(1.1, effW * (0.65 + 0.7 * pr));
           return Math.max(0.4, Math.round(cssW * ptScale * 25) / 25);
         };
 
         if (pts.length === 1) {
           const p = pts[0];
-          const rCss = Math.max(1, stroke.width * scale * 0.5 * (pressureSensitive ? 0.65 + 0.7 * (p.pressure ?? 0.5) : 1));
+          const rCss = Math.max(1, effW * 0.5 * (pressureSensitive ? 0.65 + 0.7 * (p.pressure ?? 0.5) : 1));
           const mp = mapPt(p.x, p.y);
           ops.push(`${rgbS} rg`);
           emitPdfCirclePath(ops, mp.x, mp.y, rCss * ptScale);
@@ -9404,7 +9410,8 @@
                 for (const pt of st.points) { if (pt.y < minStY) minStY = pt.y; }
                 if (minStY >= belowCutY) continue;
               }
-              emitVectorStrokeOps(ops, st, scale, offsetX, offsetY, pivotX, pivotY, shear, state.pressureSensitive, item.textColor || inkColor, toPdfX, toPdfY, ptScale);
+              const strokeBoost = (item.scriptPos === 'sub' || item.scriptPos === 'sup') ? SCRIPT_STROKE_WIDTH_BOOST : 1;
+              emitVectorStrokeOps(ops, st, scale, offsetX, offsetY, pivotX, pivotY, shear, state.pressureSensitive, item.textColor || inkColor, toPdfX, toPdfY, ptScale, strokeBoost);
             }
             if (item.trimBelowBase) ops.push('Q');
           } else {
@@ -11448,12 +11455,6 @@
                       </div>
                     </div>
                   </div>
-                  <div id="studioAlignWrap" role="group" aria-label="${state.lang === 'th' ? 'การจัดวางหน้ากระดาษ' : 'Text Alignment'}" class="inline-flex items-center p-0.5 rounded-xl bg-white border border-[#E5E5EA]">
-                    ${[['left', state.lang === 'th' ? 'ชิดซ้าย' : 'Align Left', '<path d="M4 6h16"/><path d="M4 12h11"/><path d="M4 18h14"/>'], ['center', state.lang === 'th' ? 'กึ่งกลาง' : 'Align Center', '<path d="M4 6h16"/><path d="M6.5 12h11"/><path d="M5 18h14"/>'], ['right', state.lang === 'th' ? 'ชิดขวา' : 'Align Right', '<path d="M4 6h16"/><path d="M9 12h11"/><path d="M6 18h14"/>']].map(([al, lbl, paths]) => {
-                      const on = (state.previewAlign || 'left') === al;
-                      return `<button type="button" data-studio-align="${al}" aria-label="${lbl}" aria-pressed="${on}" title="${lbl}" class="w-7 h-7 flex items-center justify-center rounded-lg transition-colors ${on ? 'bg-[#1D1D1F] text-white' : 'text-[#424245] hover:text-[#1D1D1F] hover:bg-[#F5F5F7]'}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg></button>`;
-                    }).join('')}
-                  </div>
                   <button id="studioRandomSeedBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E5E5EA] hover:border-[#1D1D1F] text-[#1D1D1F] text-xs font-medium transition-colors" title="${state.lang === 'th' ? 'สุ่มลายมือใหม่ (เปลี่ยน Seed)' : 'Randomize Seed'}">
                     <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
                     <span>Random</span>
@@ -11529,12 +11530,6 @@
                           `).join('')}
                         </div>
                       </div>
-                    </div>
-                    <div id="studioAlignWrap" role="group" aria-label="${state.lang === 'th' ? 'การจัดวางหน้ากระดาษ' : 'Page Alignment'}" class="inline-flex items-center p-0.5 rounded-xl border border-[#E5E5EA]">
-                      ${[['left', state.lang === 'th' ? 'ชิดซ้าย' : 'Align Left', '<path d="M4 6h16"/><path d="M4 12h11"/><path d="M4 18h14"/>'], ['center', state.lang === 'th' ? 'กึ่งกลาง' : 'Align Center', '<path d="M4 6h16"/><path d="M6.5 12h11"/><path d="M5 18h14"/>'], ['right', state.lang === 'th' ? 'ชิดขวา' : 'Align Right', '<path d="M4 6h16"/><path d="M9 12h11"/><path d="M6 18h14"/>']].map(([al, lbl, paths]) => {
-                        const on = (state.previewAlign || 'left') === al;
-                        return `<button type="button" data-studio-align="${al}" aria-label="${lbl}" aria-pressed="${on}" title="${lbl}" class="w-7 h-8 flex items-center justify-center rounded-[9px] transition-colors ${on ? 'bg-[#1D1D1F] text-white' : 'text-[#424245] hover:text-[#1D1D1F] hover:bg-[#F5F5F7]'}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg></button>`;
-                      }).join('')}
                     </div>
                     <span class="hidden sm:block w-px h-5 bg-[#E5E5EA] mx-0.5"></span>
                     <div class="relative" id="paperStyleWrap">
@@ -13691,7 +13686,15 @@ ${isGuest ? `
         });
         document.querySelectorAll('[data-editor-align]').forEach(btn => {
           btn.addEventListener('mousedown', (e) => { e.preventDefault(); captureEditorSelection(); });
-          btn.addEventListener('click', () => applyStudioAlign(btn.getAttribute('data-editor-align'), 'paragraph'));
+          btn.addEventListener('click', () => {
+            const al = btn.getAttribute('data-editor-align');
+            const r = getActiveEditorRange();
+            const fullLen = (editorEl ? (editorEl.textContent || '').trim().length : 0);
+            const hasFullSel = Boolean(r && !r.collapsed && fullLen > 0 && r.toString().trim().length >= fullLen);
+            const blockCount = editorEl ? editorEl.querySelectorAll('div, p, li').length : 0;
+            const scope = (!r || hasFullSel || blockCount <= 1) ? 'page' : 'paragraph';
+            applyStudioAlign(al, scope);
+          });
         });
 
         const undoBtn = document.getElementById('studioUndoBtn');
