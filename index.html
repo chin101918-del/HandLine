@@ -69,6 +69,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin="anonymous"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" crossorigin="anonymous"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Noto+Sans+Thai:wght@400;500;600&amp;display=swap" rel="stylesheet">
@@ -3464,9 +3465,15 @@
           </div>
   </div>
 
-  <!-- Floating Selection Popover (Minimalist Split Controls, Auto-Toggle Highlight) -->
-  <div id="selectionPopup" class="fixed z-50 glass-pop rounded-2xl p-1.5 flex flex-col gap-1.5 min-w-[196px] hidden" style="left: 102px; top: 390px;">
+  <!-- Floating Selection Popover (Minimalist Split Controls, Per-Selection Size & Highlight) -->
+  <div id="selectionPopup" class="fixed z-50 glass-pop rounded-2xl p-1.5 flex flex-col gap-1.5 min-w-[248px] hidden" style="left: 102px; top: 390px;">
     <div class="flex items-center gap-0.5">
+      <div class="inline-flex items-center rounded-lg bg-[#F5F5F7] px-0.5 py-0.5 text-xs" title="ขนาดตัวอักษรเฉพาะข้อความที่เลือก">
+        <button id="popSizeDecBtn" type="button" class="w-6 h-6 flex items-center justify-center rounded-md text-[#424245] hover:bg-white hover:text-[#1D1D1F] font-semibold" aria-label="ลดขนาดตัวอักษร">−</button>
+        <span id="popSizeVal" class="min-w-[30px] text-center font-mono text-[11px] font-semibold text-[#1D1D1F] select-none px-0.5">28</span>
+        <button id="popSizeIncBtn" type="button" class="w-6 h-6 flex items-center justify-center rounded-md text-[#424245] hover:bg-white hover:text-[#1D1D1F] font-semibold" aria-label="เพิ่มขนาดตัวอักษร">+</button>
+      </div>
+      <div class="h-4 w-px bg-[#E5E5EA] mx-1"></div>
       <button id="popBulletBtn" type="button" class="p-1.5 rounded-lg hover:bg-[#F2F2F7]" title="Bullet List"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="list" class="lucide lucide-list w-4 h-4"><path d="M3 12h.01"></path><path d="M3 18h.01"></path><path d="M3 6h.01"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><path d="M8 6h13"></path></svg></button>
       <button id="popNumberBtn" type="button" class="p-1.5 rounded-lg hover:bg-[#F2F2F7]" title="Numbered List"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="list-ordered" class="lucide lucide-list-ordered w-4 h-4"><path d="M10 12h11"></path><path d="M10 18h11"></path><path d="M10 6h11"></path><path d="M4 10h2"></path><path d="M4 6h1v4"></path><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"></path></svg></button>
       <div class="h-4 w-px bg-[#E5E5EA] mx-1"></div>
@@ -3491,7 +3498,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-14.5';
+      const LINELUX_APP_BUILD = '2026-12-21.2';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -3763,17 +3770,20 @@
       }
 
       // Unified geometry helper so handwritten baselines & left margins ALWAYS align with the chosen paper!
+      const LINE_HEIGHT_PRESETS = [1.15, 1.4, 1.6, 1.8, 2.0, 2.4, 2.8];
       function getPaperLayoutMetrics(styleId, maxWidth, fontSize, lineHeight, isPaginated = false) {
         const sid = normalizePaperStyleId(styleId);
+        const lh = Math.max(1.0, Math.min(3.2, Number(lineHeight) || 1.8));
+        const lhScale = Math.max(0.60, Math.min(2.2, lh / 1.8));
         const a4PageH = Math.round(maxWidth * (paperIsLandscape(styleId) ? (210 / 297) : (297 / 210)));
-        const rawStep = Math.max(22, Math.round(fontSize * lineHeight));
         const fixedPaperStep = Math.max(28, Math.round(maxWidth * 0.048));
+        const scaledPaperStep = Math.max(22, Math.round(fixedPaperStep * lhScale));
         if (sid === 'lined' || sid === 'cream') {
           const marginLineX = Math.round(Math.max(44, Math.min(92, maxWidth * 0.115)));
           const padLeft = marginLineX + Math.round(Math.max(12, maxWidth * 0.018));
           const padRight = Math.round(Math.max(24, maxWidth * 0.075));
-          const paperLineStep = fixedPaperStep;
-          const lineStep = Math.max(paperLineStep, Math.ceil((fontSize * Math.max(1.2, lineHeight * 0.85)) / paperLineStep) * paperLineStep);
+          const paperLineStep = scaledPaperStep;
+          const lineStep = fontSize > paperLineStep * 1.35 ? Math.ceil((fontSize * 0.95) / paperLineStep) * paperLineStep : paperLineStep;
           const topStartY = Math.round(Math.max(42, maxWidth * 0.075)) + paperLineStep;
           const usableBottomY = a4PageH - Math.round(Math.max(36, maxWidth * 0.065));
           return { styleId: sid, padLeft, padRight, marginLineX, lineStep, paperLineStep, topStartY, usableBottomY, a4PageH, gridStep: 0 };
@@ -3781,8 +3791,8 @@
         if (sid === 'lined_plain') {
           const padLeft = Math.round(Math.max(28, maxWidth * 0.08));
           const padRight = padLeft;
-          const paperLineStep = fixedPaperStep;
-          const lineStep = Math.max(paperLineStep, Math.ceil((fontSize * Math.max(1.2, lineHeight * 0.85)) / paperLineStep) * paperLineStep);
+          const paperLineStep = scaledPaperStep;
+          const lineStep = fontSize > paperLineStep * 1.35 ? Math.ceil((fontSize * 0.95) / paperLineStep) * paperLineStep : paperLineStep;
           const topStartY = Math.round(Math.max(42, maxWidth * 0.075)) + paperLineStep;
           const usableBottomY = a4PageH - Math.round(Math.max(36, maxWidth * 0.065));
           return { styleId: sid, padLeft, padRight, marginLineX: 0, lineStep, paperLineStep, topStartY, usableBottomY, a4PageH, gridStep: 0 };
@@ -3790,7 +3800,7 @@
         if (sid === 'grid' || sid === 'dotted') {
           const gridStep = Math.max(16, Math.round(fixedPaperStep / 2));
           const paperLineStep = gridStep * 2;
-          const lineStep = Math.max(paperLineStep, Math.ceil((fontSize * Math.max(1.2, lineHeight * 0.85)) / gridStep) * gridStep);
+          const lineStep = Math.max(gridStep, Math.round((fontSize * lh) / gridStep) * gridStep);
           const padLeft = gridStep * 2;
           const padRight = gridStep * 2;
           const topStartY = gridStep * 3;
@@ -3800,7 +3810,7 @@
         // blank
         const padLeft = isPaginated ? Math.round(maxWidth * 0.09) : 28;
         const padRight = padLeft;
-        const lineStep = fontSize * lineHeight;
+        const lineStep = Math.max(16, Math.round(fontSize * lh));
         const topStartY = (isPaginated ? Math.round(maxWidth * 0.085) : 28) + fontSize * 1.15;
         const usableBottomY = a4PageH - Math.round(maxWidth * 0.075);
         return { styleId: 'blank', padLeft, padRight, marginLineX: 0, lineStep, topStartY, usableBottomY, a4PageH, gridStep: 0 };
@@ -4061,6 +4071,7 @@
         previewSize: 28,
         lastTextboxFontSize: 28,
         previewLineHeight: 1.8,
+        previewAlign: 'left',
         previewSpacing: 1,
         previewTextColor: '#1D1D1F',
         previewHighlightColor: '#FEF08A',
@@ -5481,6 +5492,7 @@
               previewHtml: currentState.previewHtml,
               previewSize: currentState.previewSize,
               previewLineHeight: currentState.previewLineHeight,
+              previewAlign: currentState.previewAlign || 'left',
               previewSpacing: currentState.previewSpacing,
               previewTextColor: currentState.previewTextColor,
               previewHighlightColor: currentState.previewHighlightColor,
@@ -5859,6 +5871,86 @@
         return getDocFontProjects();
       }
 
+      // Subscript & Superscript character lookup → maps Unicode sub/sup digits & math signs to recorded base glyphs
+      const SCRIPT_CHAR_MAP = new Map([
+        // Superscripts
+        [0x2070, { baseChar: '0', baseCp: 0x0030, scriptPos: 'sup' }],
+        [0x00B9, { baseChar: '1', baseCp: 0x0031, scriptPos: 'sup' }],
+        [0x00B2, { baseChar: '2', baseCp: 0x0032, scriptPos: 'sup' }],
+        [0x00B3, { baseChar: '3', baseCp: 0x0033, scriptPos: 'sup' }],
+        [0x2074, { baseChar: '4', baseCp: 0x0034, scriptPos: 'sup' }],
+        [0x2075, { baseChar: '5', baseCp: 0x0035, scriptPos: 'sup' }],
+        [0x2076, { baseChar: '6', baseCp: 0x0036, scriptPos: 'sup' }],
+        [0x2077, { baseChar: '7', baseCp: 0x0037, scriptPos: 'sup' }],
+        [0x2078, { baseChar: '8', baseCp: 0x0038, scriptPos: 'sup' }],
+        [0x2079, { baseChar: '9', baseCp: 0x0039, scriptPos: 'sup' }],
+        [0x207A, { baseChar: '+', baseCp: 0x002B, scriptPos: 'sup' }],
+        [0x207B, { baseChar: '-', baseCp: 0x002D, scriptPos: 'sup' }],
+        [0x207C, { baseChar: '=', baseCp: 0x003D, scriptPos: 'sup' }],
+        [0x207D, { baseChar: '(', baseCp: 0x0028, scriptPos: 'sup' }],
+        [0x207E, { baseChar: ')', baseCp: 0x0029, scriptPos: 'sup' }],
+        [0x207F, { baseChar: 'n', baseCp: 0x006E, scriptPos: 'sup' }],
+        [0x2071, { baseChar: 'i', baseCp: 0x0069, scriptPos: 'sup' }],
+        // Subscripts
+        [0x2080, { baseChar: '0', baseCp: 0x0030, scriptPos: 'sub' }],
+        [0x2081, { baseChar: '1', baseCp: 0x0031, scriptPos: 'sub' }],
+        [0x2082, { baseChar: '2', baseCp: 0x0032, scriptPos: 'sub' }],
+        [0x2083, { baseChar: '3', baseCp: 0x0033, scriptPos: 'sub' }],
+        [0x2084, { baseChar: '4', baseCp: 0x0034, scriptPos: 'sub' }],
+        [0x2085, { baseChar: '5', baseCp: 0x0035, scriptPos: 'sub' }],
+        [0x2086, { baseChar: '6', baseCp: 0x0036, scriptPos: 'sub' }],
+        [0x2087, { baseChar: '7', baseCp: 0x0037, scriptPos: 'sub' }],
+        [0x2088, { baseChar: '8', baseCp: 0x0038, scriptPos: 'sub' }],
+        [0x2089, { baseChar: '9', baseCp: 0x0039, scriptPos: 'sub' }],
+        [0x208A, { baseChar: '+', baseCp: 0x002B, scriptPos: 'sub' }],
+        [0x208B, { baseChar: '-', baseCp: 0x002D, scriptPos: 'sub' }],
+        [0x208C, { baseChar: '=', baseCp: 0x003D, scriptPos: 'sub' }],
+        [0x208D, { baseChar: '(', baseCp: 0x0028, scriptPos: 'sub' }],
+        [0x208E, { baseChar: ')', baseCp: 0x0029, scriptPos: 'sub' }],
+        [0x2090, { baseChar: 'a', baseCp: 0x0061, scriptPos: 'sub' }],
+        [0x2091, { baseChar: 'e', baseCp: 0x0065, scriptPos: 'sub' }],
+        [0x2092, { baseChar: 'o', baseCp: 0x006F, scriptPos: 'sub' }],
+        [0x2093, { baseChar: 'x', baseCp: 0x0078, scriptPos: 'sub' }],
+        [0x2095, { baseChar: 'h', baseCp: 0x0068, scriptPos: 'sub' }],
+        [0x2096, { baseChar: 'k', baseCp: 0x006B, scriptPos: 'sub' }],
+        [0x2097, { baseChar: 'l', baseCp: 0x006C, scriptPos: 'sub' }],
+        [0x2098, { baseChar: 'm', baseCp: 0x006D, scriptPos: 'sub' }],
+        [0x2099, { baseChar: 'n', baseCp: 0x006E, scriptPos: 'sub' }],
+        [0x209A, { baseChar: 'p', baseCp: 0x0070, scriptPos: 'sub' }],
+        [0x209B, { baseChar: 's', baseCp: 0x0073, scriptPos: 'sub' }],
+        [0x209C, { baseChar: 't', baseCp: 0x0074, scriptPos: 'sub' }]
+      ]);
+
+      function resolveScriptGlyph(ch, cp, explicitScriptPos = null) {
+        const mapped = SCRIPT_CHAR_MAP.get(cp);
+        if (mapped) {
+          return {
+            lookupCp: mapped.baseCp,
+            displayChar: mapped.baseChar,
+            scriptPos: mapped.scriptPos,
+            isUnicodeScript: true
+          };
+        }
+        if (explicitScriptPos === 'sup' || explicitScriptPos === 'sub') {
+          return {
+            lookupCp: cp,
+            displayChar: ch,
+            scriptPos: explicitScriptPos,
+            isUnicodeScript: false
+          };
+        }
+        return { lookupCp: cp, displayChar: ch, scriptPos: null, isUnicodeScript: false };
+      }
+
+      function collectVariationInstancesForScript(cp, lookupCp, sourceProjects) {
+        if (lookupCp === cp) return collectVariationInstances(cp, sourceProjects);
+        const direct = collectVariationInstances(cp, sourceProjects);
+        const hasDirectDrawn = direct.some(inst => inst && inst.strokes && inst.strokes.length > 0);
+        if (hasDirectDrawn) return direct;
+        const baseInsts = collectVariationInstances(lookupCp, sourceProjects);
+        return baseInsts.length > 0 ? baseInsts : direct;
+      }
+
       function collectVariationInstances(cp, sourceProjects) {
         const pool = [];
         for (const p of sourceProjects) {
@@ -5938,10 +6030,10 @@
         if (!editorEl) return [];
         const lines = [];
 
-        const collectSegments = (node, activeHl = null, activeColor = null, activeSize = null, out = []) => {
+        const collectSegments = (node, activeHl = null, activeColor = null, activeSize = null, activeScript = null, out = []) => {
           if (node.nodeType === 3) {
             const txt = node.nodeValue || '';
-            if (txt) out.push({ text: txt, highlighted: Boolean(activeHl), hlColor: activeHl, textColor: activeColor, fontSize: activeSize, node });
+            if (txt) out.push({ text: txt, highlighted: Boolean(activeHl), hlColor: activeHl, textColor: activeColor, fontSize: activeSize, scriptPos: activeScript, node });
             return out;
           }
           if (node.nodeType !== 1) return out;
@@ -5963,17 +6055,30 @@
           if (Number.isFinite(explicitSz) && explicitSz >= 10 && explicitSz <= 100) {
             nextSize = explicitSz;
           }
+          let nextScript = activeScript;
+          const vAlign = (node.style && node.style.verticalAlign ? node.style.verticalAlign.trim().toLowerCase() : '');
+          if (tag === 'SUP' || vAlign === 'super') nextScript = 'sup';
+          else if (tag === 'SUB' || vAlign === 'sub') nextScript = 'sub';
           for (const child of Array.from(node.childNodes)) {
-            collectSegments(child, nextHl, nextColor, nextSize, out);
+            collectSegments(child, nextHl, nextColor, nextSize, nextScript, out);
           }
           return out;
         };
 
-        const walkBlock = (container) => {
+        const readBlockAlign = (el, fallbackAlign = null) => {
+          if (!el || el.nodeType !== 1) return fallbackAlign;
+          const attr = (el.getAttribute && el.getAttribute('data-align')) ? el.getAttribute('data-align').trim().toLowerCase() : '';
+          if (attr === 'left' || attr === 'center' || attr === 'right') return attr;
+          const st = (el.style && el.style.textAlign) ? el.style.textAlign.trim().toLowerCase() : '';
+          if (st === 'left' || st === 'center' || st === 'right') return st;
+          return fallbackAlign;
+        };
+
+        const walkBlock = (container, inheritedAlign = null) => {
           let inlineBuf = [];
           const flushInline = () => {
             if (inlineBuf.length > 0) {
-              lines.push({ listType: null, listPrefix: '', segments: inlineBuf });
+              lines.push({ listType: null, listPrefix: '', align: inheritedAlign, segments: inlineBuf });
               inlineBuf = [];
             }
           };
@@ -5981,48 +6086,53 @@
           for (const child of Array.from(container.childNodes)) {
             if (child.nodeType === 3) {
               const txt = (child.nodeValue || '').replace(/\r/g, '');
-              if (txt) inlineBuf.push({ text: txt, highlighted: false, hlColor: null, node: (txt === child.nodeValue) ? child : null });
+              if (txt) inlineBuf.push({ text: txt, highlighted: false, hlColor: null, scriptPos: null, node: (txt === child.nodeValue) ? child : null });
               continue;
             }
             if (child.nodeType !== 1) continue;
             const tag = child.tagName.toUpperCase();
             if (tag === 'UL' || tag === 'OL') {
               flushInline();
+              const listAlign = readBlockAlign(child, inheritedAlign);
               let num = 1;
               for (const li of Array.from(child.children)) {
                 if (li.tagName.toUpperCase() !== 'LI') continue;
-                const segs = collectSegments(li, null, null, []);
+                const liAlign = readBlockAlign(li, listAlign);
+                const segs = collectSegments(li, null, null, null, null, []);
                 lines.push({
                   listType: tag === 'UL' ? 'bullet' : 'number',
                   listPrefix: tag === 'UL' ? '•' : `${num++}.`,
+                  align: liAlign,
                   segments: segs.length ? segs : [{ text: '', highlighted: false, hlColor: null }]
                 });
               }
             } else if (tag === 'DIV' || tag === 'P') {
               flushInline();
+              const blkAlign = readBlockAlign(child, inheritedAlign);
               const hasNestedList = Array.from(child.children).some(c => ['UL', 'OL', 'DIV', 'P'].includes(c.tagName.toUpperCase()));
               if (hasNestedList) {
-                walkBlock(child);
+                walkBlock(child, blkAlign);
               } else {
-                const segs = collectSegments(child, null, null, []);
+                const segs = collectSegments(child, null, null, null, null, []);
                 lines.push({
                   listType: null,
                   listPrefix: '',
+                  align: blkAlign,
                   segments: segs.length ? segs : [{ text: '', highlighted: false, hlColor: null }]
                 });
               }
             } else if (tag === 'BR') {
               flushInline();
-              lines.push({ listType: null, listPrefix: '', segments: [{ text: '', highlighted: false, hlColor: null }] });
+              lines.push({ listType: null, listPrefix: '', align: inheritedAlign, segments: [{ text: '', highlighted: false, hlColor: null }] });
             } else {
-              collectSegments(child, null, null, null, inlineBuf);
+              collectSegments(child, null, null, null, null, inlineBuf);
             }
           }
           flushInline();
         };
 
-        walkBlock(editorEl);
-        return lines.length ? lines : [{ listType: null, listPrefix: '', segments: [{ text: '', highlighted: false, hlColor: null }] }];
+        walkBlock(editorEl, null);
+        return lines.length ? lines : [{ listType: null, listPrefix: '', align: null, segments: [{ text: '', highlighted: false, hlColor: null }] }];
       }
 
       // Ink bounding box of a glyph's strokes, cached per strokes array (layout asked for it on every glyph, every key press)
@@ -6043,7 +6153,7 @@
         return box;
       }
 
-      function computePreviewLayout(input, proj, variation, fontSize, lineHeight, baseTracking, guides, maxWidth, extraProjects = null, measureCtx = null, isA4 = false, paperStyleOverride = null) {
+      function computePreviewLayout(input, proj, variation, fontSize, lineHeight, baseTracking, guides, maxWidth, extraProjects = null, measureCtx = null, isA4 = false, paperStyleOverride = null, defaultAlign = null) {
         const rng = createSeededRng(variation.seed);
         const lastChosenByCp = {};
         // 2D Spatial-Radius Anti-Collision Tracker (prevents same font set within 2D radius: left, right, top, bottom, diagonal)
@@ -6149,10 +6259,52 @@
 
         for (let lineIdx = 0; lineIdx < richLines.length; lineIdx++) {
           const line = richLines[lineIdx];
+          const rowAlign = (line.align === 'center' || line.align === 'right' || line.align === 'left')
+            ? line.align
+            : ((defaultAlign === 'center' || defaultAlign === 'right') ? defaultAlign : 'left');
           const indentPx = line.listType ? Math.round(fontSize * 0.95) : 0;
           let cursorX = padLeft + indentPx;
           let activeBase = null;
           let lastAdvanceGap = 0;
+          let rowItemStart = items.length;
+          let rowPillStart = pills.length;
+          let rowBoxStart = charBoxes.length;
+          let rowCaretStart = caretPositions.length;
+          let rowOriginX = padLeft;
+
+          const finalizeVisualRow = (rowEndX) => {
+            if (rowAlign === 'center' || rowAlign === 'right') {
+              let trimmedEndX = rowEndX;
+              for (let k = items.length - 1; k >= rowItemStart; k--) {
+                if (items[k].type === 'space') trimmedEndX -= (Number(items[k].advance) || 0);
+                else break;
+              }
+              const availW = Math.max(0, (maxWidth - padRight) - rowOriginX);
+              const usedW = Math.max(0, trimmedEndX - rowOriginX);
+              const dx = rowAlign === 'center' ? Math.max(0, (availW - usedW) / 2) : Math.max(0, availW - usedW);
+              if (dx > 0.01) {
+                for (let k = rowItemStart; k < items.length; k++) {
+                  const it = items[k];
+                  if (it.isCombining) it.baseCenterX = Number((it.baseCenterX + dx).toFixed(2));
+                  else it.x = Number((it.x + dx).toFixed(2));
+                }
+                for (let k = rowPillStart; k < pills.length; k++) {
+                  pills[k].x = Number((pills[k].x + dx).toFixed(2));
+                }
+                for (let k = rowBoxStart; k < charBoxes.length; k++) {
+                  charBoxes[k].x = Number((charBoxes[k].x + dx).toFixed(2));
+                }
+                for (let k = rowCaretStart; k < caretPositions.length; k++) {
+                  caretPositions[k].x = Number((caretPositions[k].x + dx).toFixed(2));
+                }
+              }
+            }
+            rowItemStart = items.length;
+            rowPillStart = pills.length;
+            rowBoxStart = charBoxes.length;
+            rowCaretStart = caretPositions.length;
+            rowOriginX = padLeft + indentPx;
+          };
 
           if (line.listType) {
             let mx = padLeft;
@@ -6224,6 +6376,7 @@
                   hlColor: seg.hlColor || null,
                   textColor: seg.textColor || null,
                   fontSize: seg.fontSize ? Number(seg.fontSize) : null,
+                  scriptPos: seg.scriptPos || null,
                   src
                 });
               }
@@ -6261,26 +6414,29 @@
               const cp = sc.ch.codePointAt(0);
               if (sc.ch === ' ') { wSum += fontSize * 0.36 + baseTracking; continue; }
               if (ABOVE_VOWELS.has(cp) || TONE_MARKS.has(cp) || BELOW_MARKS.has(cp)) continue;
-              const insts = collectVariationInstances(cp, sourceProjects);
+              const scr = resolveScriptGlyph(sc.ch, cp, sc.scriptPos);
+              const charMul = (sc.fontSize && fontSize > 0) ? Math.max(0.25, Math.min(4.0, sc.fontSize / fontSize)) : 1.0;
+              const effMul = charMul * (scr.scriptPos ? 0.60 : 1.0);
+              const insts = collectVariationInstancesForScript(cp, scr.lookupCp, sourceProjects);
               const first = insts[0] || null;
-              let cw = fontSize * 0.5;
+              let cw = fontSize * 0.5 * effMul;
               let drawn = false;
               if (first && first.strokes && first.strokes.length > 0) {
                 drawn = true;
                 let mn = Infinity, mx = -Infinity;
                 { const bx = llStrokeBox(first.strokes); mn = bx.minX; mx = bx.maxX; }
                 const sp = Math.max((first.canvasHeight || 120) * (guides.baseline - guides.ascender), 1);
-                const scf = fontSize / sp;
-                cw = isFinite(mn) ? Math.max((mx - mn) * scf, fontSize * 0.18) : fontSize * 0.5;
+                const scf = (fontSize * effMul) / sp;
+                cw = isFinite(mn) ? Math.max((mx - mn) * scf, fontSize * 0.18 * effMul) : fontSize * 0.5 * effMul;
               } else if (measureCtx) {
                 const fam = (first && first.isTtf && first.ttfFamily) ? `"${first.ttfFamily}", "Noto Sans Thai", sans-serif` : '"Noto Sans Thai", "Inter", sans-serif';
-                measureCtx.font = `400 ${Math.round(fontSize)}px ${fam}`;
-                cw = Math.max(measureCtx.measureText(sc.ch).width, fontSize * 0.16);
+                measureCtx.font = `400 ${Math.round(fontSize * effMul)}px ${fam}`;
+                cw = Math.max(measureCtx.measureText(scr.displayChar).width, fontSize * 0.16 * effMul);
               }
               if (cp === 0x0E33 && ti > 0) {
-                cw -= drawn ? Math.min(cw * 0.44, fontSize * 0.30) : fontSize * 0.16;
+                cw -= drawn ? Math.min(cw * 0.44, fontSize * 0.30 * effMul) : fontSize * 0.16 * effMul;
               }
-              wSum += cw + (drawn ? fontSize * 0.04 : 0) + baseTracking;
+              wSum += cw + (drawn ? fontSize * (scr.scriptPos ? 0.025 : 0.04) : 0) + baseTracking;
             }
             return wSum;
           };
@@ -6300,6 +6456,7 @@
               const tokW = estimateTokenWidth(tok);
               if (cursorX + tokW > maxWidth - padRight && tokW <= (maxWidth - padLeft - padRight - indentPx)) {
                 flushPill();
+                finalizeVisualRow(cursorX);
                 cursorX = padLeft + indentPx;
                 advanceLineBreak();
                 activeBase = null;
@@ -6346,7 +6503,8 @@
               const isTone = TONE_MARKS.has(cp);
               const isBelow = BELOW_MARKS.has(cp);
               const isCombining = isAbove || isTone || isBelow;
-              const validInsts = collectVariationInstances(cp, sourceProjects);
+              const scr = isCombining ? { lookupCp: cp, displayChar: ch, scriptPos: null } : resolveScriptGlyph(ch, cp, sc.scriptPos);
+              const validInsts = collectVariationInstancesForScript(cp, scr.lookupCp, sourceProjects);
 
               let chosenIdx = 0;
               if (isCombining && activeBase && validInsts.length > 1) {
@@ -6437,16 +6595,20 @@
 
               const sizePct = Math.max(0, Math.min(50, Number(cfg.sizeVariation) || 0)) / 100;
               const charScale = (sc.fontSize && fontSize > 0) ? Math.max(0.25, Math.min(4.0, sc.fontSize / fontSize)) : 1.0;
+              const scriptScale = scr.scriptPos ? 0.60 : 1.0;
+              const scriptOffsetY = scr.scriptPos === 'sup'
+                ? (-fontSize * charScale * 0.36)
+                : (scr.scriptPos === 'sub' ? (fontSize * charScale * 0.22) : 0);
               const varScale = intensity === 0 ? 1.0 : Math.max(0.65, Math.min(1.45, 1 + (rng() * 2 - 1) * sizePct * intensity));
-              const scaleFactor = Number((varScale * charScale).toFixed(4));
+              const scaleFactor = Number((varScale * charScale * scriptScale).toFixed(4));
               const baseSlant = Math.max(-25, Math.min(25, Number(cfg.slantAngle) || 0));
               const slantJitter = intensity === 0 ? 0 : (rng() * 2 - 1) * 3.5 * intensity;
               const slantDeg = Number(Math.max(-25, Math.min(25, baseSlant + slantJitter)).toFixed(2));
               const baselineJitterPx = intensity === 0 ? 0 : Number(((rng() * 2 - 1) * fontSize * 0.03 * intensity).toFixed(2));
               const charSpacePct = Math.max(0, Math.min(50, Number(cfg.charSpacing) || 0)) / 100;
-              const charSpaceDelta = intensity === 0 ? 0 : (rng() * 2 - 1) * charSpacePct * (fontSize * 0.28) * intensity;
+              const charSpaceDelta = intensity === 0 ? 0 : (rng() * 2 - 1) * charSpacePct * (fontSize * 0.28 * scriptScale) * intensity;
               const isDrawnGlyph = Boolean(selectedInst && selectedInst.strokes && selectedInst.strokes.length > 0);
-              const baseCharGap = isDrawnGlyph ? fontSize * 0.04 : 0;
+              const baseCharGap = isDrawnGlyph ? fontSize * (scr.scriptPos ? 0.025 : 0.04) : 0;
               const charSpaceAfter = Number((baseCharGap + baseTracking + charSpaceDelta).toFixed(2));
 
               const chCanvas = (selectedInst && selectedInst.canvasHeight) || 120;
@@ -6464,13 +6626,14 @@
                   ? `"${selectedInst.ttfFamily}", "Noto Sans Thai", sans-serif`
                   : '"Noto Sans Thai", "Inter", sans-serif';
                 measureCtx.font = `400 ${Math.round(fontSize * scaleFactor)}px ${fam}`;
-                glyphW = Math.max(measureCtx.measureText(ch).width, fontSize * 0.16 * scaleFactor);
+                glyphW = Math.max(measureCtx.measureText(scr.displayChar).width, fontSize * 0.16 * scaleFactor);
               } else {
                 glyphW = fontSize * 0.50 * scaleFactor;
               }
 
               if (cursorX + glyphW > maxWidth - padRight && cursorX > padLeft + indentPx) {
                 flushPill();
+                finalizeVisualRow(cursorX);
                 cursorX = padLeft + indentPx;
                 advanceLineBreak();
                 activeBase = null;
@@ -6514,10 +6677,10 @@
               }
 
               const x = Number(cursorX.toFixed(2));
-              const y = Number((baselineY + baselineJitterPx).toFixed(2));
+              const y = Number((baselineY + baselineJitterPx + scriptOffsetY).toFixed(2));
               const itemIdx = items.length;
               items.push({
-                type: 'glyph', page: currentPage, char: ch, codepoint: cp, script, isCombining: false,
+                type: 'glyph', page: currentPage, char: ch, displayChar: scr.displayChar, scriptPos: scr.scriptPos, codepoint: cp, script, isCombining: false,
                 textColor: sc.textColor || null,
                 sourceProjectId: selectedInst ? selectedInst.sourceProjectId : proj.id,
                 instanceIndex: chosenIdx,
@@ -6547,6 +6710,7 @@
             }
           }
           flushPill();
+          finalizeVisualRow(cursorX);
           if (lineIdx < richLines.length - 1) advanceLineBreak();
         }
         return { items, pills, markers, caretPositions, charBoxes, metrics: pMetrics, pageCount: currentPage, a4PageH, totalHeight: Math.max(280, Math.round(baselineY + 32)), contentHeight: Math.round(baselineY + 14) };
@@ -6590,7 +6754,8 @@
                   chars.push(ch);
                   styles.push({
                     color: seg.textColor || null,
-                    hl: seg.highlighted ? (seg.hlColor || state.previewHighlightColor || '#FEF08A') : null
+                    hl: seg.highlighted ? (seg.hlColor || state.previewHighlightColor || '#FEF08A') : null,
+                    script: seg.scriptPos || null
                   });
                 }
               });
@@ -6621,11 +6786,12 @@
           const col = (st && st.color) || null;
           const hl = (st && st.hl) || null;
           const sz = (st && Number(st.size)) || null;
+          const scrPos = (st && st.script) || null;
           const last = curSegs[curSegs.length - 1];
-          if (last && last.textColor === col && last.hlColor === hl && last.highlighted === Boolean(hl) && (last.fontSize || null) === sz) {
+          if (last && last.textColor === col && last.hlColor === hl && last.highlighted === Boolean(hl) && (last.fontSize || null) === sz && (last.scriptPos || null) === scrPos) {
             last.text += ch;
           } else {
-            curSegs.push({ text: ch, highlighted: Boolean(hl), hlColor: hl, textColor: col, fontSize: sz });
+            curSegs.push({ text: ch, highlighted: Boolean(hl), hlColor: hl, textColor: col, fontSize: sz, scriptPos: scrPos });
           }
         };
         for (let i = 0; i < chars.length; i++) {
@@ -6654,12 +6820,13 @@
         if (!ctx) return null;
         const proj = getActiveProject();
         const zoomDprBoost = ((loadedPdfDoc || ((state.a4PreviewMode || canvas._forceA4) && !canvas._forceWidth)) && pdfZoom > 1) ? Math.min(2.5, pdfZoom) : 1;
-        const dpr = Math.min(4, (window.devicePixelRatio || 1) * zoomDprBoost);
+        const dpr = canvas._forceDpr ? canvas._forceDpr : Math.min(4, (window.devicePixelRatio || 1) * zoomDprBoost);
         const isA4 = Boolean(state.a4PreviewMode || canvas._forceA4);
         const parentW = canvas.parentElement ? canvas.parentElement.clientWidth : 0;
         const pageDims = a4Dims(loadedPdfDoc ? '' : state.paperStyle);
         const width = canvas._forceWidth || ((isA4 && !loadedPdfDoc) ? pageDims.w : Math.max(240, Math.floor(isA4 ? Math.min(parentW || pageDims.w, pageDims.w) : (parentW ? parentW - 2 : (canvas.clientWidth || 720)))));
-        const result = precomputedLayout || computePreviewLayout(text, proj, state.variation, fontSize, lineHeight, letterSpacing, state.guides, width, null, ctx, isA4);
+        const docAlign = (isA4 || canvas.id === 'thaiPreviewCanvas') ? (state.previewAlign || 'left') : 'left';
+        const result = precomputedLayout || computePreviewLayout(text, proj, state.variation, fontSize, lineHeight, letterSpacing, state.guides, width, null, ctx, isA4, null, docAlign);
         const pageBgForSize = canvas._pdfBgCanvas || loadedPdfBgCanvas;
         const a4Height = (pageBgForSize && loadedPdfDoc)
           ? Math.round(width * (pageBgForSize.height / Math.max(1, pageBgForSize.width)))
@@ -6800,7 +6967,7 @@
               ctx.restore();
             } else {
               if (item.isCombining && item._drawnWithBase) continue;
-              let clusterText = item.char;
+              let clusterText = item.displayChar || item.char;
               if (!item.isCombining) {
                 let look = idx + 1;
                 while (look < itemsList.length) {
@@ -8833,7 +9000,20 @@
             sheetFly(btn, 1);
             try {
               drawQuick();
-              const blob = await canvasToBlobSafe(qc, 'image/png');
+              // Render Quick Write onto a dedicated high-DPI offscreen canvas (3x-4x) for sharp PNG output
+              const expCv = document.createElement('canvas');
+              const keepQ = { tb: state.textboxes, a4: state.a4PreviewMode, pdf: loadedPdfDoc, bg: loadedPdfBgCanvas, paper: state.paperStyle };
+              try {
+                expCv._forceWidth = parseFloat(qc.style.width) || qc.clientWidth || 720;
+                expCv._minHeight = qc._minHeight || 162;
+                expCv._quickDashedLines = true;
+                expCv._forceDpr = isTouchDevice() ? 3 : 4;
+                state.textboxes = []; state.a4PreviewMode = false; loadedPdfDoc = null; loadedPdfBgCanvas = null; state.paperStyle = 'blank';
+                renderVariationPreviewCanvas(expCv, (ta.value || '').trim(), 26, state.previewLineHeight, state.previewSpacing, null, 1);
+              } finally {
+                state.textboxes = keepQ.tb; state.a4PreviewMode = keepQ.a4; loadedPdfDoc = keepQ.pdf; loadedPdfBgCanvas = keepQ.bg; state.paperStyle = keepQ.paper;
+              }
+              const blob = await canvasToBlobSafe(expCv, 'image/png');
               const r = await deliverExportFiles([new File([blob], 'LineLux-quick.png', { type: 'image/png' })]);
               if (r === 'cancelled' || r === 'needs-tap') billingRefund(ticket);
               else paperUsedToast(1, th ? 'บันทึกรูปแล้ว' : 'Image saved');
@@ -8967,6 +9147,703 @@
         const bytes = new Uint8Array(await blob.arrayBuffer());
         const sz = readJpegSize(bytes);
         return { bytes, pxW: sz.w, pxH: sz.h, wPt: cssW * 0.75, hPt: cssH * 0.75 };
+      }
+
+      // --- GoodNotes-grade Infinite-Zoom Vector PDF Engine ---
+      function parseCssColorToPdfRgb(colorStr, fallback = '#1D1D1F') {
+        const s = String(colorStr || fallback || '#1D1D1F').trim();
+        const hexMatch = s.match(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
+        if (hexMatch) {
+          let h = hexMatch[1];
+          if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+          return {
+            r: parseInt(h.slice(0, 2), 16) / 255,
+            g: parseInt(h.slice(2, 4), 16) / 255,
+            b: parseInt(h.slice(4, 6), 16) / 255,
+            a: 1
+          };
+        }
+        const rgbaMatch = s.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i);
+        if (rgbaMatch) {
+          return {
+            r: Math.max(0, Math.min(255, Number(rgbaMatch[1]))) / 255,
+            g: Math.max(0, Math.min(255, Number(rgbaMatch[2]))) / 255,
+            b: Math.max(0, Math.min(255, Number(rgbaMatch[3]))) / 255,
+            a: rgbaMatch[4] !== undefined ? Math.max(0, Math.min(1, Number(rgbaMatch[4]))) : 1
+          };
+        }
+        try {
+          const c = document.createElement('canvas');
+          c.width = 1; c.height = 1;
+          const x = c.getContext('2d');
+          x.fillStyle = fallback;
+          x.fillStyle = s;
+          x.fillRect(0, 0, 1, 1);
+          const d = x.getImageData(0, 0, 1, 1).data;
+          return { r: d[0] / 255, g: d[1] / 255, b: d[2] / 255, a: d[3] / 255 };
+        } catch (_) {
+          return { r: 29 / 255, g: 29 / 255, b: 31 / 255, a: 1 };
+        }
+      }
+
+      function pdfNum(n) {
+        if (!Number.isFinite(n)) return '0';
+        const v = Math.round(n * 1000) / 1000;
+        return Object.is(v, -0) ? '0' : String(v);
+      }
+
+      function pdfRgbStr(col) {
+        return `${pdfNum(col.r)} ${pdfNum(col.g)} ${pdfNum(col.b)}`;
+      }
+
+      function emitPdfCirclePath(ops, cx, cy, r) {
+        const k = r * 0.55228475;
+        ops.push(
+          `${pdfNum(cx + r)} ${pdfNum(cy)} m`,
+          `${pdfNum(cx + r)} ${pdfNum(cy + k)} ${pdfNum(cx + k)} ${pdfNum(cy + r)} ${pdfNum(cx)} ${pdfNum(cy + r)} c`,
+          `${pdfNum(cx - k)} ${pdfNum(cy + r)} ${pdfNum(cx - r)} ${pdfNum(cy + k)} ${pdfNum(cx - r)} ${pdfNum(cy)} c`,
+          `${pdfNum(cx - r)} ${pdfNum(cy - k)} ${pdfNum(cx - k)} ${pdfNum(cy - r)} ${pdfNum(cx)} ${pdfNum(cy - r)} c`,
+          `${pdfNum(cx + k)} ${pdfNum(cy - r)} ${pdfNum(cx + r)} ${pdfNum(cy - k)} ${pdfNum(cx + r)} ${pdfNum(cy)} c`
+        );
+      }
+
+      function emitVectorPillOps(ops, x, y, w, h, color, toPdfX, toPdfY, ptScale) {
+        const rCss = Math.min(h / 2, w / 2);
+        if (w <= 0 || h <= 0) return;
+        const x0 = toPdfX(x), x1 = toPdfX(x + w);
+        const yTop = toPdfY(y), yBot = toPdfY(y + h);
+        const r = Math.min(rCss * ptScale, Math.abs(x1 - x0) / 2, Math.abs(yTop - yBot) / 2);
+        const k = r * 0.55228475;
+        const rgb = parseCssColorToPdfRgb(color, '#FEF08A');
+        ops.push(
+          'q /GS_HL gs',
+          `${pdfRgbStr(rgb)} rg`,
+          `${pdfNum(x0 + r)} ${pdfNum(yTop)} m`,
+          `${pdfNum(x1 - r)} ${pdfNum(yTop)} l`,
+          `${pdfNum(x1 - r + k)} ${pdfNum(yTop)} ${pdfNum(x1)} ${pdfNum(yTop - r + k)} ${pdfNum(x1)} ${pdfNum(yTop - r)} c`,
+          `${pdfNum(x1)} ${pdfNum(yBot + r)} l`,
+          `${pdfNum(x1)} ${pdfNum(yBot + r - k)} ${pdfNum(x1 - r + k)} ${pdfNum(yBot)} ${pdfNum(x1 - r)} ${pdfNum(yBot)} c`,
+          `${pdfNum(x0 + r)} ${pdfNum(yBot)} l`,
+          `${pdfNum(x0 + r - k)} ${pdfNum(yBot)} ${pdfNum(x0)} ${pdfNum(yBot + r - k)} ${pdfNum(x0)} ${pdfNum(yBot + r)} c`,
+          `${pdfNum(x0)} ${pdfNum(yTop - r)} l`,
+          `${pdfNum(x0)} ${pdfNum(yTop - r + k)} ${pdfNum(x0 + r - k)} ${pdfNum(yTop)} ${pdfNum(x0 + r)} ${pdfNum(yTop)} c`,
+          'f Q'
+        );
+      }
+
+      function emitVectorPaperTemplateOps(ops, width, height, styleId, metrics, toPdfX, toPdfY, ptScale) {
+        const sid = normalizePaperStyleId(styleId);
+        const tmpl = PAPER_TEMPLATES.find(t => t.id === sid) || PAPER_TEMPLATES[0];
+        const bgRgb = parseCssColorToPdfRgb(tmpl.bg, '#FFFFFF');
+        const wPt = toPdfX(width), hPt = toPdfY(0);
+        ops.push('q', `${pdfRgbStr(bgRgb)} rg`, `0 0 ${pdfNum(wPt)} ${pdfNum(hPt)} re f`);
+
+        const step = Math.max(22, Math.round((metrics && (metrics.paperLineStep || metrics.lineStep)) || 38));
+        const startY = Math.round((metrics && metrics.topStartY) || step);
+
+        if (sid === 'lined' || sid === 'cream' || sid === 'lined_plain') {
+          const lineRgb = parseCssColorToPdfRgb(sid === 'cream' ? '#E7DFC8' : '#E5EBF5');
+          ops.push(`${pdfRgbStr(lineRgb)} RG`, `${pdfNum(1 * ptScale)} w`);
+          let firstY = startY;
+          while (firstY - step >= 20) firstY -= step;
+          for (let y = firstY; y < height - 14; y += step) {
+            const py = toPdfY(y + 0.5);
+            ops.push(`0 ${pdfNum(py)} m ${pdfNum(wPt)} ${pdfNum(py)} l`);
+          }
+          ops.push('S');
+          if (sid === 'lined' || sid === 'cream') {
+            const mCol = parseCssColorToPdfRgb(sid === 'cream' ? 'rgba(217, 119, 6, 0.24)' : 'rgba(239, 68, 68, 0.28)');
+            const mx = (metrics && metrics.marginLineX) ? metrics.marginLineX : Math.round(Math.max(44, Math.min(92, width * 0.115)));
+            const px = toPdfX(mx + 0.5);
+            ops.push('q', sid === 'cream' ? '/GS_MC gs' : '/GS_ML gs', `${pdfRgbStr(mCol)} RG`, `${pdfNum(1.25 * ptScale)} w`, `${pdfNum(px)} 0 m ${pdfNum(px)} ${pdfNum(hPt)} l S Q`);
+          }
+        } else if (sid === 'grid') {
+          const g = (metrics && metrics.gridStep) ? metrics.gridStep : 24;
+          const gRgb = parseCssColorToPdfRgb('#E8EDF5');
+          ops.push(`${pdfRgbStr(gRgb)} RG`, `${pdfNum(1 * ptScale)} w`);
+          for (let x = g; x < width; x += g) {
+            const px = toPdfX(x + 0.5);
+            ops.push(`${pdfNum(px)} 0 m ${pdfNum(px)} ${pdfNum(hPt)} l`);
+          }
+          for (let y = g; y < height; y += g) {
+            const py = toPdfY(y + 0.5);
+            ops.push(`0 ${pdfNum(py)} m ${pdfNum(wPt)} ${pdfNum(py)} l`);
+          }
+          ops.push('S');
+        } else if (sid === 'dotted') {
+          const g = (metrics && metrics.gridStep) ? metrics.gridStep : 24;
+          const dRgb = parseCssColorToPdfRgb('#C4CBD8');
+          const dr = 1.25 * ptScale;
+          ops.push(`${pdfRgbStr(dRgb)} rg`);
+          for (let y = g; y < height - 8; y += g) {
+            const py = toPdfY(y);
+            for (let x = g; x < width - 8; x += g) {
+              emitPdfCirclePath(ops, toPdfX(x), py, dr);
+            }
+          }
+          ops.push('f');
+        }
+        ops.push('Q');
+      }
+
+      function emitVectorStrokeOps(ops, stroke, scale, offsetX, offsetY, pivotX, pivotY, shear, pressureSensitive, inkColor, toPdfX, toPdfY, ptScale) {
+        const pts = stroke.points;
+        if (!pts || pts.length === 0) return;
+        const rgb = parseCssColorToPdfRgb(inkColor, '#1D1D1F');
+        const rgbS = pdfRgbStr(rgb);
+        const mapPt = (gx, gy) => {
+          const cx = offsetX + gx * scale;
+          const cy = offsetY + gy * scale;
+          const sx = Math.abs(shear) > 1e-4 ? (cx - shear * (cy - pivotY)) : cx;
+          return { x: toPdfX(sx), y: toPdfY(cy) };
+        };
+        const widthPt = (pr) => {
+          const cssW = Math.max(1.1, stroke.width * scale * (0.65 + 0.7 * pr));
+          return Math.max(0.4, Math.round(cssW * ptScale * 25) / 25);
+        };
+
+        if (pts.length === 1) {
+          const p = pts[0];
+          const rCss = Math.max(1, stroke.width * scale * 0.5 * (pressureSensitive ? 0.65 + 0.7 * (p.pressure ?? 0.5) : 1));
+          const mp = mapPt(p.x, p.y);
+          ops.push(`${rgbS} rg`);
+          emitPdfCirclePath(ops, mp.x, mp.y, rCss * ptScale);
+          ops.push('f');
+          return;
+        }
+
+        if (pts.length === 2) {
+          const p0 = pts[0], p1 = pts[1];
+          const pr = pressureSensitive ? ((p0.pressure ?? 0.5) + (p1.pressure ?? 0.5)) / 2 : 0.5;
+          const m0 = mapPt(p0.x, p0.y), m1 = mapPt(p1.x, p1.y);
+          ops.push(`${rgbS} RG ${pdfNum(widthPt(pr))} w ${pdfNum(m0.x)} ${pdfNum(m0.y)} m ${pdfNum(m1.x)} ${pdfNum(m1.y)} l S`);
+          return;
+        }
+
+        // Exact quadratic-to-cubic Bézier conversion through midpoints, batching consecutive segments of equal stroke width
+        ops.push(`${rgbS} RG`);
+        let prevMid = mapPt((pts[0].x + pts[1].x) * 0.5, (pts[0].y + pts[1].y) * 0.5);
+        const startPt = mapPt(pts[0].x, pts[0].y);
+        let curW = widthPt(pressureSensitive ? (pts[0].pressure ?? 0.5) : 0.5);
+        ops.push(`${pdfNum(curW)} w ${pdfNum(startPt.x)} ${pdfNum(startPt.y)} m ${pdfNum(prevMid.x)} ${pdfNum(prevMid.y)} l`);
+
+        for (let i = 1; i < pts.length - 1; i++) {
+          const curr = pts[i];
+          const next = pts[i + 1];
+          const qPt = mapPt(curr.x, curr.y);
+          const midPt = mapPt((curr.x + next.x) * 0.5, (curr.y + next.y) * 0.5);
+          const segW = widthPt(pressureSensitive ? (curr.pressure ?? 0.5) : 0.5);
+          if (segW !== curW) {
+            ops.push('S');
+            curW = segW;
+            ops.push(`${pdfNum(curW)} w ${pdfNum(prevMid.x)} ${pdfNum(prevMid.y)} m`);
+          }
+          // Exact degree elevation: quadratic (prevMid, qPt, midPt) → cubic (prevMid, c1, c2, midPt)
+          const c1x = prevMid.x + (2 / 3) * (qPt.x - prevMid.x);
+          const c1y = prevMid.y + (2 / 3) * (qPt.y - prevMid.y);
+          const c2x = midPt.x + (2 / 3) * (qPt.x - midPt.x);
+          const c2y = midPt.y + (2 / 3) * (qPt.y - midPt.y);
+          ops.push(`${pdfNum(c1x)} ${pdfNum(c1y)} ${pdfNum(c2x)} ${pdfNum(c2y)} ${pdfNum(midPt.x)} ${pdfNum(midPt.y)} c`);
+          prevMid = midPt;
+        }
+
+        const last = pts[pts.length - 1];
+        const endPt = mapPt(last.x, last.y);
+        const endW = widthPt(pressureSensitive ? (last.pressure ?? 0.5) : 0.5);
+        if (endW !== curW) {
+          ops.push('S');
+          curW = endW;
+          ops.push(`${pdfNum(curW)} w ${pdfNum(prevMid.x)} ${pdfNum(prevMid.y)} m`);
+        }
+        ops.push(`${pdfNum(endPt.x)} ${pdfNum(endPt.y)} l S`);
+      }
+
+      function emitVectorLayoutItemsOps(ops, itemsList, baseFontSize, inkColor, dx, dy, fallbackAlpha, toPdfX, toPdfY, ptScale, wPt, hPt, fallbackDraws) {
+        itemsList.forEach(it => { if (it._drawnWithBase) delete it._drawnWithBase; });
+        ops.push('q 1 J 1 j');
+        for (let idx = 0; idx < itemsList.length; idx++) {
+          const item = itemsList[idx];
+          if (item.type !== 'glyph') continue;
+          const span = Math.max(item.canvasHeight * (state.guides.baseline - state.guides.ascender), 1);
+          const scale = (baseFontSize * item.scaleFactor) / span;
+          const shear = Math.tan((item.slantDeg * Math.PI) / 180);
+
+          if (item.strokes && item.strokes.length > 0) {
+            let offsetX, offsetY, pivotX, pivotY;
+            if (item.isCombining) {
+              const markCenter = ((item.minX + item.maxX) / 2) * scale;
+              if (typeof item.markDX === 'number' && typeof item.markBottomDY === 'number') {
+                const em = baseFontSize * item.scaleFactor;
+                offsetX = dx + item.baseCenterX + item.markDX * em - markCenter;
+                offsetY = dy + item.baselineY + item.markBottomDY * em - item.markMaxY * scale;
+              } else {
+                const tallShift = TALL_ASCENDERS.has(item.baseCp) ? -baseFontSize * item.scaleFactor * 0.14 : 0;
+                offsetX = dx + item.baseCenterX - markCenter + tallShift;
+                offsetY = dy + item.baselineY - item.canvasHeight * state.guides.baseline * scale;
+                if (item.stackAboveSaraAm) offsetY -= baseFontSize * item.scaleFactor * 0.28;
+                else if (item.stackAboveVowel) offsetY -= baseFontSize * item.scaleFactor * 0.24;
+              }
+              pivotX = dx + item.baseCenterX;
+              pivotY = dy + item.baselineY;
+            } else {
+              offsetX = dx + item.x - item.minX * scale;
+              offsetY = dy + item.baselineY - item.canvasHeight * state.guides.baseline * scale;
+              pivotX = dx + item.x + item.glyphW * 0.5;
+              pivotY = dy + item.baselineY;
+            }
+
+            if (item.trimBelowBase) {
+              const clipBottomCss = dy + item.baselineY + baseFontSize * item.scaleFactor * 0.04;
+              const clipBottomPt = toPdfY(clipBottomCss);
+              ops.push(`q 0 ${pdfNum(clipBottomPt)} ${pdfNum(wPt)} ${pdfNum(Math.max(0, hPt - clipBottomPt))} re W n`);
+            }
+            const belowCutY = item.canvasHeight * (state.guides.baseline - 0.005);
+            for (const st of item.strokes) {
+              if (item.trimBelowBase && st.points && st.points.length > 0) {
+                let minStY = Infinity;
+                for (const pt of st.points) { if (pt.y < minStY) minStY = pt.y; }
+                if (minStY >= belowCutY) continue;
+              }
+              emitVectorStrokeOps(ops, st, scale, offsetX, offsetY, pivotX, pivotY, shear, state.pressureSensitive, item.textColor || inkColor, toPdfX, toPdfY, ptScale);
+            }
+            if (item.trimBelowBase) ops.push('Q');
+          } else {
+            if (item.isCombining && item._drawnWithBase) continue;
+            let clusterText = item.displayChar || item.char;
+            if (!item.isCombining) {
+              let look = idx + 1;
+              while (look < itemsList.length) {
+                const nxt = itemsList[look];
+                if (nxt.type === 'glyph' && nxt.isCombining && (!nxt.strokes || nxt.strokes.length === 0)) {
+                  clusterText += nxt.displayChar || nxt.char;
+                  nxt._drawnWithBase = true;
+                  look++;
+                } else {
+                  break;
+                }
+              }
+            }
+            fallbackDraws.push({
+              text: clusterText,
+              px: dx + (item.isCombining ? item.baseCenterX : item.x),
+              py: dy + item.baselineY,
+              shear,
+              color: item.textColor || inkColor,
+              alpha: (item.isTtf || item.isListMarker) ? 1.0 : fallbackAlpha,
+              font: `400 ${Math.round(baseFontSize * item.scaleFactor)}px ${item.isTtf && item.ttfFamily ? `"${item.ttfFamily}", "Noto Sans Thai", sans-serif` : '"Noto Sans Thai", "Inter", sans-serif'}`,
+              align: item.isCombining ? 'center' : 'left'
+            });
+          }
+        }
+        ops.push('Q');
+      }
+
+      function computeTextboxLayoutForExport(tb, width, height, fontSize, letterSpacing, proj, measureCtx) {
+        const bx = Math.round((tb.xRatio || 0.1) * width);
+        const by = Math.round((tb.yRatio || 0.1) * height);
+        const tbSize = tb.fontSize || Math.round(fontSize * 0.78);
+        const tbColor = tb.color || state.previewTextColor;
+        const tbInput = tbToRichLines(tb);
+        const fixedInnerW = (tb.widthRatio && tb.widthRatio > 0.05) ? Math.max(72, Math.round(tb.widthRatio * width)) : null;
+        const layoutMaxW = fixedInnerW ? (fixedInnerW + 56) : Math.max(180, width - bx - 16);
+        const alignMode = tb.align || 'left';
+        const tbLayout = computePreviewLayout(tbInput, proj, state.variation, tbSize, 1.45, letterSpacing, state.guides, layoutMaxW, null, measureCtx, false, 'blank');
+        if (alignMode !== 'left' && tbLayout.items.length > 0) {
+          const boxInnerW = fixedInnerW || Math.max(60, tbLayout.items.reduce((m, it) => {
+            const r = it.type === 'glyph' && !it.isCombining ? (it.x + it.glyphW - 28) : (it.type === 'space' ? (it.x + it.advance - 28) : 0);
+            return Math.max(m, r);
+          }, 0));
+          const rowMaxX = new Map();
+          const rowKey = (y) => Math.round(y / Math.max(8, tbSize * 0.5));
+          tbLayout.items.forEach(it => {
+            if (it.type === 'glyph' && !it.isCombining) {
+              const k = rowKey(it.baselineY);
+              rowMaxX.set(k, Math.max(rowMaxX.get(k) || 28, it.x + it.glyphW));
+            }
+          });
+          const shiftForY = (y) => {
+            const mx = rowMaxX.get(rowKey(y)) || 28;
+            const lineW = Math.max(0, mx - 28);
+            const slack = Math.max(0, boxInnerW - lineW);
+            return alignMode === 'center' ? slack / 2 : slack;
+          };
+          tbLayout.items.forEach(it => {
+            const sh = shiftForY(it.baselineY || it.y || 0);
+            if (it.isCombining) it.baseCenterX += sh;
+            else it.x += sh;
+          });
+          tbLayout.pills.forEach(p => { p.x += shiftForY(p.y); });
+        }
+        return { bx, by, tbSize, tbColor, tbLayout };
+      }
+
+      async function compressDeflateBytes(u8) {
+        if (typeof CompressionStream !== 'function') return null;
+        try {
+          const cs = new CompressionStream('deflate');
+          const writer = cs.writable.getWriter();
+          writer.write(u8);
+          writer.close();
+          const buf = await new Response(cs.readable).arrayBuffer();
+          return new Uint8Array(buf);
+        } catch (_) { return null; }
+      }
+
+      async function renderFallbackLayerImage(cssW, cssH, fallbackDraws, dpr = 3) {
+        if (!fallbackDraws || fallbackDraws.length === 0) return null;
+        const cv = document.createElement('canvas');
+        const safeDpr = Math.min(dpr, Math.sqrt(12000000 / Math.max(1, cssW * cssH)));
+        const pxW = Math.max(1, Math.round(cssW * safeDpr));
+        const pxH = Math.max(1, Math.round(cssH * safeDpr));
+        cv.width = pxW;
+        cv.height = pxH;
+        const ctx = cv.getContext('2d');
+        ctx.scale(pxW / cssW, pxH / cssH);
+        for (const fd of fallbackDraws) {
+          ctx.save();
+          ctx.translate(fd.px, fd.py);
+          if (Math.abs(fd.shear) > 1e-4) ctx.transform(1, 0, -fd.shear, 1, 0, 0);
+          ctx.fillStyle = fd.color;
+          ctx.globalAlpha = fd.alpha;
+          ctx.font = fd.font;
+          ctx.textAlign = fd.align || 'left';
+          ctx.textBaseline = 'alphabetic';
+          ctx.fillText(fd.text, 0, 0);
+          ctx.restore();
+        }
+        return { cv, pxW, pxH };
+      }
+
+      async function extractPdfRgbaXObject(cv) {
+        const pxW = cv.width, pxH = cv.height;
+        const ctx = cv.getContext('2d');
+        const data = ctx.getImageData(0, 0, pxW, pxH).data;
+        const rgb = new Uint8Array(pxW * pxH * 3);
+        const alpha = new Uint8Array(pxW * pxH);
+        for (let i = 0, j = 0, k = 0; i < data.length; i += 4, j += 3, k++) {
+          rgb[j] = data[i];
+          rgb[j + 1] = data[i + 1];
+          rgb[j + 2] = data[i + 2];
+          alpha[k] = data[i + 3];
+        }
+        const rgbZ = await compressDeflateBytes(rgb);
+        const alphaZ = await compressDeflateBytes(alpha);
+        return {
+          pxW, pxH,
+          rgbBytes: rgbZ || rgb, rgbFlate: Boolean(rgbZ),
+          alphaBytes: alphaZ || alpha, alphaFlate: Boolean(alphaZ)
+        };
+      }
+
+      // Build a pure-JS Vector PDF 1.4 document from vector page specs:
+      // pages: [{ wPt, hPt, opsStr, bgJpeg?: { bytes, pxW, pxH }, fgRgba?: { pxW, pxH, rgbBytes, rgbFlate, alphaBytes, alphaFlate } }]
+      async function buildVectorPdfFromSpecs(pageSpecs) {
+        const enc = new TextEncoder();
+        const chunks = [];
+        const offsets = [];
+        let offset = 0;
+        const push = (d) => { const u = typeof d === 'string' ? enc.encode(d) : d; chunks.push(u); offset += u.length; };
+        let nextObjId = 1;
+        const allocId = () => nextObjId++;
+        const beginObj = (id) => { offsets[id] = offset; push(`${id} 0 obj\n`); };
+
+        const catalogId = allocId();
+        const pagesId = allocId();
+        const gsHlId = allocId();
+        const gsMlId = allocId();
+        const gsMcId = allocId();
+        const pageRecords = pageSpecs.map(spec => ({
+          spec,
+          pid: allocId(),
+          cid: allocId(),
+          bgId: spec.bgJpeg ? allocId() : null,
+          fgId: spec.fgRgba ? allocId() : null,
+          fgMaskId: spec.fgRgba ? allocId() : null
+        }));
+
+        push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+        beginObj(catalogId); push(`<< /Type /Catalog /Pages ${pagesId} 0 R >>\nendobj\n`);
+        beginObj(pagesId); push(`<< /Type /Pages /Kids [${pageRecords.map(r => `${r.pid} 0 R`).join(' ')}] /Count ${pageRecords.length} >>\nendobj\n`);
+        beginObj(gsHlId); push('<< /Type /ExtGState /BM /Multiply /ca 0.56 /CA 0.56 >>\nendobj\n');
+        beginObj(gsMlId); push('<< /Type /ExtGState /CA 0.28 /ca 0.28 >>\nendobj\n');
+        beginObj(gsMcId); push('<< /Type /ExtGState /CA 0.24 /ca 0.24 >>\nendobj\n');
+
+        for (const r of pageRecords) {
+          const { spec } = r;
+          const w = pdfNum(spec.wPt), h = pdfNum(spec.hPt);
+          const xObjs = [];
+          if (r.bgId) xObjs.push(`/Bg0 ${r.bgId} 0 R`);
+          if (r.fgId) xObjs.push(`/Fg0 ${r.fgId} 0 R`);
+          const xObjDict = xObjs.length ? ` /XObject << ${xObjs.join(' ')} >>` : '';
+          beginObj(r.pid);
+          push(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /ExtGState << /GS_HL ${gsHlId} 0 R /GS_ML ${gsMlId} 0 R /GS_MC ${gsMcId} 0 R >>${xObjDict} >> /Contents ${r.cid} 0 R >>\nendobj\n`);
+
+          const rawStreamBytes = enc.encode(spec.opsStr);
+          const zippedStream = await compressDeflateBytes(rawStreamBytes);
+          const streamBytes = zippedStream || rawStreamBytes;
+          const filterStr = zippedStream ? ' /Filter /FlateDecode' : '';
+          beginObj(r.cid);
+          push(`<< /Length ${streamBytes.length}${filterStr} >>\nstream\n`);
+          push(streamBytes);
+          push('\nendstream\nendobj\n');
+
+          if (r.bgId && spec.bgJpeg) {
+            beginObj(r.bgId);
+            push(`<< /Type /XObject /Subtype /Image /Width ${spec.bgJpeg.pxW} /Height ${spec.bgJpeg.pxH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${spec.bgJpeg.bytes.length} >>\nstream\n`);
+            push(spec.bgJpeg.bytes);
+            push('\nendstream\nendobj\n');
+          }
+          if (r.fgId && r.fgMaskId && spec.fgRgba) {
+            const fg = spec.fgRgba;
+            beginObj(r.fgMaskId);
+            push(`<< /Type /XObject /Subtype /Image /Width ${fg.pxW} /Height ${fg.pxH} /ColorSpace /DeviceGray /BitsPerComponent 8${fg.alphaFlate ? ' /Filter /FlateDecode' : ''} /Length ${fg.alphaBytes.length} >>\nstream\n`);
+            push(fg.alphaBytes);
+            push('\nendstream\nendobj\n');
+            beginObj(r.fgId);
+            push(`<< /Type /XObject /Subtype /Image /Width ${fg.pxW} /Height ${fg.pxH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask ${r.fgMaskId} 0 R${fg.rgbFlate ? ' /Filter /FlateDecode' : ''} /Length ${fg.rgbBytes.length} >>\nstream\n`);
+            push(fg.rgbBytes);
+            push('\nendstream\nendobj\n');
+          }
+        }
+
+        const total = nextObjId;
+        const xrefPos = offset;
+        let xref = `xref\n0 ${total}\n0000000000 65535 f \n`;
+        for (let id = 1; id < total; id++) xref += String(offsets[id]).padStart(10, '0') + ' 00000 n \n';
+        push(xref);
+        push(`trailer\n<< /Size ${total} /Root ${catalogId} 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`);
+        return new Blob(chunks, { type: 'application/pdf' });
+      }
+
+      async function buildVectorPdfForStudioPages(pages, textLayout, activeProj, fontSize, letterSpacing, onPageProgress) {
+        const d = a4Dims();
+        const width = d.w, height = d.h;
+        const wPt = width * 0.75, hPt = height * 0.75;
+        const toPdfX = (x) => x * 0.75;
+        const toPdfY = (y) => hPt - y * 0.75;
+        const ptScale = 0.75;
+        const measureCv = document.createElement('canvas');
+        const measureCtx = measureCv.getContext('2d');
+        const bgStyle = state.paperStyle || 'blank';
+        const bgMetrics = (textLayout && textLayout.metrics) || getPaperLayoutMetrics(bgStyle, width, fontSize, state.previewLineHeight, true);
+        const pageSpecs = [];
+
+        for (const p of pages) {
+          if (typeof onPageProgress === 'function') onPageProgress(p);
+          const ops = [];
+          const fallbackDraws = [];
+
+          // 1. Vector Paper Template
+          emitVectorPaperTemplateOps(ops, width, height, bgStyle, bgMetrics, toPdfX, toPdfY, ptScale);
+
+          const pageItems = (textLayout.items || []).filter(it => (it.page || 1) === p);
+          const pagePills = (textLayout.pills || []).filter(pl => (pl.page || 1) === p);
+          const pageMarkers = (textLayout.markers || []).filter(m => (m.page || 1) === p);
+
+          // 2. Vector List Markers
+          for (const mk of pageMarkers) {
+            if (mk.type === 'bullet') {
+              const rgb = parseCssColorToPdfRgb('#1D1D1F');
+              ops.push(`${pdfRgbStr(rgb)} rg`);
+              emitPdfCirclePath(ops, toPdfX(mk.x), toPdfY(mk.y - fontSize * 0.30), Math.max(2.5, fontSize * 0.085) * ptScale);
+              ops.push('f');
+            } else {
+              fallbackDraws.push({
+                text: mk.prefix,
+                px: mk.x,
+                py: mk.y - fontSize * 0.04,
+                shear: 0,
+                color: '#1D1D1F',
+                alpha: 1,
+                font: `500 ${Math.round(fontSize * 0.62)}px "Inter", "Noto Sans Thai", sans-serif`,
+                align: 'left'
+              });
+            }
+          }
+
+          // 3. Vector Main Document Handwriting + Translucent Multiply Highlights
+          emitVectorLayoutItemsOps(ops, pageItems, fontSize, '#1D1D1F', 0, 0, 0.30, toPdfX, toPdfY, ptScale, wPt, hPt, fallbackDraws);
+          const pillPadX = Math.max(4, Math.round(fontSize * 0.16));
+          const pillH = Math.round(fontSize * 1.16);
+          for (const pl of pagePills) {
+            emitVectorPillOps(ops, pl.x - pillPadX, pl.y - fontSize * 0.85, pl.width + pillPadX * 2, pillH, pl.color || state.previewHighlightColor, toPdfX, toPdfY, ptScale);
+          }
+
+          // 4. Vector Floating Textboxes + Highlights
+          const pageBoxes = (state.textboxes || []).filter(tb => (tb.page || 1) === p);
+          for (const tb of pageBoxes) {
+            const hasContent = Boolean((tb.text && tb.text.trim()) || (tb.html && tb.html.replace(/<[^>]*>/g, '').trim()));
+            if (!hasContent) continue;
+            const { bx, by, tbSize, tbColor, tbLayout } = computeTextboxLayoutForExport(tb, width, height, fontSize, letterSpacing, activeProj, measureCtx);
+            emitVectorLayoutItemsOps(ops, tbLayout.items, tbSize, tbColor, bx - 28, by - 28, 0.85, toPdfX, toPdfY, ptScale, wPt, hPt, fallbackDraws);
+            const tbPillPadX = Math.max(4, Math.round(tbSize * 0.16));
+            const tbPillH = Math.round(tbSize * 1.16);
+            for (const pl of tbLayout.pills) {
+              emitVectorPillOps(ops, (bx - 28) + pl.x - tbPillPadX, (by - 28) + pl.y - tbSize * 0.85, pl.width + tbPillPadX * 2, tbPillH, pl.color || state.previewHighlightColor, toPdfX, toPdfY, ptScale);
+            }
+          }
+
+          // 5. Optional high-DPI transparent overlay ONLY if the page contains undrawn/TTF fallback text
+          let fgRgba = null;
+          if (fallbackDraws.length > 0) {
+            const fbLayer = await renderFallbackLayerImage(width, height, fallbackDraws, isTouchDevice() ? 3 : 3.5);
+            if (fbLayer) {
+              fgRgba = await extractPdfRgbaXObject(fbLayer.cv);
+              ops.push(`q ${pdfNum(wPt)} 0 0 ${pdfNum(hPt)} 0 0 cm /Fg0 Do Q`);
+            }
+          }
+
+          pageSpecs.push({ wPt, hPt, opsStr: ops.join('\n'), fgRgba });
+        }
+        return await buildVectorPdfFromSpecs(pageSpecs);
+      }
+
+      async function buildVectorPdfForImportedPdf(pages, mainEl, activeProj, fontSize, letterSpacing, onPageProgress) {
+        const measureCv = document.createElement('canvas');
+        const measureCtx = measureCv.getContext('2d');
+
+        // Path A: Native PDF preservation via pdf-lib (original PDF stays 100% vector + LineLux handwriting injected as pure PDF vector paths!)
+        if (loadedPdfBytes && window.PDFLib && window.PDFLib.PDFDocument) {
+          try {
+            const { PDFDocument, PDFName, PDFNumber } = window.PDFLib;
+            const srcPdf = await PDFDocument.load(loadedPdfBytes, { ignoreEncryption: true });
+            const outPdf = await PDFDocument.create();
+            const zeroIndices = pages.map(p => p - 1).filter(idx => idx >= 0 && idx < srcPdf.getPageCount());
+            const copiedPages = await outPdf.copyPages(srcPdf, zeroIndices);
+            const gsHlRef = outPdf.context.register(outPdf.context.obj({
+              Type: 'ExtGState',
+              BM: PDFName.of('Multiply'),
+              ca: PDFNumber.of(0.56),
+              CA: PDFNumber.of(0.56)
+            }));
+
+            for (let i = 0; i < copiedPages.length; i++) {
+              const p = pages[i];
+              if (typeof onPageProgress === 'function') onPageProgress(p);
+              const page = copiedPages[i];
+              outPdf.addPage(page);
+              const pageBoxes = (state.textboxes || []).filter(tb => (tb.page || 1) === p && Boolean((tb.text && tb.text.trim()) || (tb.html && tb.html.replace(/<[^>]*>/g, '').trim())));
+              if (pageBoxes.length === 0) continue;
+
+              const box = page.getCropBox() || page.getMediaBox();
+              const rot = (((page.getRotation && page.getRotation().angle) || 0) % 360 + 360) % 360;
+              const visW = (rot === 90 || rot === 270) ? box.height : box.width;
+              const visH = (rot === 90 || rot === 270) ? box.width : box.height;
+
+              const stageCv = mainEl ? mainEl.querySelector(`[data-pdf-canvas="${p}"]`) : null;
+              let cssW = stageCv ? parseFloat(stageCv.style.width) : 0;
+              let cssH = stageCv ? parseFloat(stageCv.style.height) : 0;
+              if (!cssW || !cssH) {
+                cssW = 794;
+                cssH = Math.round(cssW * (visH / Math.max(1, visW)));
+              }
+              const sx = visW / cssW;
+              const sy = visH / cssH;
+              const ptScale = (sx + sy) * 0.5;
+              const toPdfX = (x) => x * sx;
+              const toPdfY = (y) => visH - y * sy;
+
+              const ops = ['q'];
+              if (rot === 90) ops.push(`0 1 -1 0 ${pdfNum(box.x + box.width)} ${pdfNum(box.y)} cm`);
+              else if (rot === 180) ops.push(`-1 0 0 -1 ${pdfNum(box.x + box.width)} ${pdfNum(box.y + box.height)} cm`);
+              else if (rot === 270) ops.push(`0 -1 1 0 ${pdfNum(box.x)} ${pdfNum(box.y + box.height)} cm`);
+              else if (box.x !== 0 || box.y !== 0) ops.push(`1 0 0 1 ${pdfNum(box.x)} ${pdfNum(box.y)} cm`);
+
+              const fallbackDraws = [];
+              for (const tb of pageBoxes) {
+                const { bx, by, tbSize, tbColor, tbLayout } = computeTextboxLayoutForExport(tb, cssW, cssH, fontSize, letterSpacing, activeProj, measureCtx);
+                emitVectorLayoutItemsOps(ops, tbLayout.items, tbSize, tbColor, bx - 28, by - 28, 0.85, toPdfX, toPdfY, ptScale, visW, visH, fallbackDraws);
+                const tbPillPadX = Math.max(4, Math.round(tbSize * 0.16));
+                const tbPillH = Math.round(tbSize * 1.16);
+                for (const pl of tbLayout.pills) {
+                  emitVectorPillOps(ops, (bx - 28) + pl.x - tbPillPadX, (by - 28) + pl.y - tbSize * 0.85, pl.width + tbPillPadX * 2, tbPillH, pl.color || state.previewHighlightColor, toPdfX, toPdfY, ptScale);
+                }
+              }
+
+              // Register ExtGState /GS_HL on this page
+              page.node.normalize();
+              const res = page.node.Resources();
+              let extGs = res.get(PDFName.of('ExtGState'));
+              if (extGs && typeof extGs.lookup === 'function') extGs = outPdf.context.lookup(extGs);
+              if (!extGs || typeof extGs.set !== 'function') {
+                extGs = outPdf.context.obj({});
+                res.set(PDFName.of('ExtGState'), extGs);
+              }
+              extGs.set(PDFName.of('GS_HL'), gsHlRef);
+
+              // Optional high-DPI fallback PNG if any textbox has undrawn/TTF chars
+              if (fallbackDraws.length > 0) {
+                const fbLayer = await renderFallbackLayerImage(cssW, cssH, fallbackDraws, isTouchDevice() ? 3 : 3.5);
+                if (fbLayer) {
+                  const fbBlob = await canvasToBlobSafe(fbLayer.cv, 'image/png');
+                  const fbImg = await outPdf.embedPng(new Uint8Array(await fbBlob.arrayBuffer()));
+                  const imgKey = PDFName.of('LL_FB0');
+                  let xObj = res.get(PDFName.of('XObject'));
+                  if (xObj && typeof xObj.lookup === 'function') xObj = outPdf.context.lookup(xObj);
+                  if (!xObj || typeof xObj.set !== 'function') {
+                    xObj = outPdf.context.obj({});
+                    res.set(PDFName.of('XObject'), xObj);
+                  }
+                  xObj.set(imgKey, fbImg.ref);
+                  ops.push(`q ${pdfNum(visW)} 0 0 ${pdfNum(visH)} 0 0 cm /LL_FB0 Do Q`);
+                }
+              }
+
+              ops.push('Q');
+              const startWrap = outPdf.context.register(outPdf.context.flateStream('q\n'));
+              const endWrap = outPdf.context.register(outPdf.context.flateStream('\nQ\n'));
+              page.node.wrapContentStreams(startWrap, endWrap);
+              const overlayRef = outPdf.context.register(outPdf.context.flateStream(ops.join('\n')));
+              page.node.addContentStream(overlayRef);
+            }
+
+            const savedBytes = await outPdf.save();
+            return new Blob([savedBytes], { type: 'application/pdf' });
+          } catch (pdfLibErr) {
+            console.warn('pdf-lib native vector merge fell back to pure-JS vector builder:', pdfLibErr);
+          }
+        }
+
+        // Path B (Fallback): High-DPI rendered PDF background + 100% pure-JS vector handwriting & highlights on top
+        const pageSpecs = [];
+        const bgScale = isTouchDevice() ? 2.6 : 3.4;
+        for (const p of pages) {
+          if (typeof onPageProgress === 'function') onPageProgress(p);
+          const bgCv = await renderPdfPageToCanvas(p, bgScale);
+          if (!bgCv) continue;
+          const stageCv = mainEl ? mainEl.querySelector(`[data-pdf-canvas="${p}"]`) : null;
+          const cssW = (stageCv && parseFloat(stageCv.style.width)) || 794;
+          const cssH = (stageCv && parseFloat(stageCv.style.height)) || Math.round(cssW * (bgCv.height / Math.max(1, bgCv.width)));
+          const bgPage = await canvasToPdfPage(bgCv, cssW, cssH);
+          const wPt = bgPage.wPt, hPt = bgPage.hPt;
+          const toPdfX = (x) => x * 0.75;
+          const toPdfY = (y) => hPt - y * 0.75;
+          const ptScale = 0.75;
+          const ops = [`q ${pdfNum(wPt)} 0 0 ${pdfNum(hPt)} 0 0 cm /Bg0 Do Q`];
+          const fallbackDraws = [];
+
+          const pageBoxes = (state.textboxes || []).filter(tb => (tb.page || 1) === p && Boolean((tb.text && tb.text.trim()) || (tb.html && tb.html.replace(/<[^>]*>/g, '').trim())));
+          for (const tb of pageBoxes) {
+            const { bx, by, tbSize, tbColor, tbLayout } = computeTextboxLayoutForExport(tb, cssW, cssH, fontSize, letterSpacing, activeProj, measureCtx);
+            emitVectorLayoutItemsOps(ops, tbLayout.items, tbSize, tbColor, bx - 28, by - 28, 0.85, toPdfX, toPdfY, ptScale, wPt, hPt, fallbackDraws);
+            const tbPillPadX = Math.max(4, Math.round(tbSize * 0.16));
+            const tbPillH = Math.round(tbSize * 1.16);
+            for (const pl of tbLayout.pills) {
+              emitVectorPillOps(ops, (bx - 28) + pl.x - tbPillPadX, (by - 28) + pl.y - tbSize * 0.85, pl.width + tbPillPadX * 2, tbPillH, pl.color || state.previewHighlightColor, toPdfX, toPdfY, ptScale);
+            }
+          }
+
+          let fgRgba = null;
+          if (fallbackDraws.length > 0) {
+            const fbLayer = await renderFallbackLayerImage(cssW, cssH, fallbackDraws, isTouchDevice() ? 3 : 3.5);
+            if (fbLayer) {
+              fgRgba = await extractPdfRgbaXObject(fbLayer.cv);
+              ops.push(`q ${pdfNum(wPt)} 0 0 ${pdfNum(hPt)} 0 0 cm /Fg0 Do Q`);
+            }
+          }
+          pageSpecs.push({ wPt, hPt, opsStr: ops.join('\n'), bgJpeg: { bytes: bgPage.bytes, pxW: bgPage.pxW, pxH: bgPage.pxH }, fgRgba });
+        }
+        return await buildVectorPdfFromSpecs(pageSpecs);
       }
 
       // Touch devices (iPad): open the system share sheet → "Save Image" goes straight to Photos, "Save to Files" for PDF.
@@ -10062,6 +10939,8 @@
               type: 'paper',
               previewHtml: state.previewHtml || '',
               previewSize: state.previewSize || 22,
+              previewLineHeight: state.previewLineHeight || 1.8,
+              previewAlign: state.previewAlign || 'left',
               textboxes: JSON.parse(JSON.stringify(state.textboxes || [])),
               a4PreviewMode: Boolean(state.a4PreviewMode),
               pdfName: '',
@@ -10091,6 +10970,8 @@
           type: 'paper',
           previewHtml: '',
           previewSize: state.previewSize || 22,
+          previewLineHeight: state.previewLineHeight || 1.8,
+          previewAlign: 'left',
           textboxes: [],
           a4PreviewMode: false,
           paperStyle: state.paperStyle || 'blank',
@@ -10106,6 +10987,7 @@
         state.openDocIds = [...(state.openDocIds || []), doc.id];
         state.activeDocumentId = doc.id;
         state.previewHtml = '';
+        state.previewAlign = 'left';
         state.textboxes = [];
         state.a4PreviewMode = false;
         studioUndoStack = []; studioRedoStack = []; lastHistorySnapKey = '';
@@ -10258,6 +11140,8 @@
         if (!state.openDocIds.includes(doc.id)) state.openDocIds.push(doc.id);
         state.previewHtml = doc.previewHtml || '';
         state.previewSize = doc.previewSize || 22;
+        state.previewLineHeight = Math.max(1.0, Math.min(3.0, Number(doc.previewLineHeight) || 1.8));
+        state.previewAlign = (doc.previewAlign === 'center' || doc.previewAlign === 'right') ? doc.previewAlign : 'left';
         state.textboxes = JSON.parse(JSON.stringify(doc.textboxes || []));
         state.a4PreviewMode = Boolean(doc.a4PreviewMode || doc.type === 'pdf');
         state.paperStyle = doc.paperStyle || 'blank';
@@ -10326,6 +11210,8 @@
           doc.pdfBytes = loadedPdfBytes;
         }
         doc.previewSize = state.previewSize;
+        doc.previewLineHeight = state.previewLineHeight || 1.8;
+        doc.previewAlign = state.previewAlign || 'left';
         doc.textboxes = JSON.parse(JSON.stringify((state.textboxes || []).map(cleanTextboxForPersist)));
         doc.a4PreviewMode = Boolean(state.a4PreviewMode);
         doc.paperStyle = state.paperStyle || 'blank';
@@ -10544,6 +11430,30 @@
                       `).join('')}
                     </div>
                   </div>
+                  <div class="relative" id="studioLineHeightWrap">
+                    <button id="studioLineHeightBtn" type="button" aria-haspopup="dialog" class="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl bg-white border border-[#E5E5EA] hover:border-[#1D1D1F] text-[#1D1D1F] text-xs font-medium transition-colors" title="${state.lang === 'th' ? 'ระยะห่างระหว่างบรรทัด' : 'Line Spacing'}">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 6h9"/><path d="M11 12h9"/><path d="M11 18h9"/><path d="M5 5v14"/><path d="M3 7l2-2 2 2"/><path d="M3 17l2 2 2-2"/></svg>
+                      <span id="studioLineHeightLabel" class="font-mono text-[11px]">${Number(state.previewLineHeight || 1.8).toFixed(2).replace(/\.00$/, '')}×</span>
+                    </button>
+                    <div id="studioLineHeightPopover" class="hidden absolute right-0 top-10 z-50 w-56 p-3 rounded-2xl glass-pop space-y-2.5">
+                      <div class="flex items-center justify-between text-[11px]">
+                        <span class="font-medium text-[#6E6E73]">${state.lang === 'th' ? 'ระยะห่างบรรทัด' : 'Line Spacing'}</span>
+                        <span id="studioLineHeightReadout" class="font-mono font-semibold text-[#1D1D1F]">${Number(state.previewLineHeight || 1.8).toFixed(2)}×</span>
+                      </div>
+                      <input id="studioLineHeightSlider" type="range" min="1.0" max="3.0" step="0.05" value="${Number(state.previewLineHeight || 1.8)}" class="w-full accent-[#1D1D1F] cursor-pointer" />
+                      <div class="grid grid-cols-4 gap-1">
+                        ${LINE_HEIGHT_PRESETS.map(lh => `
+                          <button type="button" data-studio-lh-opt="${lh}" class="py-1 rounded-lg text-[11px] font-mono border transition-colors ${Math.abs((Number(state.previewLineHeight) || 1.8) - lh) < 0.03 ? 'bg-[#1D1D1F] text-white border-[#1D1D1F] font-semibold' : 'bg-white text-[#1D1D1F] border-[#E5E5EA] hover:border-[#1D1D1F]'}">${lh}×</button>
+                        `).join('')}
+                      </div>
+                    </div>
+                  </div>
+                  <div id="studioAlignWrap" role="group" aria-label="${state.lang === 'th' ? 'การจัดวางหน้ากระดาษ' : 'Text Alignment'}" class="inline-flex items-center p-0.5 rounded-xl bg-white border border-[#E5E5EA]">
+                    ${[['left', state.lang === 'th' ? 'ชิดซ้าย' : 'Align Left', '<path d="M4 6h16"/><path d="M4 12h11"/><path d="M4 18h14"/>'], ['center', state.lang === 'th' ? 'กึ่งกลาง' : 'Align Center', '<path d="M4 6h16"/><path d="M6.5 12h11"/><path d="M5 18h14"/>'], ['right', state.lang === 'th' ? 'ชิดขวา' : 'Align Right', '<path d="M4 6h16"/><path d="M9 12h11"/><path d="M6 18h14"/>']].map(([al, lbl, paths]) => {
+                      const on = (state.previewAlign || 'left') === al;
+                      return `<button type="button" data-studio-align="${al}" aria-label="${lbl}" aria-pressed="${on}" title="${lbl}" class="w-7 h-7 flex items-center justify-center rounded-lg transition-colors ${on ? 'bg-[#1D1D1F] text-white' : 'text-[#424245] hover:text-[#1D1D1F] hover:bg-[#F5F5F7]'}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg></button>`;
+                    }).join('')}
+                  </div>
                   <button id="studioRandomSeedBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E5E5EA] hover:border-[#1D1D1F] text-[#1D1D1F] text-xs font-medium transition-colors" title="${state.lang === 'th' ? 'สุ่มลายมือใหม่ (เปลี่ยน Seed)' : 'Randomize Seed'}">
                     <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
                     <span>Random</span>
@@ -10602,6 +11512,30 @@
                     </div>
                   </div>
                   ${!loadedPdfDoc ? `
+                    <div class="relative" id="studioLineHeightWrap">
+                      <button id="studioLineHeightBtn" type="button" aria-haspopup="dialog" aria-label="${state.lang === 'th' ? 'ระยะห่างระหว่างบรรทัด' : 'Line Spacing'}" title="${state.lang === 'th' ? 'ระยะห่างระหว่างบรรทัด' : 'Line Spacing'}" class="inline-flex items-center justify-center gap-1 h-9 px-2 rounded-xl text-[#424245] hover:text-[#1D1D1F] text-xs font-medium transition-colors">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 6h9"/><path d="M11 12h9"/><path d="M11 18h9"/><path d="M5 5v14"/><path d="M3 7l2-2 2 2"/><path d="M3 17l2 2 2-2"/></svg>
+                        <span id="studioLineHeightLabel" class="font-mono text-[11px] font-semibold">${Number(state.previewLineHeight || 1.8).toFixed(2).replace(/\.00$/, '')}×</span>
+                      </button>
+                      <div id="studioLineHeightPopover" class="hidden fixed z-[95] w-56 p-3 rounded-2xl glass-pop space-y-2.5">
+                        <div class="flex items-center justify-between text-[11px]">
+                          <span class="font-medium text-[#6E6E73]">${state.lang === 'th' ? 'ระยะห่างบรรทัด' : 'Line Spacing'}</span>
+                          <span id="studioLineHeightReadout" class="font-mono font-semibold text-[#1D1D1F]">${Number(state.previewLineHeight || 1.8).toFixed(2)}×</span>
+                        </div>
+                        <input id="studioLineHeightSlider" type="range" min="1.0" max="3.0" step="0.05" value="${Number(state.previewLineHeight || 1.8)}" class="w-full accent-[#1D1D1F] cursor-pointer" />
+                        <div class="grid grid-cols-4 gap-1">
+                          ${LINE_HEIGHT_PRESETS.map(lh => `
+                            <button type="button" data-studio-lh-opt="${lh}" class="py-1 rounded-lg text-[11px] font-mono border transition-colors ${Math.abs((Number(state.previewLineHeight) || 1.8) - lh) < 0.03 ? 'bg-[#1D1D1F] text-white border-[#1D1D1F] font-semibold' : 'bg-white text-[#1D1D1F] border-[#E5E5EA] hover:border-[#1D1D1F]'}">${lh}×</button>
+                          `).join('')}
+                        </div>
+                      </div>
+                    </div>
+                    <div id="studioAlignWrap" role="group" aria-label="${state.lang === 'th' ? 'การจัดวางหน้ากระดาษ' : 'Page Alignment'}" class="inline-flex items-center p-0.5 rounded-xl border border-[#E5E5EA]">
+                      ${[['left', state.lang === 'th' ? 'ชิดซ้าย' : 'Align Left', '<path d="M4 6h16"/><path d="M4 12h11"/><path d="M4 18h14"/>'], ['center', state.lang === 'th' ? 'กึ่งกลาง' : 'Align Center', '<path d="M4 6h16"/><path d="M6.5 12h11"/><path d="M5 18h14"/>'], ['right', state.lang === 'th' ? 'ชิดขวา' : 'Align Right', '<path d="M4 6h16"/><path d="M9 12h11"/><path d="M6 18h14"/>']].map(([al, lbl, paths]) => {
+                        const on = (state.previewAlign || 'left') === al;
+                        return `<button type="button" data-studio-align="${al}" aria-label="${lbl}" aria-pressed="${on}" title="${lbl}" class="w-7 h-8 flex items-center justify-center rounded-[9px] transition-colors ${on ? 'bg-[#1D1D1F] text-white' : 'text-[#424245] hover:text-[#1D1D1F] hover:bg-[#F5F5F7]'}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg></button>`;
+                      }).join('')}
+                    </div>
                     <span class="hidden sm:block w-px h-5 bg-[#E5E5EA] mx-0.5"></span>
                     <div class="relative" id="paperStyleWrap">
                       <button id="paperStylePopBtn" type="button" aria-haspopup="dialog" aria-label="${state.lang === 'th' ? 'เลือกกระดาษ' : 'Paper'}" class="inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-xl text-[#424245] hover:text-[#1D1D1F] text-xs font-medium transition-colors" title="${state.lang === 'th' ? 'เปลี่ยนลายกระดาษ' : 'Paper Template'}">
@@ -10677,6 +11611,11 @@
                     <div class="h-4 w-px bg-[#E5E5EA] mx-1"></div>` : ''}
                     <button id="fmtBulletBtn" type="button" aria-label="Bullet list" class="p-1.5 ${isGuest ? '' : 'p-2.5'} rounded-lg hover:bg-[#F2F2F7]" title="Bullet List"><i data-lucide="list" class="w-4 h-4"></i></button>
                     <button id="fmtNumberBtn" type="button" aria-label="Numbered list" class="p-1.5 ${isGuest ? '' : 'p-2.5'} rounded-lg hover:bg-[#F2F2F7]" title="Numbered List"><i data-lucide="list-ordered" class="w-4 h-4"></i></button>
+                    <div class="h-4 w-px bg-[#E5E5EA] mx-1"></div>
+                    ${[['left', state.lang === 'th' ? 'ย่อหน้าชิดซ้าย' : 'Paragraph Left', '<path d="M4 6h16"/><path d="M4 12h11"/><path d="M4 18h14"/>'], ['center', state.lang === 'th' ? 'ย่อหน้ากึ่งกลาง' : 'Paragraph Center', '<path d="M4 6h16"/><path d="M6.5 12h11"/><path d="M5 18h14"/>'], ['right', state.lang === 'th' ? 'ย่อหน้าชิดขวา' : 'Paragraph Right', '<path d="M4 6h16"/><path d="M9 12h11"/><path d="M6 18h14"/>']].map(([al, lbl, paths]) => {
+                      const on = (state.previewAlign || 'left') === al;
+                      return `<button type="button" data-editor-align="${al}" aria-label="${lbl}" aria-pressed="${on}" title="${lbl}" class="p-1.5 ${isGuest ? '' : 'p-2'} rounded-lg transition-colors ${on ? 'bg-[#1D1D1F] text-white' : 'text-[#424245] hover:bg-[#F2F2F7] hover:text-[#1D1D1F]'}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg></button>`;
+                    }).join('')}
                   </div>
 
                   <!-- Split Color & Highlight Controls (1-click uses last color, chevron opens palette) -->
@@ -11983,7 +12922,7 @@ ${isGuest ? `
             const measureCanvas = document.createElement('canvas');
             const measureCtx = measureCanvas.getContext('2d');
             const a4W = a4Dims().w;   // always the real sheet width: on-screen pages = exported pages
-            cachedA4Layout = computePreviewLayout(richLines, getActiveProject(), state.variation, state.previewSize, state.previewLineHeight, state.previewSpacing, state.guides, a4W, null, measureCtx, true, state.paperStyle || 'blank');
+            cachedA4Layout = computePreviewLayout(richLines, getActiveProject(), state.variation, state.previewSize, state.previewLineHeight, state.previewSpacing, state.guides, a4W, null, measureCtx, true, state.paperStyle || 'blank', state.previewAlign || 'left');
             const maxTbPage = (state.textboxes || []).reduce((m, tb) => Math.max(m, tb.page || 1), 1);
             cachedA4PageCount = Math.max(1, cachedA4Layout.pageCount || 1, maxTbPage);
             if (stack.querySelectorAll('[data-a4-page-stage]').length !== cachedA4PageCount) {
@@ -12002,7 +12941,7 @@ ${isGuest ? `
               const typing = Boolean(window.__llTypingRender);
               const tbSel = (typeof selectedTextboxId !== 'undefined' ? selectedTextboxId : '') + '/' + (typeof activeEditingTextboxId !== 'undefined' ? activeEditingTextboxId : '');
               const glob = JSON.stringify([window.devicePixelRatio || 1, typeof pdfZoom !== 'undefined' ? pdfZoom : 1, state.paperStyle, state.guides, state.previewSize,
-                state.previewLineHeight, state.previewSpacing, state.variation, state.a4PreviewMode, tbSel, a4W]);
+                state.previewLineHeight, state.previewAlign, state.previewSpacing, state.variation, state.a4PreviewMode, tbSel, a4W]);
               const byPage = (arr) => { const m = new Map(); (arr || []).forEach((it, i) => { const pg = it.page || 1; if (!m.has(pg)) m.set(pg, { first: i, list: [] }); m.get(pg).list.push(it); }); return m; };
               const itemsBy = byPage(cachedA4Layout.items), pillsBy = byPage(cachedA4Layout.pills), marksBy = byPage(cachedA4Layout.markers);
               const tbsBy = byPage(state.textboxes);
@@ -12146,6 +13085,8 @@ ${isGuest ? `
         const makeSnapshot = () => ({
           previewHtml: editorEl.innerHTML,
           previewSize: state.previewSize,
+          previewLineHeight: state.previewLineHeight || 1.8,
+          previewAlign: state.previewAlign || 'left',
           textboxes: JSON.parse(JSON.stringify(state.textboxes || []))
         });
         const updateUndoUi = () => {
@@ -12167,36 +13108,36 @@ ${isGuest ? `
         } else {
           updateUndoUi();
         }
+        const applySnapshotToStudio = (snap) => {
+          state.previewHtml = snap.previewHtml;
+          state.previewSize = snap.previewSize;
+          if (Number.isFinite(Number(snap.previewLineHeight))) state.previewLineHeight = Number(snap.previewLineHeight);
+          if (snap.previewAlign === 'left' || snap.previewAlign === 'center' || snap.previewAlign === 'right') state.previewAlign = snap.previewAlign;
+          state.textboxes = JSON.parse(JSON.stringify(snap.textboxes || []));
+          editorEl.innerHTML = snap.previewHtml;
+          editorEl.style.textAlign = state.previewAlign || 'left';
+          const szInp = document.getElementById('studioSizeInput');
+          if (szInp) szInp.value = String(state.previewSize);
+          if (typeof syncLineHeightUi === 'function') syncLineHeightUi();
+          if (typeof syncAlignUi === 'function') syncAlignUi();
+          saveState(false);
+          syncRender();
+          updateUndoUi();
+        };
         const performUndo = () => {
           if (studioUndoStack.length <= 1) return;
           const current = studioUndoStack.pop();
           studioRedoStack.push(current);
           const prev = studioUndoStack[studioUndoStack.length - 1];
           lastHistorySnapKey = JSON.stringify(prev);
-          state.previewHtml = prev.previewHtml;
-          state.previewSize = prev.previewSize;
-          state.textboxes = JSON.parse(JSON.stringify(prev.textboxes || []));
-          editorEl.innerHTML = prev.previewHtml;
-          const szInp = document.getElementById('studioSizeInput');
-          if (szInp) szInp.value = String(state.previewSize);
-          saveState(false);
-          syncRender();
-          updateUndoUi();
+          applySnapshotToStudio(prev);
         };
         const performRedo = () => {
           if (studioRedoStack.length === 0) return;
           const next = studioRedoStack.pop();
           studioUndoStack.push(next);
           lastHistorySnapKey = JSON.stringify(next);
-          state.previewHtml = next.previewHtml;
-          state.previewSize = next.previewSize;
-          state.textboxes = JSON.parse(JSON.stringify(next.textboxes || []));
-          editorEl.innerHTML = next.previewHtml;
-          const szInp = document.getElementById('studioSizeInput');
-          if (szInp) szInp.value = String(state.previewSize);
-          saveState(false);
-          syncRender();
-          updateUndoUi();
+          applySnapshotToStudio(next);
         };
 
         let histDebounce = null;
@@ -12398,18 +13339,123 @@ ${isGuest ? `
           }
         });
 
+        // Apply initial page alignment on left editor
+        if (editorEl) editorEl.style.textAlign = state.previewAlign || 'left';
+
+        const getActiveEditorRange = () => {
+          if (!editorEl) return null;
+          const sel = window.getSelection();
+          if (sel && sel.rangeCount > 0) {
+            const r = sel.getRangeAt(0);
+            if (editorEl.contains(r.commonAncestorContainer)) return r;
+          }
+          if (savedEditorRange && editorEl.contains(savedEditorRange.commonAncestorContainer)) {
+            return savedEditorRange;
+          }
+          return null;
+        };
+
+        const getSelectedFontSizeInEditor = (rangeOverride = null) => {
+          const r = rangeOverride || getActiveEditorRange();
+          if (!r || !editorEl || !editorEl.contains(r.commonAncestorContainer)) return state.previewSize || 22;
+          const startEl = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
+          const ancSpan = startEl && startEl.closest ? startEl.closest('span[data-font-size]') : null;
+          if (ancSpan && editorEl.contains(ancSpan)) {
+            const n = Number(ancSpan.getAttribute('data-font-size'));
+            if (Number.isFinite(n) && n >= 10 && n <= 100) return n;
+          }
+          if (!r.collapsed) {
+            try {
+              const frag = r.cloneContents();
+              const inner = frag.querySelector('span[data-font-size]');
+              if (inner) {
+                const n = Number(inner.getAttribute('data-font-size'));
+                if (Number.isFinite(n) && n >= 10 && n <= 100) return n;
+              }
+            } catch (_) {}
+          }
+          return state.previewSize || 22;
+        };
+
+        // Safe per-text-node font-size wrapper (works cleanly across multi-line / multi-block selections without breaking <div>/<p>/<li>)
+        const applySelectionFontSizeToRange = (range, clamped) => {
+          if (!range || range.collapsed || !editorEl || !editorEl.contains(range.commonAncestorContainer)) return false;
+          const baseSz = Math.max(10, Number(state.previewSize) || 22);
+          const editorVisualPx = Math.max(11, Math.min(26, Math.round(14 * (clamped / baseSz))));
+          const textNodes = [];
+          const walker = document.createTreeWalker(editorEl, NodeFilter.SHOW_TEXT, null);
+          let curNode;
+          while ((curNode = walker.nextNode())) {
+            if (!curNode.nodeValue || curNode.nodeValue.length === 0) continue;
+            try {
+              if (range.intersectsNode(curNode)) textNodes.push(curNode);
+            } catch (_) {}
+          }
+          if (!textNodes.length) return false;
+
+          const startCont = range.startContainer;
+          const startOff = range.startOffset;
+          const endCont = range.endContainer;
+          const endOff = range.endOffset;
+          const wrappedNodes = [];
+
+          for (const tn of textNodes) {
+            let target = tn;
+            let s = (tn === startCont) ? startOff : 0;
+            let e = (tn === endCont) ? endOff : tn.nodeValue.length;
+            if (s >= e) continue;
+            if (e < target.nodeValue.length) target.splitText(e);
+            if (s > 0) target = target.splitText(s);
+            if (!target.nodeValue) continue;
+            const parent = target.parentNode;
+            if (parent && parent.nodeType === 1 && parent.tagName === 'SPAN' && parent.hasAttribute('data-font-size') && parent.childNodes.length === 1) {
+              parent.setAttribute('data-font-size', String(clamped));
+              parent.style.fontSize = editorVisualPx + 'px';
+              wrappedNodes.push(parent);
+            } else if (parent) {
+              const span = document.createElement('span');
+              span.setAttribute('data-font-size', String(clamped));
+              span.style.fontSize = editorVisualPx + 'px';
+              parent.insertBefore(span, target);
+              span.appendChild(target);
+              wrappedNodes.push(span);
+            }
+          }
+          if (!wrappedNodes.length) return false;
+          const sel = window.getSelection();
+          const nr = document.createRange();
+          nr.setStartBefore(wrappedNodes[0]);
+          nr.setEndAfter(wrappedNodes[wrappedNodes.length - 1]);
+          if (sel) {
+            sel.removeAllRanges();
+            sel.addRange(nr);
+          }
+          savedEditorRange = nr.cloneRange();
+          return true;
+        };
+
         // Standalone Font Size Stepper (10 - 100px)
         const getCurrentStudioTargetSize = () => {
           const activeTb = getActiveOrSelectedTb();
           if (activeTb) return getEffectiveTbSize(activeTb);
+          const r = getActiveEditorRange();
+          if (r && !r.collapsed) return getSelectedFontSizeInEditor(r);
           return state.previewSize || 22;
         };
 
-        const applyStudioFontSize = (nextSize) => {
+        const syncStudioSizeInputUi = () => {
+          const curSz = getCurrentStudioTargetSize();
+          const szInp = document.getElementById('studioSizeInput');
+          if (szInp && document.activeElement !== szInp) szInp.value = String(curSz);
+          const popVal = document.getElementById('popSizeVal');
+          if (popVal) popVal.textContent = String(curSz);
+        };
+
+        const applyStudioFontSize = (nextSize, opts = {}) => {
           const baseCur = getCurrentStudioTargetSize();
           const clamped = Math.max(10, Math.min(100, Math.round(Number(nextSize) || baseCur)));
           const activeTb = getActiveOrSelectedTb();
-          if (activeTb) {
+          if (activeTb && !opts.forceSelectionOnly) {
             applySizeToTextboxById(activeTb.id, clamped);
             return;
           }
@@ -12417,25 +13463,17 @@ ${isGuest ? `
           if (range && !range.collapsed && editorEl && editorEl.contains(range.commonAncestorContainer)) {
             const fullTextLen = (editorEl.textContent || '').trim().length;
             const selTextLen = range.toString().trim().length;
-            if (selTextLen > 0 && selTextLen < fullTextLen) {
+            if (selTextLen > 0 && (opts.forceSelectionOnly || selTextLen < fullTextLen)) {
               pushHistorySnapshot();
-              const frag = range.extractContents();
-              frag.querySelectorAll('span[data-font-size]').forEach(unwrapNode);
-              const span = document.createElement('span');
-              span.setAttribute('data-font-size', String(clamped));
-              span.appendChild(frag);
-              range.insertNode(span);
-              const sel = window.getSelection();
-              const nr = document.createRange();
-              nr.selectNodeContents(span);
-              sel.removeAllRanges();
-              sel.addRange(nr);
-              savedEditorRange = nr.cloneRange();
-              const szInp = document.getElementById('studioSizeInput');
-              if (szInp) szInp.value = String(clamped);
-              saveEditorHtml();
-              pushHistorySnapshot();
-              return;
+              if (applySelectionFontSizeToRange(range, clamped)) {
+                const szInp = document.getElementById('studioSizeInput');
+                if (szInp) szInp.value = String(clamped);
+                const popVal = document.getElementById('popSizeVal');
+                if (popVal) popVal.textContent = String(clamped);
+                saveEditorHtml();
+                pushHistorySnapshot();
+                return;
+              }
             }
           }
           pushHistorySnapshot();
@@ -12443,6 +13481,8 @@ ${isGuest ? `
           state.previewSize = clamped;
           const szInp = document.getElementById('studioSizeInput');
           if (szInp) szInp.value = String(clamped);
+          const popVal = document.getElementById('popSizeVal');
+          if (popVal) popVal.textContent = String(clamped);
           saveEditorHtml();
           saveState(false);
           syncRender();
@@ -12455,33 +13495,36 @@ ${isGuest ? `
         const szDropTrigger = document.getElementById('studioSizeDropTrigger');
         const syncSizeDropActive = () => {
           if (!szDrop) return;
+          const activeSz = getCurrentStudioTargetSize();
           szDrop.querySelectorAll('[data-studio-size-opt]').forEach(opt => {
             const v = Number(opt.getAttribute('data-studio-size-opt'));
-            const isSel = v === state.previewSize;
+            const isSel = v === activeSz;
             opt.className = `w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-mono transition-colors ${isSel ? 'bg-[#1D1D1F] text-white font-semibold' : 'text-[#1D1D1F] hover:bg-[#F5F5F7]'}`;
             opt.innerHTML = `<span>${v}px</span>${isSel ? '<span class="text-[10px]">✓</span>' : ''}`;
           });
         };
         if (szDecBtn) {
-          szDecBtn.addEventListener('mousedown', (e) => { e.preventDefault(); lastTbUiInteractionAt = Date.now(); });
+          szDecBtn.addEventListener('mousedown', (e) => { e.preventDefault(); captureEditorSelection(); lastTbUiInteractionAt = Date.now(); });
           szDecBtn.addEventListener('click', () => { applyStudioFontSize(getCurrentStudioTargetSize() - 2); syncSizeDropActive(); });
         }
         if (szIncBtn) {
-          szIncBtn.addEventListener('mousedown', (e) => { e.preventDefault(); lastTbUiInteractionAt = Date.now(); });
+          szIncBtn.addEventListener('mousedown', (e) => { e.preventDefault(); captureEditorSelection(); lastTbUiInteractionAt = Date.now(); });
           szIncBtn.addEventListener('click', () => { applyStudioFontSize(getCurrentStudioTargetSize() + 2); syncSizeDropActive(); });
         }
         if (szInput) {
-          szInput.addEventListener('click', (e) => { e.stopPropagation(); if (szDrop) { szDrop.classList.remove('hidden'); if (!isGuest) placeFloating(document.getElementById('studioSizeWrap'), szDrop); } });
-          szInput.addEventListener('focus', () => { if (szDrop) { szDrop.classList.remove('hidden'); if (!isGuest) placeFloating(document.getElementById('studioSizeWrap'), szDrop); } });
+          szInput.addEventListener('mousedown', () => { captureEditorSelection(); lastTbUiInteractionAt = Date.now(); });
+          szInput.addEventListener('click', (e) => { e.stopPropagation(); syncSizeDropActive(); if (szDrop) { szDrop.classList.remove('hidden'); if (!isGuest) placeFloating(document.getElementById('studioSizeWrap'), szDrop); } });
+          szInput.addEventListener('focus', () => { syncSizeDropActive(); if (szDrop) { szDrop.classList.remove('hidden'); if (!isGuest) placeFloating(document.getElementById('studioSizeWrap'), szDrop); } });
           szInput.addEventListener('change', () => { applyStudioFontSize(szInput.value); syncSizeDropActive(); if (szDrop) szDrop.classList.add('hidden'); });
           szInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { applyStudioFontSize(szInput.value); syncSizeDropActive(); if (szDrop) szDrop.classList.add('hidden'); szInput.blur(); } });
         }
         if (szDropTrigger) {
-          szDropTrigger.addEventListener('click', (e) => { e.stopPropagation(); if (szDrop) { szDrop.classList.toggle('hidden'); if (!isGuest && !szDrop.classList.contains('hidden')) placeFloating(document.getElementById('studioSizeWrap'), szDrop); } });
+          szDropTrigger.addEventListener('mousedown', (e) => { e.preventDefault(); captureEditorSelection(); lastTbUiInteractionAt = Date.now(); });
+          szDropTrigger.addEventListener('click', (e) => { e.stopPropagation(); syncSizeDropActive(); if (szDrop) { szDrop.classList.toggle('hidden'); if (!isGuest && !szDrop.classList.contains('hidden')) placeFloating(document.getElementById('studioSizeWrap'), szDrop); } });
         }
         if (szDrop) {
           szDrop.querySelectorAll('[data-studio-size-opt]').forEach(opt => {
-            opt.addEventListener('mousedown', (e) => { e.preventDefault(); lastTbUiInteractionAt = Date.now(); });
+            opt.addEventListener('mousedown', (e) => { e.preventDefault(); captureEditorSelection(); lastTbUiInteractionAt = Date.now(); });
             opt.addEventListener('click', (e) => {
               e.stopPropagation();
               applyStudioFontSize(Number(opt.getAttribute('data-studio-size-opt')));
@@ -12490,6 +13533,166 @@ ${isGuest ? `
             });
           });
         }
+
+        // Line Spacing Control (1.0× - 3.0×)
+        const lhBtn = document.getElementById('studioLineHeightBtn');
+        const lhPop = document.getElementById('studioLineHeightPopover');
+        const lhSlider = document.getElementById('studioLineHeightSlider');
+        const syncLineHeightUi = () => {
+          const val = Math.max(1.0, Math.min(3.0, Number(state.previewLineHeight) || 1.8));
+          const lbl = document.getElementById('studioLineHeightLabel');
+          if (lbl) lbl.textContent = `${val.toFixed(2).replace(/\.00$/, '')}×`;
+          const ro = document.getElementById('studioLineHeightReadout');
+          if (ro) ro.textContent = `${val.toFixed(2)}×`;
+          if (lhSlider && Math.abs(Number(lhSlider.value) - val) > 0.005) lhSlider.value = String(val);
+          if (lhPop) {
+            lhPop.querySelectorAll('[data-studio-lh-opt]').forEach(btn => {
+              const optVal = Number(btn.getAttribute('data-studio-lh-opt'));
+              const on = Math.abs(optVal - val) < 0.03;
+              btn.className = `py-1 rounded-lg text-[11px] font-mono border transition-colors ${on ? 'bg-[#1D1D1F] text-white border-[#1D1D1F] font-semibold' : 'bg-white text-[#1D1D1F] border-[#E5E5EA] hover:border-[#1D1D1F]'}`;
+            });
+          }
+        };
+        const applyStudioLineHeight = (nextLh, pushSnap = true) => {
+          const clamped = Math.max(1.0, Math.min(3.0, Math.round((Number(nextLh) || 1.8) * 20) / 20));
+          if (pushSnap) pushHistorySnapshot();
+          state.previewLineHeight = clamped;
+          syncLineHeightUi();
+          saveState(false);
+          syncRender();
+          if (pushSnap) pushHistorySnapshot();
+        };
+        if (lhBtn && lhPop) {
+          lhBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            syncLineHeightUi();
+            lhPop.classList.toggle('hidden');
+            if (!isGuest && !lhPop.classList.contains('hidden')) placeFloating(document.getElementById('studioLineHeightWrap') || lhBtn, lhPop);
+          });
+          lhPop.addEventListener('click', (e) => e.stopPropagation());
+          lhPop.querySelectorAll('[data-studio-lh-opt]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              applyStudioLineHeight(Number(btn.getAttribute('data-studio-lh-opt')), true);
+            });
+          });
+        }
+        if (lhSlider) {
+          lhSlider.addEventListener('pointerdown', () => pushHistorySnapshot());
+          lhSlider.addEventListener('input', () => applyStudioLineHeight(Number(lhSlider.value), false));
+          lhSlider.addEventListener('change', () => { applyStudioLineHeight(Number(lhSlider.value), false); pushHistorySnapshot(); });
+        }
+
+        // Page & Paragraph Alignment Control (left / center / right)
+        const getCurrentAlignForUi = () => {
+          const activeTb = getActiveOrSelectedTb();
+          if (activeTb) return activeTb.align || 'left';
+          const r = getActiveEditorRange();
+          if (r && editorEl && editorEl.contains(r.startContainer)) {
+            let cur = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
+            while (cur && cur !== editorEl) {
+              if (['DIV', 'P', 'LI'].includes(cur.tagName)) {
+                const a = cur.getAttribute('data-align') || (cur.style && cur.style.textAlign);
+                if (a === 'left' || a === 'center' || a === 'right') return a;
+                break;
+              }
+              cur = cur.parentElement;
+            }
+          }
+          return state.previewAlign || 'left';
+        };
+        const syncAlignUi = () => {
+          const cur = getCurrentAlignForUi();
+          document.querySelectorAll('[data-studio-align]').forEach(btn => {
+            const on = btn.getAttribute('data-studio-align') === cur;
+            btn.setAttribute('aria-pressed', String(on));
+            btn.className = `${isGuest ? 'w-7 h-7 rounded-lg' : 'w-7 h-8 rounded-[9px]'} flex items-center justify-center transition-colors ${on ? 'bg-[#1D1D1F] text-white' : 'text-[#424245] hover:text-[#1D1D1F] hover:bg-[#F5F5F7]'}`;
+          });
+          document.querySelectorAll('[data-editor-align]').forEach(btn => {
+            const on = btn.getAttribute('data-editor-align') === cur;
+            btn.setAttribute('aria-pressed', String(on));
+            btn.className = `p-1.5 ${isGuest ? '' : 'p-2'} rounded-lg transition-colors ${on ? 'bg-[#1D1D1F] text-white' : 'text-[#424245] hover:bg-[#F2F2F7] hover:text-[#1D1D1F]'}`;
+          });
+        };
+        const applyParagraphAlignInEditor = (align) => {
+          if (!editorEl) return false;
+          const r = restoreEditorSelection();
+          if (!r || !editorEl.contains(r.commonAncestorContainer)) return false;
+          const blocks = new Set();
+          const findBlock = (node) => {
+            let cur = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
+            while (cur && cur !== editorEl) {
+              if (['DIV', 'P', 'LI'].includes(cur.tagName)) return cur;
+              cur = cur.parentElement;
+            }
+            return null;
+          };
+          const bStart = findBlock(r.startContainer);
+          const bEnd = findBlock(r.endContainer);
+          if (bStart) blocks.add(bStart);
+          if (bEnd) blocks.add(bEnd);
+          editorEl.querySelectorAll('div, p, li').forEach(el => {
+            try { if (r.intersectsNode(el)) blocks.add(el); } catch (_) {}
+          });
+          if (blocks.size === 0) {
+            // Editor has bare inline/text nodes at root -> wrap into a single <div> block
+            const div = document.createElement('div');
+            div.setAttribute('data-align', align);
+            div.style.textAlign = align;
+            while (editorEl.firstChild) div.appendChild(editorEl.firstChild);
+            editorEl.appendChild(div);
+            return true;
+          }
+          blocks.forEach(blk => {
+            blk.setAttribute('data-align', align);
+            blk.style.textAlign = align;
+          });
+          return true;
+        };
+        const applyStudioAlign = (align, scope = 'page') => {
+          const next = (align === 'center' || align === 'right') ? align : 'left';
+          const activeTb = getActiveOrSelectedTb();
+          if (activeTb && scope === 'page') {
+            pushHistorySnapshot();
+            activeTb.align = next;
+            syncAlignUi();
+            saveState(false);
+            syncRender();
+            pushHistorySnapshot();
+            return;
+          }
+          pushHistorySnapshot();
+          const r = getActiveEditorRange();
+          const hasPartialSel = Boolean(r && !r.collapsed && editorEl && editorEl.contains(r.commonAncestorContainer) && r.toString().trim().length < (editorEl.textContent || '').trim().length);
+          if (scope === 'paragraph' || hasPartialSel) {
+            const applied = applyParagraphAlignInEditor(next);
+            if (!applied) {
+              state.previewAlign = next;
+              if (editorEl) editorEl.style.textAlign = next;
+            }
+          } else {
+            state.previewAlign = next;
+            if (editorEl) {
+              editorEl.style.textAlign = next;
+              editorEl.querySelectorAll('[data-align], div, p, li').forEach(el => {
+                el.removeAttribute('data-align');
+                if (el.style && el.style.textAlign) el.style.textAlign = '';
+              });
+            }
+          }
+          saveEditorHtml();
+          syncAlignUi();
+          saveState(false);
+          syncRender();
+          pushHistorySnapshot();
+        };
+        document.querySelectorAll('[data-studio-align]').forEach(btn => {
+          btn.addEventListener('mousedown', (e) => { e.preventDefault(); captureEditorSelection(); lastTbUiInteractionAt = Date.now(); });
+          btn.addEventListener('click', () => applyStudioAlign(btn.getAttribute('data-studio-align'), 'page'));
+        });
+        document.querySelectorAll('[data-editor-align]').forEach(btn => {
+          btn.addEventListener('mousedown', (e) => { e.preventDefault(); captureEditorSelection(); });
+          btn.addEventListener('click', () => applyStudioAlign(btn.getAttribute('data-editor-align'), 'paragraph'));
+        });
 
         const undoBtn = document.getElementById('studioUndoBtn');
         if (undoBtn) undoBtn.addEventListener('click', performUndo);
@@ -12684,27 +13887,47 @@ ${isGuest ? `
             r.setEnd(s1.node, Math.min(s1.node.length, s1.off + s1.len));
             return r.collapsed ? null : r;
           };
-          const applyOnPaper = (fn) => {
+          const applyOnPaper = (fn, keepSelection = false) => {
             const r = selRange();
             if (!r) { clearSel(); return; }
+            const keepA = selA, keepB = selB;
             savedEditorRange = r;
             fn(r);
             try { window.getSelection().removeAllRanges(); } catch (e) { noteErr(e, 'paper-sel'); }
             savedEditorRange = null;
-            clearSel();
+            if (keepSelection && cachedA4Layout && Array.isArray(cachedA4Layout.charBoxes) && cachedA4Layout.charBoxes.length > 0) {
+              const maxIdx = cachedA4Layout.charBoxes.length - 1;
+              selA = Math.max(0, Math.min(maxIdx, keepA));
+              selB = Math.max(0, Math.min(maxIdx, keepB));
+              drawSel();
+              showBar();
+            } else {
+              clearSel();
+            }
           };
           const showBar = () => {
             hideBar();
             const rects = Array.from(stack.querySelectorAll('[data-sel-rect]'));
             if (!rects.length) return;
+            const curPaperRange = selRange();
+            const curSelSize = curPaperRange ? getSelectedFontSizeInEditor(curPaperRange) : (state.previewSize || 22);
             const first = rects[0].getBoundingClientRect(), last = rects[rects.length - 1].getBoundingClientRect();
             const bar = document.createElement('div');
             bar.id = 'paperSelBar';
             bar.setAttribute('role', 'toolbar');
-            bar.setAttribute('aria-label', state.lang === 'th' ? 'สีของข้อความที่เลือก' : 'Selected text style');
+            bar.setAttribute('aria-label', state.lang === 'th' ? 'ปรับรูปแบบข้อความที่เลือก' : 'Selected text style');
             bar.style.cssText = 'position:fixed;z-index:80;display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:16px;background:#FFFFFF;border:1px solid #E5E5EA;box-shadow:0 10px 30px rgba(0,0,0,.14);max-width:calc(100vw - 16px)';
             const sw = (hex, kind, label) => `<button type="button" data-psel-${kind}="${hex}" aria-label="${label}" style="width:32px;height:32px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:${hex};flex-shrink:0;${kind === 'tc' ? 'display:flex;align-items:center;justify-content:center;background:#fff;color:' + hex + ';font-weight:700;font-size:15px' : ''}">${kind === 'tc' ? 'A' : ''}</button>`;
+            const quickSizes = [16, 22, 28, 36, 48];
             bar.innerHTML = `
+              <div style="display:flex;gap:5px;align-items:center;overflow-x:auto;padding-bottom:4px;border-bottom:1px solid #F2F2F7">
+                <div style="display:inline-flex;align-items:center;gap:2px;background:#F5F5F7;border-radius:999px;padding:2px">
+                  <button type="button" data-psel-sz-delta="-2" aria-label="${state.lang === 'th' ? 'ลดขนาดตัวอักษร' : 'Decrease size'}" style="width:28px;height:28px;border-radius:999px;background:#fff;border:1px solid #E5E5EA;color:#1D1D1F;font-weight:600;font-size:14px;line-height:1">−</button>
+                  <span data-psel-sz-val="1" style="min-width:38px;text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;font-weight:600;color:#1D1D1F">${curSelSize}px</span>
+                  <button type="button" data-psel-sz-delta="2" aria-label="${state.lang === 'th' ? 'เพิ่มขนาดตัวอักษร' : 'Increase size'}" style="width:28px;height:28px;border-radius:999px;background:#fff;border:1px solid #E5E5EA;color:#1D1D1F;font-weight:600;font-size:14px;line-height:1">+</button>
+                </div>
+                ${quickSizes.map(sz => `<button type="button" data-psel-sz="${sz}" style="height:28px;padding:0 9px;border-radius:999px;border:1px solid ${curSelSize === sz ? '#1D1D1F' : '#E5E5EA'};background:${curSelSize === sz ? '#1D1D1F' : '#fff'};color:${curSelSize === sz ? '#fff' : '#424245'};font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;font-weight:600;flex-shrink:0">${sz}</button>`).join('')}
+              </div>
               <div style="display:flex;gap:6px;overflow-x:auto">${PALETTE_TEXT_COLORS.map(c => sw(c.hex, 'tc', (state.lang === 'th' ? 'สีตัวอักษร ' : 'Text color ') + c.name)).join('')}</div>
               <div style="display:flex;gap:6px;overflow-x:auto;align-items:center">${PALETTE_HL_COLORS.map(c => sw(c.hex, 'hl', (state.lang === 'th' ? 'ไฮไลต์ ' : 'Highlight ') + c.name)).join('')}
                 <button type="button" data-psel-clear="1" aria-label="${state.lang === 'th' ? 'ลบไฮไลต์' : 'Remove highlight'}" style="height:32px;padding:0 10px;border-radius:999px;border:1px solid #E5E5EA;background:#fff;font-size:12px;color:#424245;white-space:nowrap;flex-shrink:0">${state.lang === 'th' ? 'ลบไฮไลต์' : 'Clear'}</button>
@@ -12717,6 +13940,14 @@ ${isGuest ? `
             bar.style.left = Math.round(left) + 'px';
             bar.style.top = Math.round(Math.max(8, top)) + 'px';
             bar.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); });
+            bar.querySelectorAll('[data-psel-sz-delta]').forEach(b => b.addEventListener('click', () => {
+              const delta = Number(b.getAttribute('data-psel-sz-delta')) || 0;
+              applyOnPaper((r) => applyStudioFontSize(getSelectedFontSizeInEditor(r) + delta, { forceSelectionOnly: true }), true);
+            }));
+            bar.querySelectorAll('[data-psel-sz]').forEach(b => b.addEventListener('click', () => {
+              const sz = Number(b.getAttribute('data-psel-sz'));
+              applyOnPaper(() => applyStudioFontSize(sz, { forceSelectionOnly: true }), true);
+            }));
             bar.querySelectorAll('[data-psel-tc]').forEach(b => b.addEventListener('click', () => applyOnPaper(() => applyTextColorSelection(b.getAttribute('data-psel-tc')))));
             bar.querySelectorAll('[data-psel-hl]').forEach(b => b.addEventListener('click', () => applyOnPaper(() => applyHighlightSelection(b.getAttribute('data-psel-hl'), true))));
             const clr = bar.querySelector('[data-psel-clear]');
@@ -12981,12 +14212,22 @@ ${isGuest ? `
             selPop.style.top = Math.round(top) + 'px';
           };
 
-          // Disabled floating selection popup in left split-view editor (left toolbar already provides color/highlight/list controls)
           hideSelPop();
+          const showSelPopSoon = () => setTimeout(() => {
+            syncStudioSizeInputUi();
+            syncAlignUi();
+            updateSelPopPosition();
+            const popVal = document.getElementById('popSizeVal');
+            if (popVal) popVal.textContent = String(getCurrentStudioTargetSize());
+          }, 12);
+          editorEl.addEventListener('mouseup', showSelPopSoon);
+          editorEl.addEventListener('keyup', showSelPopSoon);
           editorEl.addEventListener('scroll', hideSelPop);
           if (window.__lineluxSelChange) document.removeEventListener('selectionchange', window.__lineluxSelChange);
           window.__lineluxSelChange = () => {
             if (state.tab !== 'preview') { hideSelPop(); return; }
+            syncStudioSizeInputUi();
+            syncAlignUi();
             const sel = window.getSelection();
             if (!sel || !sel.rangeCount || sel.isCollapsed || !editorEl.contains(sel.anchorNode)) {
               hideSelPop();
@@ -13007,6 +14248,18 @@ ${isGuest ? `
 
           // Prevent mousedown on popup from clearing editor text selection!
           selPop.onmousedown = (e) => { e.preventDefault(); captureEditorSelection(); };
+          const popSizeDec = document.getElementById('popSizeDecBtn');
+          const popSizeInc = document.getElementById('popSizeIncBtn');
+          if (popSizeDec) popSizeDec.onclick = () => {
+            applyStudioFontSize(getCurrentStudioTargetSize() - 2, { forceSelectionOnly: true });
+            syncSizeDropActive();
+            updateSelPopPosition();
+          };
+          if (popSizeInc) popSizeInc.onclick = () => {
+            applyStudioFontSize(getCurrentStudioTargetSize() + 2, { forceSelectionOnly: true });
+            syncSizeDropActive();
+            updateSelPopPosition();
+          };
           document.getElementById('popBulletBtn').onclick = () => { pushHistorySnapshot(); document.execCommand('insertUnorderedList'); saveEditorHtml(); pushHistorySnapshot(); hideSelPop(); };
           document.getElementById('popNumberBtn').onclick = () => { pushHistorySnapshot(); document.execCommand('insertOrderedList'); saveEditorHtml(); pushHistorySnapshot(); hideSelPop(); };
           document.getElementById('popQuickTextColBtn').onclick = () => { applyTextColorSelection(state.previewTextColor); hideSelPop(); };
@@ -13511,26 +14764,38 @@ ${isGuest ? `
             c._forceA4 = true;
             const d = a4Dims();
             c._forceWidth = d.w;
-            textLayout = computePreviewLayout(textRich, getActiveProject(), state.variation, state.previewSize, state.previewLineHeight, state.previewSpacing, state.guides, d.w, null, c.getContext('2d'), true);
+            textLayout = computePreviewLayout(textRich, getActiveProject(), state.variation, state.previewSize, state.previewLineHeight, state.previewSpacing, state.guides, d.w, null, c.getContext('2d'), true, state.paperStyle || 'blank', state.previewAlign || 'left');
             const maxTbP = (state.textboxes || []).reduce((m, tb) => Math.max(m, tb.page || 1), 1);
             return Math.max(1, textLayout.pageCount || 1, maxTbP);
           };
           const totalPages = loadedPdfDoc ? loadedPdfPageCount : prepTextLayout();
 
-          // Draws page p into a fresh canvas and hands it on (only the chosen pages are built)
-          const renderExportPage = async (p) => {
+          // Draws page p into a fresh canvas and hands it on (highDpi = true for crisp 3x-4x PNG exports)
+          const renderExportPage = async (p, highDpi = false) => {
             if (loadedPdfDoc) {
-              const cv = main.querySelector(`[data-pdf-canvas="${p}"]`);
-              if (!cv) return null;
+              const stageCv = main.querySelector(`[data-pdf-canvas="${p}"]`);
+              if (!stageCv) return null;
+              const cssW = parseFloat(stageCv.style.width) || 794;
+              const cssH = parseFloat(stageCv.style.height) || Math.round(cssW * (297 / 210));
+              if (highDpi) {
+                const hiBg = await renderPdfPageToCanvas(p, isTouchDevice() ? 2.8 : 3.5);
+                const cv = document.createElement('canvas');
+                cv._forceA4 = true;
+                cv._forceWidth = cssW;
+                cv._pdfPageNum = p;
+                cv._pdfBgCanvas = hiBg || loadedPdfPageCanvases[p];
+                cv._forceDpr = isTouchDevice() ? 3 : 3.5;
+                renderVariationPreviewCanvas(cv, [], state.previewSize, state.previewLineHeight, state.previewSpacing, null, p);
+                return { cv, cssW, cssH };
+              }
               if (!loadedPdfPageCanvases[p]) { await renderPdfPageToCanvas(p, 1.8); redrawPageCanvas(p); }
-              const cssW = parseFloat(cv.style.width) || 794;
-              const cssH = parseFloat(cv.style.height) || Math.round(cssW * (297 / 210));
-              return { cv, cssW, cssH };
+              return { cv: stageCv, cssW, cssH };
             }
             const cv = document.createElement('canvas');
             cv._forceA4 = true;
             const d = a4Dims();
             cv._forceWidth = d.w;
+            if (highDpi) cv._forceDpr = isTouchDevice() ? 3 : 4;
             renderVariationPreviewCanvas(cv, textRich, state.previewSize, state.previewLineHeight, state.previewSpacing, textLayout, p);
             return { cv, cssW: d.w, cssH: d.h };
           };
@@ -13751,20 +15016,18 @@ ${isGuest ? `
             showBuilding();
             try {
               if (kind === 'pdf') {
-                const out = [];
-                for (const p of pages) {
-                  showToast(th ? `กำลังสร้างหน้า ${p}…` : `Building page ${p}…`);
-                  const r = await renderExportPage(p);
-                  if (r) out.push(await canvasToPdfPage(r.cv, r.cssW, r.cssH));
-                }
-                if (!out.length) throw new Error('no pages');
-                const file = new File([buildPdfFromJpegPages(out)], `${baseName}-LineLux.pdf`, { type: 'application/pdf' });
-                await finishDelivery([file], th ? `ส่งออก PDF ${out.length} หน้าเรียบร้อยแล้ว` : `Exported PDF (${out.length} pages)`, ticket);
+                const onProg = (p) => showToast(th ? `กำลังสร้างหน้า ${p} (Vector)…` : `Building vector page ${p}…`);
+                const pdfBlob = loadedPdfDoc
+                  ? await buildVectorPdfForImportedPdf(pages, main, getActiveProject(), state.previewSize, state.previewSpacing, onProg)
+                  : await buildVectorPdfForStudioPages(pages, textLayout, getActiveProject(), state.previewSize, state.previewSpacing, onProg);
+                if (!pdfBlob || pdfBlob.size < 100) throw new Error('no pages');
+                const file = new File([pdfBlob], `${baseName}-LineLux.pdf`, { type: 'application/pdf' });
+                await finishDelivery([file], th ? `ส่งออก PDF คมชัด (Vector) ${pages.length} หน้าเรียบร้อยแล้ว` : `Exported crisp Vector PDF (${pages.length} pages)`, ticket);
               } else {
                 const files = [];
                 const isPdfDoc = Boolean(loadedPdfDoc);
                 for (const p of pages) {
-                  const r = await renderExportPage(p);
+                  const r = await renderExportPage(p, true);
                   if (!r) continue;
                   const blob = await canvasToBlobSafe(r.cv, 'image/png');
                   const name = totalPages > 1 ? `${baseName}${isPdfDoc ? '-page-' : '-A4-page-'}${p}.png` : `${baseName}${isPdfDoc ? '' : '-A4'}.png`;
@@ -13772,8 +15035,8 @@ ${isGuest ? `
                 }
                 if (!files.length) throw new Error('no pages');
                 await finishDelivery(files, th
-                  ? (isTouchDevice() ? `ส่งออกรูป ${files.length} หน้าเรียบร้อยแล้ว` : `ส่งออกไฟล์ PNG เรียบร้อยแล้ว`)
-                  : `Exported ${files.length} PNG image(s)`, ticket);
+                  ? (isTouchDevice() ? `ส่งออกรูปความละเอียดสูง ${files.length} หน้าเรียบร้อยแล้ว` : `ส่งออกไฟล์ PNG ความละเอียดสูงเรียบร้อยแล้ว`)
+                  : `Exported ${files.length} high-res PNG image(s)`, ticket);
               }
             } catch (err) {
               console.warn('Export failed', err);
@@ -13796,7 +15059,7 @@ ${isGuest ? `
         if (!anchor || !pop) return;
         // Portal onto document.body so no overflow/transform/stacking context on Studio can ever clip or cover it
         if (pop.parentElement !== document.body) document.body.appendChild(pop);
-        ['paperStylePopover', 'studioSizeDropdown'].forEach(otherId => {
+        ['paperStylePopover', 'studioSizeDropdown', 'studioLineHeightPopover'].forEach(otherId => {
           if (pop.id !== otherId) {
             const other = document.getElementById(otherId);
             if (other) other.classList.add('hidden');
@@ -13930,6 +15193,12 @@ ${isGuest ? `
               szDrop.classList.add('hidden');
             }
           }
+          const lhPop = document.getElementById('studioLineHeightPopover');
+          if (lhPop && !lhPop.classList.contains('hidden')) {
+            if (!lhPop.contains(t) && !(t && t.closest && t.closest('#studioLineHeightWrap, #studioLineHeightBtn'))) {
+              lhPop.classList.add('hidden');
+            }
+          }
         });
         window.addEventListener('resize', () => {
           const paperPop = document.getElementById('paperStylePopover');
@@ -13938,6 +15207,9 @@ ${isGuest ? `
           const szDrop = document.getElementById('studioSizeDropdown');
           const szBtn = document.getElementById('studioSizeWrap');
           if (szDrop && szBtn && !szDrop.classList.contains('hidden')) placeFloating(szBtn, szDrop);
+          const lhPop = document.getElementById('studioLineHeightPopover');
+          const lhBtn = document.getElementById('studioLineHeightWrap') || document.getElementById('studioLineHeightBtn');
+          if (lhPop && lhBtn && !lhPop.classList.contains('hidden')) placeFloating(lhBtn, lhPop);
         });
       }
 
