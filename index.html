@@ -3498,7 +3498,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-21.3';
+      const LINELUX_APP_BUILD = '2026-12-22.1';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -9622,6 +9622,727 @@
         return new Blob(chunks, { type: 'application/pdf' });
       }
 
+      // =========================================================================
+      // Native .goodnotes File Exporter (Goodnotes v5/v6 Schema 24)
+      // Produces a real .goodnotes archive (ZIP + Protobuf + bv41 LZ4 + tpl Bezier strokes)
+      // so every handwritten letter & highlight can be erased, Lasso-moved, or continued in Goodnotes!
+      // =========================================================================
+      const __gnCrcTable = (() => {
+        const t = new Uint32Array(256);
+        for (let i = 0; i < 256; i++) {
+          let c = i;
+          for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+          t[i] = c >>> 0;
+        }
+        return t;
+      })();
+
+      function gnCrc32(u8) {
+        let c = 0xFFFFFFFF;
+        for (let i = 0; i < u8.length; i++) c = __gnCrcTable[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      }
+
+      function gnConcatU8(chunks) {
+        let total = 0;
+        for (const c of chunks) total += c.length;
+        const out = new Uint8Array(total);
+        let off = 0;
+        for (const c of chunks) { out.set(c, off); off += c.length; }
+        return out;
+      }
+
+      function gnUtf8(str) {
+        return new TextEncoder().encode(String(str || ''));
+      }
+
+      function gnBuildZip(entries) {
+        const now = new Date();
+        const dosTime = ((now.getHours() & 0x1F) << 11) | ((now.getMinutes() & 0x3F) << 5) | ((now.getSeconds() >> 1) & 0x1F);
+        const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 0x7F) << 9) | (((now.getMonth() + 1) & 0x0F) << 5) | (now.getDate() & 0x1F);
+        const locals = [];
+        const centrals = [];
+        let offset = 0;
+        for (const ent of entries) {
+          const nameBytes = gnUtf8(ent.name);
+          const data = ent.data instanceof Uint8Array ? ent.data : new Uint8Array(ent.data);
+          const crc = gnCrc32(data);
+          const lh = new Uint8Array(30 + nameBytes.length);
+          const lv = new DataView(lh.buffer);
+          lv.setUint32(0, 0x04034B50, true);
+          lv.setUint16(4, 20, true);
+          lv.setUint16(6, 0x0800, true); // UTF-8
+          lv.setUint16(8, 0, true);      // Store (uncompressed, universally supported)
+          lv.setUint16(10, dosTime, true);
+          lv.setUint16(12, dosDate, true);
+          lv.setUint32(14, crc, true);
+          lv.setUint32(18, data.length, true);
+          lv.setUint32(22, data.length, true);
+          lv.setUint16(26, nameBytes.length, true);
+          lv.setUint16(28, 0, true);
+          lh.set(nameBytes, 30);
+          locals.push(lh, data);
+
+          const ch = new Uint8Array(46 + nameBytes.length);
+          const cv = new DataView(ch.buffer);
+          cv.setUint32(0, 0x02014B50, true);
+          cv.setUint16(4, 20, true);
+          cv.setUint16(6, 20, true);
+          cv.setUint16(8, 0x0800, true);
+          cv.setUint16(10, 0, true);
+          cv.setUint16(12, dosTime, true);
+          cv.setUint16(14, dosDate, true);
+          cv.setUint32(16, crc, true);
+          cv.setUint32(20, data.length, true);
+          cv.setUint32(24, data.length, true);
+          cv.setUint16(28, nameBytes.length, true);
+          cv.setUint16(30, 0, true);
+          cv.setUint16(32, 0, true);
+          cv.setUint16(34, 0, true);
+          cv.setUint16(36, 0, true);
+          cv.setUint32(38, 0, true);
+          cv.setUint32(42, offset, true);
+          ch.set(nameBytes, 46);
+          centrals.push(ch);
+
+          offset += lh.length + data.length;
+        }
+        const cdSize = centrals.reduce((s, c) => s + c.length, 0);
+        const eocd = new Uint8Array(22);
+        const ev = new DataView(eocd.buffer);
+        ev.setUint32(0, 0x06054B50, true);
+        ev.setUint16(4, 0, true);
+        ev.setUint16(6, 0, true);
+        ev.setUint16(8, entries.length, true);
+        ev.setUint16(10, entries.length, true);
+        ev.setUint32(12, cdSize, true);
+        ev.setUint32(16, offset, true);
+        ev.setUint16(20, 0, true);
+        return gnConcatU8([...locals, ...centrals, eocd]);
+      }
+
+      // Protobuf wire-format helpers
+      function gnVarint(val) {
+        const out = [];
+        let v = typeof val === 'bigint' ? val : BigInt(Math.max(0, Math.floor(Number(val) || 0)));
+        while (v >= 0x80n) {
+          out.push(Number((v & 0x7Fn) | 0x80n));
+          v >>= 7n;
+        }
+        out.push(Number(v));
+        return new Uint8Array(out);
+      }
+      function gnPbVarint(field, val) {
+        return gnConcatU8([gnVarint((field << 3) | 0), gnVarint(val)]);
+      }
+      function gnPbF32(field, val) {
+        const b = new Uint8Array(4);
+        new DataView(b.buffer).setFloat32(0, Number(val) || 0, true);
+        return gnConcatU8([gnVarint((field << 3) | 5), b]);
+      }
+      function gnPbF64(field, val) {
+        const b = new Uint8Array(8);
+        new DataView(b.buffer).setFloat64(0, Number(val) || 0, true);
+        return gnConcatU8([gnVarint((field << 3) | 1), b]);
+      }
+      function gnPbBytes(field, u8) {
+        const data = u8 instanceof Uint8Array ? u8 : new Uint8Array(u8 || 0);
+        return gnConcatU8([gnVarint((field << 3) | 2), gnVarint(data.length), data]);
+      }
+      function gnPbStr(field, str) {
+        return gnPbBytes(field, gnUtf8(str));
+      }
+      function gnPbMsg(field, parts) {
+        return gnPbBytes(field, gnConcatU8(parts));
+      }
+      function gnPbDelimited(records) {
+        const out = [];
+        for (const r of records) {
+          out.push(gnVarint(r.length), r);
+        }
+        return gnConcatU8(out);
+      }
+
+      function gnUuid() {
+        const bytes = new Uint8Array(16);
+        if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(bytes);
+        else for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+        bytes[6] = (bytes[6] & 0x0F) | 0x40;
+        bytes[8] = (bytes[8] & 0x3F) | 0x80;
+        const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+        return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+      }
+      // Goodnotes links pageUUID (...XX0) to its notes file UUID (...XX1) by incrementing the last byte by +1
+      function gnPageUuidPair() {
+        const u = gnUuid();
+        const prefix = u.slice(0, -2);
+        const lastByte = (parseInt(u.slice(-2), 16) & 0xFE);
+        const pageUuid = prefix + lastByte.toString(16).padStart(2, '0').toUpperCase();
+        const notesUuid = prefix + (lastByte + 1).toString(16).padStart(2, '0').toUpperCase();
+        return { pageUuid, notesUuid };
+      }
+      function gnRand32() {
+        return Math.floor(Math.random() * 0xEFFFFFFF) + 1;
+      }
+
+      // Apple LZ4 block frame ('bv41' + u32 rawLen + u32 compLen + literal-only LZ4 + 'bv4$')
+      function gnWrapBv41(rawBytes) {
+        const n = rawBytes.length;
+        const litHdr = [];
+        if (n < 15) {
+          litHdr.push(n << 4);
+        } else {
+          litHdr.push(0xF0);
+          let rem = n - 15;
+          while (rem >= 255) { litHdr.push(255); rem -= 255; }
+          litHdr.push(rem);
+        }
+        const compLen = litHdr.length + n;
+        const out = new Uint8Array(12 + compLen + 4);
+        const dv = new DataView(out.buffer);
+        // 'bv41'
+        out[0] = 0x62; out[1] = 0x76; out[2] = 0x34; out[3] = 0x31;
+        dv.setUint32(4, n, true);
+        dv.setUint32(8, compLen, true);
+        for (let i = 0; i < litHdr.length; i++) out[12 + i] = litHdr[i];
+        out.set(rawBytes, 12 + litHdr.length);
+        // 'bv4$'
+        const tail = 12 + compLen;
+        out[tail] = 0x62; out[tail + 1] = 0x76; out[tail + 2] = 0x34; out[tail + 3] = 0x24;
+        return out;
+      }
+
+      // Goodnotes tpl binary serializer for ballpoint stroke ('vuA(v)A(S(uu))A(S(uuuu))vA(f)\0')
+      function gnEncodeStrokeTpl(widthGn, startPt, quads) {
+        const fmtStr = 'vuA(v)A(S(uu))A(S(uuuu))vA(f)\0';
+        const nCmd = 1 + quads.length;
+        const totalLen = 8 + fmtStr.length + 2 + 4 + (4 + nCmd * 2) + (4 + 8) + (4 + quads.length * 16) + 2 + 4;
+        const buf = new Uint8Array(totalLen);
+        const dv = new DataView(buf.buffer);
+        // 'tpl\0'
+        buf[0] = 0x74; buf[1] = 0x70; buf[2] = 0x6C; buf[3] = 0x00;
+        dv.setUint32(4, totalLen, true);
+        for (let i = 0; i < fmtStr.length; i++) buf[8 + i] = fmtStr.charCodeAt(i);
+        let off = 8 + fmtStr.length;
+        dv.setUint16(off, 2, true); off += 2;
+        dv.setFloat32(off, Math.max(0.6, widthGn), true); off += 4;
+        // A(v): command list (0 = moveTo, 1 = quadCurveTo)
+        dv.setUint32(off, nCmd, true); off += 4;
+        dv.setUint16(off, 0, true); off += 2;
+        for (let i = 0; i < quads.length; i++) { dv.setUint16(off, 1, true); off += 2; }
+        // A(S(uu)): start point (x, y)
+        dv.setUint32(off, 1, true); off += 4;
+        dv.setFloat32(off, startPt.x, true); off += 4;
+        dv.setFloat32(off, startPt.y, true); off += 4;
+        // A(S(uuuu)): quadratic Bezier segments (cx, cy, x, y)
+        dv.setUint32(off, quads.length, true); off += 4;
+        for (const q of quads) {
+          dv.setFloat32(off, q[0], true); off += 4;
+          dv.setFloat32(off, q[1], true); off += 4;
+          dv.setFloat32(off, q[2], true); off += 4;
+          dv.setFloat32(off, q[3], true); off += 4;
+        }
+        // trailing v=1, A(f)=[]
+        dv.setUint16(off, 1, true); off += 2;
+        dv.setUint32(off, 0, true); off += 4;
+        return buf;
+      }
+
+      // Build the 2 protobuf records (CRDT header + stroke body) for one live Goodnotes stroke
+      function gnBuildStrokeRecords(strokeUuid, tplBytes, rgba, zOrder, seqNum, deviceId) {
+        const lamport = 2;
+        const randTag = gnRand32();
+        const hdr = gnConcatU8([
+          gnPbStr(1, strokeUuid),
+          gnPbMsg(2, [gnPbVarint(1, lamport), gnPbVarint(2, randTag)]),
+          gnPbVarint(8, deviceId),
+          gnPbVarint(9, seqNum),
+          gnPbVarint(14, 5381),
+          gnPbVarint(16, 24)
+        ]);
+        const colParts = [];
+        if (rgba[0] > 0.001) colParts.push(gnPbF32(1, rgba[0]));
+        if (rgba[1] > 0.001) colParts.push(gnPbF32(2, rgba[1]));
+        if (rgba[2] > 0.001) colParts.push(gnPbF32(3, rgba[2]));
+        colParts.push(gnPbF32(4, rgba[3]));
+
+        const bodyInner = gnConcatU8([
+          gnPbStr(1, strokeUuid),
+          gnPbBytes(2, gnWrapBv41(tplBytes)),
+          gnPbMsg(4, colParts),
+          gnPbBytes(6, new Uint8Array(0)),
+          gnPbMsg(7, [gnPbMsg(1, [gnPbVarint(1, zOrder), gnPbVarint(2, gnRand32())])]),
+          gnPbBytes(9, new Uint8Array(0)),
+          gnPbMsg(15, [gnPbVarint(1, lamport), gnPbVarint(2, randTag)]),
+          gnPbBytes(20, new Uint8Array(0)),
+          gnPbVarint(21, 24)
+        ]);
+        const body = gnPbBytes(7, bodyInner);
+        return [hdr, body];
+      }
+
+      // Collect all editable Goodnotes stroke descriptors from a LineLux layout items list
+      function gnCollectStrokesFromLayoutItems(itemsList, baseFontSize, inkColor, dx, dy, gnScale, outStrokes, fallbackDraws) {
+        itemsList.forEach(it => { if (it._drawnWithBase) delete it._drawnWithBase; });
+        for (let idx = 0; idx < itemsList.length; idx++) {
+          const item = itemsList[idx];
+          if (item.type !== 'glyph') continue;
+          const span = Math.max(item.canvasHeight * (state.guides.baseline - state.guides.ascender), 1);
+          const scale = (baseFontSize * item.scaleFactor) / span;
+          const shear = Math.tan((item.slantDeg * Math.PI) / 180);
+
+          if (item.strokes && item.strokes.length > 0) {
+            let offsetX, offsetY, pivotY;
+            if (item.isCombining) {
+              const markCenter = ((item.minX + item.maxX) / 2) * scale;
+              if (typeof item.markDX === 'number' && typeof item.markBottomDY === 'number') {
+                const em = baseFontSize * item.scaleFactor;
+                offsetX = dx + item.baseCenterX + item.markDX * em - markCenter;
+                offsetY = dy + item.baselineY + item.markBottomDY * em - item.markMaxY * scale;
+              } else {
+                const tallShift = TALL_ASCENDERS.has(item.baseCp) ? -baseFontSize * item.scaleFactor * 0.14 : 0;
+                offsetX = dx + item.baseCenterX - markCenter + tallShift;
+                offsetY = dy + item.baselineY - item.canvasHeight * state.guides.baseline * scale;
+                if (item.stackAboveSaraAm) offsetY -= baseFontSize * item.scaleFactor * 0.28;
+                else if (item.stackAboveVowel) offsetY -= baseFontSize * item.scaleFactor * 0.24;
+              }
+              pivotY = dy + item.baselineY;
+            } else {
+              offsetX = dx + item.x - item.minX * scale;
+              offsetY = dy + item.baselineY - item.canvasHeight * state.guides.baseline * scale;
+              pivotY = dy + item.baselineY;
+            }
+
+            const belowCutY = item.canvasHeight * (state.guides.baseline - 0.005);
+            const strokeBoost = (item.scriptPos === 'sub' || item.scriptPos === 'sup') ? SCRIPT_STROKE_WIDTH_BOOST : 1;
+            const rgb = parseCssColorToPdfRgb(item.textColor || inkColor, '#1D1D1F');
+            const rgba = [rgb[0], rgb[1], rgb[2], 1.0];
+
+            const mapPt = (gx, gy) => {
+              const cx = offsetX + gx * scale;
+              const cy = offsetY + gy * scale;
+              const sx = Math.abs(shear) > 1e-4 ? (cx - shear * (cy - pivotY)) : cx;
+              return { x: sx * gnScale, y: cy * gnScale };
+            };
+
+            for (const st of item.strokes) {
+              const pts = st.points;
+              if (!pts || pts.length === 0) continue;
+              if (item.trimBelowBase) {
+                let minStY = Infinity;
+                for (const pt of pts) { if (pt.y < minStY) minStY = pt.y; }
+                if (minStY >= belowCutY) continue;
+              }
+              let avgP = 0.5;
+              if (state.pressureSensitive) {
+                let sumP = 0;
+                for (const pt of pts) sumP += (pt.pressure ?? 0.5);
+                avgP = sumP / pts.length;
+              }
+              const cssW = Math.max(1.1, st.width * scale * strokeBoost * (0.65 + 0.7 * avgP));
+              const widthGn = cssW * gnScale;
+
+              const startPt = mapPt(pts[0].x, pts[0].y);
+              const quads = [];
+              if (pts.length === 1) {
+                quads.push([startPt.x + 0.05, startPt.y, startPt.x + 0.12, startPt.y]);
+              } else if (pts.length === 2) {
+                const p1 = mapPt(pts[1].x, pts[1].y);
+                quads.push([(startPt.x + p1.x) * 0.5, (startPt.y + p1.y) * 0.5, p1.x, p1.y]);
+              } else {
+                let prevMid = mapPt((pts[0].x + pts[1].x) * 0.5, (pts[0].y + pts[1].y) * 0.5);
+                quads.push([(startPt.x + prevMid.x) * 0.5, (startPt.y + prevMid.y) * 0.5, prevMid.x, prevMid.y]);
+                for (let i = 1; i < pts.length - 1; i++) {
+                  const qPt = mapPt(pts[i].x, pts[i].y);
+                  const midPt = mapPt((pts[i].x + pts[i + 1].x) * 0.5, (pts[i].y + pts[i + 1].y) * 0.5);
+                  quads.push([qPt.x, qPt.y, midPt.x, midPt.y]);
+                  prevMid = midPt;
+                }
+                const lastPt = mapPt(pts[pts.length - 1].x, pts[pts.length - 1].y);
+                quads.push([(prevMid.x + lastPt.x) * 0.5, (prevMid.y + lastPt.y) * 0.5, lastPt.x, lastPt.y]);
+              }
+              outStrokes.push({ widthGn, startPt, quads, rgba });
+            }
+          } else if (fallbackDraws) {
+            if (item.isCombining && item._drawnWithBase) continue;
+            let clusterText = item.displayChar || item.char;
+            if (!item.isCombining) {
+              let look = idx + 1;
+              while (look < itemsList.length) {
+                const nxt = itemsList[look];
+                if (nxt.type === 'glyph' && nxt.isCombining && (!nxt.strokes || nxt.strokes.length === 0)) {
+                  clusterText += nxt.displayChar || nxt.char;
+                  nxt._drawnWithBase = true;
+                  look++;
+                } else {
+                  break;
+                }
+              }
+            }
+            fallbackDraws.push({
+              text: clusterText,
+              px: dx + (item.isCombining ? item.baseCenterX : item.x),
+              py: dy + item.baselineY,
+              shear,
+              fontPx: Math.max(8, Math.round(baseFontSize * item.scaleFactor)),
+              fontFamily: (item.isTtf && item.ttfFamily) ? `"${item.ttfFamily}", "Noto Sans Thai", sans-serif` : '"Noto Sans Thai", "Inter", sans-serif',
+              color: item.textColor || inkColor,
+              alpha: 0.72
+            });
+          }
+        }
+      }
+
+      // Assemble complete .goodnotes ZIP archive from background PDF + per-page Goodnotes strokes
+      function gnPackDocumentArchive(docTitle, bgPdfBytes, pageSpecs, thumbJpegBytes) {
+        const docUuid = gnUuid();
+        const attUuid = gnUuid();
+        const attFileUuid = gnUuid();
+        const deviceId = 1525993973474197295n;
+        const baseTs = Date.now() + 31536000000;
+        let eventClock = 1752062716263n;
+        const nextClock = () => (eventClock += 1n);
+
+        const zipEntries = [
+          { name: 'schema.pb', data: new Uint8Array([0x08, 0x18]) },
+          { name: `attachments/${attFileUuid}`, data: bgPdfBytes },
+          { name: `search/${attUuid}`, data: gnPbDelimited([gnConcatU8([gnPbVarint(2, 1), gnPbBytes(3, new Uint8Array(0))])]) },
+          { name: 'index.attachments.pb', data: gnPbDelimited([gnConcatU8([gnPbStr(1, attUuid), gnPbStr(2, `attachments/${attFileUuid}`)])]) },
+          { name: 'index.search.pb', data: gnPbDelimited([gnConcatU8([gnPbStr(1, attUuid), gnPbStr(2, `search/${attUuid}`), gnPbVarint(3, 1)])]) }
+        ];
+        if (thumbJpegBytes && thumbJpegBytes.length > 0) {
+          zipEntries.push({ name: 'thumbnail.jpg', data: thumbJpegBytes });
+        }
+
+        const eventRecords = [];
+        const notesIndexRecords = [];
+        const folderUuid = gnUuid();
+
+        // ev[0]: Document record (f30)
+        eventRecords.push(gnConcatU8([
+          gnPbStr(1, docUuid),
+          gnPbMsg(30, [
+            gnPbStr(1, docUuid),
+            gnPbMsg(2, [gnPbStr(1, docTitle || 'LineLux Note'), gnPbMsg(2, [gnPbVarint(1, 1), gnPbVarint(2, gnRand32())])]),
+            gnPbMsg(3, [gnPbStr(1, folderUuid), gnPbMsg(2, [gnPbVarint(1, 1), gnPbVarint(2, gnRand32())])]),
+            gnPbMsg(6, [gnPbStr(1, 'P'), gnPbMsg(2, [gnPbVarint(1, 1), gnPbVarint(2, gnRand32())])]),
+            gnPbMsg(7, [gnPbStr(1, folderUuid), gnPbMsg(2, [gnPbVarint(1, 1), gnPbVarint(2, gnRand32())])]),
+            gnPbStr(9, 'en_US'),
+            gnPbF64(10, baseTs),
+            gnPbStr(11, gnUuid()),
+            gnPbVarint(13, deviceId),
+            gnPbVarint(14, nextClock()),
+            gnPbBytes(17, new Uint8Array(0)),
+            gnPbBytes(18, new Uint8Array(0)),
+            gnPbMsg(19, [gnPbMsg(2, [gnPbVarint(1, 1), gnPbVarint(2, gnRand32())])]),
+            gnPbVarint(20, 24)
+          ])
+        ]));
+
+        // ev[1]: Attachment registration (f6)
+        eventRecords.push(gnConcatU8([
+          gnPbStr(1, attUuid),
+          gnPbMsg(6, [
+            gnPbStr(1, attUuid),
+            gnPbStr(2, attFileUuid),
+            gnPbVarint(5, bgPdfBytes.length),
+            gnPbStr(6, docUuid),
+            gnPbF64(10, baseTs + 5),
+            gnPbStr(11, gnUuid()),
+            gnPbMsg(12, [gnPbVarint(1, 1), gnPbVarint(2, pageSpecs.length)]),
+            gnPbVarint(14, deviceId),
+            gnPbVarint(15, nextClock()),
+            gnPbVarint(16, 24)
+          ])
+        ]));
+
+        const pagePairs = [];
+        for (let i = 0; i < pageSpecs.length; i++) {
+          const sp = pageSpecs[i];
+          const tplUuid = gnUuid();
+          const { pageUuid, notesUuid } = gnPageUuidPair();
+          pagePairs.push({ pageUuid, notesUuid });
+          const sortKey = '4TVV' + String(i).padStart(4, '0');
+
+          // Page template referencing page (i + 1) of background PDF
+          eventRecords.push(gnConcatU8([
+            gnPbStr(1, tplUuid),
+            gnPbMsg(2, [
+              gnPbStr(1, docUuid),
+              gnPbStr(2, tplUuid),
+              gnPbStr(4, attUuid),
+              gnPbVarint(5, i + 1),
+              gnPbMsg(8, [gnPbF32(1, sp.gnW), gnPbF32(2, sp.gnH)]),
+              gnPbF64(10, baseTs + 10 + i * 2),
+              gnPbStr(11, gnUuid()),
+              gnPbMsg(12, [gnPbMsg(2, [gnPbVarint(1, 1), gnPbVarint(2, gnRand32())])]),
+              gnPbMsg(13, [gnPbMsg(2, [gnPbVarint(1, 1), gnPbVarint(2, gnRand32())])]),
+              gnPbVarint(15, deviceId),
+              gnPbVarint(16, nextClock()),
+              gnPbMsg(17, [gnPbMsg(2, [gnPbVarint(1, 1), gnPbVarint(2, gnRand32())])]),
+              gnPbMsg(19, [gnPbMsg(2, [gnPbVarint(1, 1), gnPbVarint(2, gnRand32())])]),
+              gnPbVarint(21, 24)
+            ])
+          ]));
+
+          // Page node (f54)
+          eventRecords.push(gnConcatU8([
+            gnPbStr(1, pageUuid),
+            gnPbMsg(54, [
+              gnPbStr(1, docUuid),
+              gnPbStr(2, pageUuid),
+              gnPbMsg(3, [gnPbStr(1, tplUuid), gnPbMsg(2, [gnPbVarint(1, 1), gnPbVarint(2, gnRand32())])]),
+              gnPbMsg(4, [gnPbStr(1, sortKey), gnPbMsg(2, [gnPbVarint(1, 1), gnPbVarint(2, gnRand32())])]),
+              gnPbF64(10, baseTs + 11 + i * 2),
+              gnPbStr(11, gnUuid()),
+              gnPbVarint(13, deviceId),
+              gnPbVarint(14, nextClock()),
+              gnPbVarint(15, 24),
+              gnPbMsg(17, [
+                gnPbMsg(1, [gnPbMsg(2, [
+                  gnPbMsg(1, [gnPbF32(1, 0.86667), gnPbF32(2, 0.86667), gnPbF32(3, 0.86667), gnPbF32(4, 1.0)]),
+                  gnPbMsg(2, [gnPbF32(1, 1.0), gnPbF32(2, 1.0), gnPbF32(3, 1.0), gnPbF32(4, 1.0)])
+                ])]),
+                gnPbMsg(2, [gnPbVarint(1, 1), gnPbVarint(2, gnRand32())])
+              ])
+            ])
+          ]));
+
+          // Build notes/<notesUuid> file containing all live strokes for this page
+          const noteRecs = [];
+          let zOrder = 10;
+          let seqNum = 10000 + i * 100000;
+          for (const s of sp.strokes) {
+            const sUuid = gnUuid();
+            const tplBytes = gnEncodeStrokeTpl(s.widthGn, s.startPt, s.quads);
+            const [hdr, body] = gnBuildStrokeRecords(sUuid, tplBytes, s.rgba, zOrder++, seqNum++, deviceId);
+            noteRecs.push(hdr, body);
+          }
+          zipEntries.push({ name: `notes/${notesUuid}`, data: gnPbDelimited(noteRecs) });
+          notesIndexRecords.push(gnConcatU8([gnPbStr(1, notesUuid), gnPbStr(2, `notes/${notesUuid}`)]));
+        }
+
+        // Document attachment link (f15)
+        eventRecords.push(gnConcatU8([
+          gnPbStr(1, docUuid),
+          gnPbMsg(15, [
+            gnPbStr(1, docUuid),
+            gnPbStr(2, attFileUuid),
+            gnPbVarint(3, 2),
+            gnPbF64(4, 1.0),
+            gnPbF64(10, baseTs + 500),
+            gnPbStr(11, gnUuid()),
+            gnPbVarint(13, deviceId),
+            gnPbVarint(14, nextClock()),
+            gnPbVarint(15, 24)
+          ])
+        ]));
+
+        // Notes container flush events per page + active page pointer
+        for (let i = 0; i < pagePairs.length; i++) {
+          const { notesUuid } = pagePairs[i];
+          eventRecords.push(gnConcatU8([
+            gnPbStr(1, notesUuid),
+            gnPbMsg(102, [
+              gnPbStr(1, notesUuid),
+              gnPbF64(10, baseTs + 600 + i),
+              gnPbStr(11, gnUuid()),
+              gnPbVarint(13, deviceId),
+              gnPbVarint(14, nextClock()),
+              gnPbVarint(15, 24),
+              gnPbStr(16, docUuid)
+            ])
+          ]));
+        }
+        if (pagePairs.length > 0) {
+          eventRecords.push(gnConcatU8([
+            gnPbStr(1, docUuid),
+            gnPbMsg(10, [
+              gnPbStr(1, docUuid),
+              gnPbStr(2, pagePairs[0].pageUuid),
+              gnPbStr(3, `PagingViewServiceUpdater:${gnUuid()}`),
+              gnPbF64(10, baseTs + 700),
+              gnPbStr(11, gnUuid()),
+              gnPbVarint(13, deviceId),
+              gnPbVarint(14, nextClock()),
+              gnPbVarint(15, 24)
+            ])
+          ]));
+        }
+
+        zipEntries.push({ name: 'index.notes.pb', data: gnPbDelimited(notesIndexRecords) });
+        zipEntries.push({ name: 'index.events.pb', data: gnPbDelimited(eventRecords) });
+        return gnBuildZip(zipEntries);
+      }
+
+      async function buildGoodnotesFileForStudioPages(pages, textLayout, activeProj, fontSize, letterSpacing, docTitle, onPageProgress) {
+        const d = a4Dims();
+        const width = d.w;
+        const height = d.h;
+        const ptScale = 0.75;
+        const gnScale = 1.375; // Exact Goodnotes A4 ratio: 794 * 1.375 = 1091.75, 1123 * 1.375 = 1544.125
+        const wPt = width * ptScale;
+        const hPt = height * ptScale;
+        const bgStyle = state.paperStyle || 'blank';
+        const bgMetrics = (textLayout && textLayout.metrics) || getPaperLayoutMetrics(bgStyle, width, fontSize, state.previewLineHeight, true);
+        const measureCv = document.createElement('canvas');
+        const measureCtx = measureCv.getContext('2d');
+
+        const pdfSpecs = [];
+        const gnPageSpecs = [];
+        for (const pageNum of pages) {
+          if (typeof onPageProgress === 'function') onPageProgress(pageNum);
+          const toPdfX = (x) => x * ptScale;
+          const toPdfY = (y) => hPt - y * ptScale;
+          const ops = [];
+          const fallbackDraws = [];
+          const pageStrokes = [];
+
+          // 1. Paper template goes on background PDF so lines/grid never get accidentally erased
+          emitVectorPaperTemplateOps(ops, width, height, bgStyle, bgMetrics, toPdfX, toPdfY, ptScale);
+
+          // 2. Highlighter pills as translucent editable Goodnotes strokes (behind ink)
+          const pagePills = (textLayout && textLayout.pills || []).filter(pl => (pl.page || 1) === pageNum);
+          const pillH = fontSize * 0.90;
+          for (const pl of pagePills) {
+            const rgb = parseCssColorToPdfRgb(pl.color || state.previewHighlightColor, '#FEF08A');
+            const yMid = (pl.y - fontSize * 0.30) * gnScale;
+            const x0 = (pl.x + 2) * gnScale;
+            const x1 = Math.max(x0 + 2, (pl.x + pl.width - 2) * gnScale);
+            pageStrokes.push({
+              widthGn: Math.max(8, pillH * 0.86 * gnScale),
+              startPt: { x: x0, y: yMid },
+              quads: [[(x0 + x1) * 0.5, yMid, x1, yMid]],
+              rgba: [rgb[0], rgb[1], rgb[2], 0.40]
+            });
+          }
+
+          // 3. Main document handwriting strokes as editable/erasable Goodnotes ink
+          const pageItems = (textLayout && textLayout.items || []).filter(it => (it.page || 1) === pageNum);
+          gnCollectStrokesFromLayoutItems(pageItems, fontSize, '#1D1D1F', 0, 0, gnScale, pageStrokes, fallbackDraws);
+
+          // 4. Floating textboxes on this page as editable/erasable Goodnotes ink
+          const pageTbs = (state.textboxes || []).filter(tb => (tb.page || 1) === pageNum);
+          for (const tb of pageTbs) {
+            const tbX = (tb.xPct / 100) * width;
+            const tbY = (tb.yPct / 100) * height;
+            const tbMaxW = Math.max(80, ((tb.widthPct || 35) / 100) * width);
+            const tbSize = tb.fontSize || fontSize;
+            const tbColor = tb.color || '#1D1D1F';
+            const tbInput = tbToRichLines(tb);
+            const isAutoW = Boolean(tb.autoWidth);
+            const layoutMaxW = isAutoW ? 4000 : tbMaxW;
+            const tbLayout = computePreviewLayout(tbInput, activeProj, state.variation, tbSize, 1.45, letterSpacing, state.guides, layoutMaxW, null, measureCtx, false, 'blank');
+            const dx = tbX - 28;
+            const dy = tbY - 28;
+            for (const pl of (tbLayout.pills || [])) {
+              const rgb = parseCssColorToPdfRgb(pl.color || state.previewHighlightColor, '#FEF08A');
+              const yMid = (dy + pl.y - tbSize * 0.30) * gnScale;
+              const x0 = (dx + pl.x + 2) * gnScale;
+              const x1 = Math.max(x0 + 2, (dx + pl.x + pl.width - 2) * gnScale);
+              pageStrokes.push({
+                widthGn: Math.max(8, tbSize * 0.78 * gnScale),
+                startPt: { x: x0, y: yMid },
+                quads: [[(x0 + x1) * 0.5, yMid, x1, yMid]],
+                rgba: [rgb[0], rgb[1], rgb[2], 0.40]
+              });
+            }
+            gnCollectStrokesFromLayoutItems(tbLayout.items || [], tbSize, tbColor, dx, dy, gnScale, pageStrokes, fallbackDraws);
+          }
+
+          pdfSpecs.push({ wPt, hPt, cssW: width, cssH: height, opsStr: ops.join('\n'), fallbackDraws });
+          gnPageSpecs.push({ gnW: width * gnScale, gnH: height * gnScale, strokes: pageStrokes });
+        }
+
+        const bgPdfBlob = await buildVectorPdfFromSpecs(pdfSpecs);
+        const bgPdfBytes = new Uint8Array(await bgPdfBlob.arrayBuffer());
+
+        // Render small JPEG thumbnail from first exported page
+        let thumbBytes = null;
+        try {
+          const tCv = document.createElement('canvas');
+          tCv._forceA4 = true;
+          tCv._forceWidth = width;
+          tCv._forceDpr = 0.5;
+          renderVariationPreviewCanvas(tCv, extractRichLinesFromEditor(document.getElementById('richPreviewEditor')), fontSize, state.previewLineHeight, letterSpacing, textLayout, pages[0]);
+          const tBlob = await canvasToBlobSafe(tCv, 'image/jpeg', 0.80);
+          if (tBlob) thumbBytes = new Uint8Array(await tBlob.arrayBuffer());
+        } catch (_) {}
+
+        const gnBytes = gnPackDocumentArchive(docTitle, bgPdfBytes, gnPageSpecs, thumbBytes);
+        return new Blob([gnBytes], { type: 'application/vnd.com.goodnotesapp.goodnotes.v5' });
+      }
+
+      async function buildGoodnotesFileForImportedPdf(pages, mainEl, activeProj, fontSize, letterSpacing, docTitle, onPageProgress) {
+        if (!loadedPdfBytes || !window.PDFLib) {
+          throw new Error('Imported PDF bytes unavailable');
+        }
+        const srcDoc = await window.PDFLib.PDFDocument.load(loadedPdfBytes, { ignoreEncryption: true });
+        const outDoc = await window.PDFLib.PDFDocument.create();
+        const copiedPages = await outDoc.copyPages(srcDoc, pages.map(p => p - 1));
+        const measureCv = document.createElement('canvas');
+        const measureCtx = measureCv.getContext('2d');
+        const gnPageSpecs = [];
+
+        for (let i = 0; i < pages.length; i++) {
+          const pageNum = pages[i];
+          if (typeof onPageProgress === 'function') onPageProgress(pageNum);
+          const pdfPage = copiedPages[i];
+          outDoc.addPage(pdfPage);
+          const { width: wPt, height: hPt } = pdfPage.getSize();
+          const stageCv = mainEl ? mainEl.querySelector(`[data-pdf-canvas="${pageNum}"]`) : null;
+          const cssW = (stageCv && parseFloat(stageCv.style.width)) || 794;
+          const cssH = (stageCv && parseFloat(stageCv.style.height)) || Math.round(cssW * (hPt / Math.max(1, wPt)));
+          // Goodnotes maps PDF points to GN units at 11/6 (1.83333x)
+          const gnW = wPt * (11 / 6);
+          const gnH = hPt * (11 / 6);
+          const gnScale = gnW / cssW;
+          const pageStrokes = [];
+
+          const pageTbs = (state.textboxes || []).filter(tb => (tb.page || 1) === pageNum);
+          for (const tb of pageTbs) {
+            const tbX = (tb.xPct / 100) * cssW;
+            const tbY = (tb.yPct / 100) * cssH;
+            const tbMaxW = Math.max(80, ((tb.widthPct || 35) / 100) * cssW);
+            const tbSize = tb.fontSize || fontSize;
+            const tbColor = tb.color || '#1D1D1F';
+            const tbInput = tbToRichLines(tb);
+            const isAutoW = Boolean(tb.autoWidth);
+            const layoutMaxW = isAutoW ? 4000 : tbMaxW;
+            const tbLayout = computePreviewLayout(tbInput, activeProj, state.variation, tbSize, 1.45, letterSpacing, state.guides, layoutMaxW, null, measureCtx, false, 'blank');
+            const dx = tbX - 28;
+            const dy = tbY - 28;
+            for (const pl of (tbLayout.pills || [])) {
+              const rgb = parseCssColorToPdfRgb(pl.color || state.previewHighlightColor, '#FEF08A');
+              const yMid = (dy + pl.y - tbSize * 0.30) * gnScale;
+              const x0 = (dx + pl.x + 2) * gnScale;
+              const x1 = Math.max(x0 + 2, (dx + pl.x + pl.width - 2) * gnScale);
+              pageStrokes.push({
+                widthGn: Math.max(8, tbSize * 0.78 * gnScale),
+                startPt: { x: x0, y: yMid },
+                quads: [[(x0 + x1) * 0.5, yMid, x1, yMid]],
+                rgba: [rgb[0], rgb[1], rgb[2], 0.40]
+              });
+            }
+            gnCollectStrokesFromLayoutItems(tbLayout.items || [], tbSize, tbColor, dx, dy, gnScale, pageStrokes, null);
+          }
+          gnPageSpecs.push({ gnW, gnH, strokes: pageStrokes });
+        }
+
+        const bgPdfBytes = new Uint8Array(await outDoc.save());
+        let thumbBytes = null;
+        try {
+          const p1Cv = mainEl ? mainEl.querySelector(`[data-pdf-canvas="${pages[0]}"]`) : null;
+          if (p1Cv && p1Cv.width > 0) {
+            const tBlob = await canvasToBlobSafe(p1Cv, 'image/jpeg', 0.78);
+            if (tBlob) thumbBytes = new Uint8Array(await tBlob.arrayBuffer());
+          }
+        } catch (_) {}
+
+        const gnBytes = gnPackDocumentArchive(docTitle, bgPdfBytes, gnPageSpecs, thumbBytes);
+        return new Blob([gnBytes], { type: 'application/vnd.com.goodnotesapp.goodnotes.v5' });
+      }
+
       async function buildVectorPdfForStudioPages(pages, textLayout, activeProj, fontSize, letterSpacing, onPageProgress) {
         const d = a4Dims();
         const width = d.w, height = d.h;
@@ -14815,7 +15536,7 @@ ${isGuest ? `
                 <div class="flex items-center gap-5">
                   <h3 class="text-[17px] font-semibold">${th ? 'ส่งออก' : 'Export'}</h3>
                   <div role="radiogroup" aria-label="${th ? 'รูปแบบไฟล์' : 'File type'}" class="inline-flex items-center gap-2.5 ink-seg">
-                    ${segBtn('pdf')}${segBtn('png')}
+                    ${segBtn('pdf')}${segBtn('png')}${segBtn('goodnotes')}
                   </div>
                 </div>
                 ${CLOSE_BTN('closeExpModalBtn')}
@@ -14860,7 +15581,8 @@ ${isGuest ? `
           const paint = () => {
             card.querySelectorAll('[data-fmt]').forEach(b => {
               const on = b.getAttribute('data-fmt') === fmt;
-              b.textContent = b.getAttribute('data-fmt').toUpperCase();
+              const fId = b.getAttribute('data-fmt');
+              b.textContent = fId === 'goodnotes' ? '.goodnotes' : fId.toUpperCase();
               b.setAttribute('aria-checked', on);
               b.className = `relative h-8 px-4 rounded-xl text-[13px] font-semibold transition-colors ${on ? 'ink-o' : 'text-[#6E6E73] hover:text-[#1D1D1F]'}`;
             });
@@ -14909,7 +15631,7 @@ ${isGuest ? `
             go.disabled = cost === 0 || (currentUser && !w);
             const goTxt = !currentUser ? (th ? 'เข้าสู่ระบบเพื่อส่งออก' : 'Sign in to export')
               : cost === 0 ? (th ? 'เลือกอย่างน้อย 1 หน้า' : 'Pick at least 1 page')
-              : (th ? `ส่งออก ${cost} หน้า เป็น ${fmt.toUpperCase()}` : `Export ${cost} page${cost > 1 ? 's' : ''} as ${fmt.toUpperCase()}`);
+              : (th ? `ส่งออก ${cost} หน้า เป็น ${fmt === 'goodnotes' ? '.goodnotes' : fmt.toUpperCase()}` : `Export ${cost} page${cost > 1 ? 's' : ''} as ${fmt === 'goodnotes' ? '.goodnotes' : fmt.toUpperCase()}`);
             // paying accounts see the coin on the button too: [ส่งออก 3 หน้า เป็น PDF] [● 3]
             const showCoin = currentUser && w && !w.is_lifetime && cost > 0;
             go.innerHTML = `<span>${escHtml(goTxt)}</span>${showCoin ? `<span class="inline-flex items-center gap-1 ml-2 pl-1.5 pr-2.5 h-7 rounded-full bg-white/15">${hlIcon('sheet', 16, '#FFFFFF')}<span class="tabular-nums">${cost}</span></span>` : ''}`;
@@ -15013,12 +15735,21 @@ ${isGuest ? `
             const ready = await billingReady();
             if (!ready) { paint(); return; }
             const kind = fmt;
-            const ticket = await billingConsume(kind, pages.length, docFontCountForExport());
+            const quotaKind = kind === 'goodnotes' ? 'pdf' : kind;
+            const ticket = await billingConsume(quotaKind, pages.length, docFontCountForExport());
             if (!ticket) { if (!overlay.classList.contains('hidden') && document.getElementById('expGo')) paint(); return; }
             sheetFly(go, pages.length);
             showBuilding();
             try {
-              if (kind === 'pdf') {
+              if (kind === 'goodnotes') {
+                const onProg = (p) => showToast(th ? `กำลังสร้างหน้า ${p} (.goodnotes)…` : `Building Goodnotes page ${p}…`);
+                const gnBlob = loadedPdfDoc
+                  ? await buildGoodnotesFileForImportedPdf(pages, main, getActiveProject(), state.previewSize, state.previewSpacing, activeDoc.title || baseName, onProg)
+                  : await buildGoodnotesFileForStudioPages(pages, textLayout, getActiveProject(), state.previewSize, state.previewSpacing, activeDoc.title || baseName, onProg);
+                if (!gnBlob || gnBlob.size < 100) throw new Error('no pages');
+                const file = new File([gnBlob], `${baseName}-LineLux.goodnotes`, { type: 'application/vnd.com.goodnotesapp.goodnotes.v5' });
+                await finishDelivery([file], th ? `ส่งออกไฟล์ .goodnotes (${pages.length} หน้า) เรียบร้อยแล้ว เปิดลบและเขียนต่อใน Goodnotes ได้เลย` : `Exported editable .goodnotes (${pages.length} pages)`, ticket);
+              } else if (kind === 'pdf') {
                 const onProg = (p) => showToast(th ? `กำลังสร้างหน้า ${p} (Vector)…` : `Building vector page ${p}…`);
                 const pdfBlob = loadedPdfDoc
                   ? await buildVectorPdfForImportedPdf(pages, main, getActiveProject(), state.previewSize, state.previewSpacing, onProg)
