@@ -13,7 +13,8 @@ const SUPABASE_ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_PQ7f3J0CC
 const TTL = { put: 300, get: 900, delete: 300 };
 const ID_RE = /^[A-Za-z0-9_-]{1,100}$/;
 const UID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ALLOWED_ORIGINS = (process.env.R2_ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+const MAX_BYTES = { glyphs: 5e6, ttf: 3e6, thumb: 1e6, pdf: 26214400 };
+const ALLOWED_ORIGINS = (process.env.R2_ALLOWED_ORIGINS || 'https://linelux.app,https://www.linelux.app,https://linelux.vercel.app').split(',').map(s => s.trim()).filter(Boolean);
 
 function sha256hex(s) { return crypto.createHash('sha256').update(s).digest('hex'); }
 function hmac(key, s) { return crypto.createHmac('sha256', key).update(s).digest(); }
@@ -34,7 +35,8 @@ function buildKey(userId, kind, id, ext) {
   }
 }
 
-function presign(method, key, expires) {
+// size (uploads): signed into the URL, so R2 refuses a body of any other length
+function presign(method, key, expires, size) {
   const accountId = process.env.R2_ACCOUNT_ID;
   const bucket = process.env.R2_BUCKET_NAME;
   const accessKey = process.env.R2_ACCESS_KEY_ID;
@@ -52,10 +54,10 @@ function presign(method, key, expires) {
     'X-Amz-Credential': `${accessKey}/${scope}`,
     'X-Amz-Date': amzDate,
     'X-Amz-Expires': String(expires),
-    'X-Amz-SignedHeaders': 'host'
+    'X-Amz-SignedHeaders': size ? 'content-length;host' : 'host'
   };
   const canonicalQuery = Object.keys(query).sort().map(k => `${rfc3986(k)}=${rfc3986(query[k])}`).join('&');
-  const canonicalRequest = [method, path, canonicalQuery, `host:${host}\n`, 'host', 'UNSIGNED-PAYLOAD'].join('\n');
+  const canonicalRequest = [method, path, canonicalQuery, `${size ? `content-length:${size}\n` : ''}host:${host}\n`, size ? 'content-length;host' : 'host', 'UNSIGNED-PAYLOAD'].join('\n');
   const stringToSign = ['AWS4-HMAC-SHA256', amzDate, scope, sha256hex(canonicalRequest)].join('\n');
   const kDate = hmac('AWS4' + secretKey, date);
   const kRegion = hmac(kDate, 'auto');
@@ -73,13 +75,25 @@ async function verifyUser(req) {
     const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${m[1]}` } });
     if (!r.ok) return null;
     const u = await r.json();
-    return u && u.id && UID_RE.test(u.id) ? u : null;
+    return u && u.id && UID_RE.test(u.id) ? { id: u.id, token: m[1] } : null;
+  } catch (_) { return null; }
+}
+
+// per-account limits live in the database (r2_allow_put). true / false, or null when it cannot be checked right now
+async function allowPut(user, kind, id) {
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/r2_allow_put`, {
+      method: 'POST', headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${user.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_kind: kind, p_id: String(id) })
+    });
+    if (r.status === 404) return true;   // SQL not installed yet
+    return r.ok ? (await r.json()) === true : null;
   } catch (_) { return null; }
 }
 
 function setCors(req, res) {
   const origin = req.headers.origin;
-  if (origin && (!ALLOWED_ORIGINS.length || ALLOWED_ORIGINS.includes(origin))) {
+  if (origin && ALLOWED_ORIGINS.includes(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type');
@@ -119,8 +133,18 @@ module.exports = async function handler(req, res) {
     if (op !== 'put' && op !== 'get' && op !== 'delete') return send(400, { error: 'bad_op' });
     const key = buildKey(user.id, body.kind, body.id, body.ext);
     if (!key) return send(400, { error: 'bad_key' });
+    let size;
+    if (op === 'put') {
+      if (body.size !== undefined) {
+        size = Number(body.size);
+        if (!Number.isInteger(size) || size < 1 || size > MAX_BYTES[body.kind]) return send(413, { error: 'too_large' });
+      }
+      const ok = await allowPut(user, body.kind, body.id);
+      if (ok === null) return send(503, { error: 'try_again' });
+      if (!ok) return send(403, { error: 'quota' });
+    }
     const method = op === 'put' ? 'PUT' : op === 'delete' ? 'DELETE' : 'GET';
-    return send(200, { url: presign(method, key, TTL[op]), key, expires: TTL[op] });
+    return send(200, { url: presign(method, key, TTL[op], size), key, expires: TTL[op] });
   } catch (e) {
     return send(500, { error: 'presign_failed' });
   }
