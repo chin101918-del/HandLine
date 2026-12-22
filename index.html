@@ -3512,7 +3512,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-22.8';
+      const LINELUX_APP_BUILD = '2026-12-22.9';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -16380,6 +16380,16 @@ ${isGuest ? `
             try {
               const uid = currentUser.id;
               stopCloudLiveSync();
+              // Remove user's uploaded PDFs via Supabase Storage API (direct SQL delete on storage.objects is blocked by Supabase)
+              try {
+                const { data: files } = await supabaseClient.storage.from(PDF_STORAGE_BUCKET).list(uid, { limit: 1000 });
+                if (Array.isArray(files) && files.length > 0) {
+                  const paths = files.map(f => `${uid}/${f.name}`);
+                  await supabaseClient.storage.from(PDF_STORAGE_BUCKET).remove(paths);
+                }
+              } catch (stErr) {
+                noteErr(stErr, 'delete-account-storage');
+              }
               const { error } = await supabaseClient.rpc('delete_my_account');
               if (error) throw error;
               // Wipe this account's local copy too (other accounts' stashes on this device are untouched)
