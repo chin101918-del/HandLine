@@ -3498,7 +3498,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-22.1';
+      const LINELUX_APP_BUILD = '2026-12-22.3';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -7690,7 +7690,8 @@
         const look = fit ? packLook({ ...fit, tokens: fit.totalTokens || fit.tokens }) : null;
         const price = fit ? fit.price : effectiveLifetimePrice(w);
         const name = fit ? look.name : bt('สมุดไม่มีวันหมด', 'Endless notebook');
-        const fewer = opts.fewer && have > 0;
+        const fewerPages = opts.fewerPages !== undefined ? opts.fewerPages : have;
+        const fewer = Boolean(opts.fewer) && fewerPages > 0;
         const r = await billingDialog(`
           <div class="flex flex-col items-center gap-[18px] text-center pt-2">
             <span class="flex">${hlIcon('paper-torn', 76, '#1D1D1F')}</span>
@@ -7708,7 +7709,7 @@
             </div>
             <button type="button" data-bd="buy" class="${BD_BTN_MAIN}">${bt(`ซื้อ${name} · ฿${price}`, `Buy ${name} · ฿${price}`)}</button>
             <div class="w-full flex gap-2">
-              ${fewer ? `<button type="button" data-bd="fewer" class="flex-1 h-11 rounded-[14px] bg-[#F5F5F7] hover:bg-[#ECECF0] text-[13px] font-medium">${bt(`ส่งออกแค่ ${have} หน้าก่อน`, `Export ${have} page${have > 1 ? 's' : ''} for now`)}</button>` : ''}
+              ${fewer ? `<button type="button" data-bd="fewer" class="flex-1 h-11 rounded-[14px] bg-[#F5F5F7] hover:bg-[#ECECF0] text-[13px] font-medium">${bt(`ส่งออกแค่ ${fewerPages} หน้าก่อน`, `Export ${fewerPages} page${fewerPages > 1 ? 's' : ''} for now`)}</button>` : ''}
               <button type="button" data-bd="more" class="flex-1 h-11 rounded-[14px] bg-[#F5F5F7] hover:bg-[#ECECF0] text-[13px] font-medium">${bt('ดูสมุดแบบอื่น', 'Other notebooks')}</button>
             </div>
           </div>`);
@@ -9849,7 +9850,7 @@
       }
 
       // Build the 2 protobuf records (CRDT header + stroke body) for one live Goodnotes stroke
-      function gnBuildStrokeRecords(strokeUuid, tplBytes, rgba, zOrder, seqNum, deviceId) {
+      function gnBuildStrokeRecords(strokeUuid, tplBytes, rgba, zOrder, seqNum, deviceId, isHighlighter = false) {
         const lamport = 2;
         const randTag = gnRand32();
         const hdr = gnConcatU8([
@@ -9860,23 +9861,32 @@
           gnPbVarint(14, 5381),
           gnPbVarint(16, 24)
         ]);
+        const r = Number(Array.isArray(rgba) ? rgba[0] : rgba?.r) || 0;
+        const g = Number(Array.isArray(rgba) ? rgba[1] : rgba?.g) || 0;
+        const b = Number(Array.isArray(rgba) ? rgba[2] : rgba?.b) || 0;
+        const aRaw = Array.isArray(rgba) ? rgba[3] : rgba?.a;
+        const a = Number.isFinite(Number(aRaw)) ? Number(aRaw) : 1.0;
         const colParts = [];
-        if (rgba[0] > 0.001) colParts.push(gnPbF32(1, rgba[0]));
-        if (rgba[1] > 0.001) colParts.push(gnPbF32(2, rgba[1]));
-        if (rgba[2] > 0.001) colParts.push(gnPbF32(3, rgba[2]));
-        colParts.push(gnPbF32(4, rgba[3]));
+        if (r > 0.001) colParts.push(gnPbF32(1, r));
+        if (g > 0.001) colParts.push(gnPbF32(2, g));
+        if (b > 0.001) colParts.push(gnPbF32(3, b));
+        colParts.push(gnPbF32(4, a));
 
-        const bodyInner = gnConcatU8([
+        const bodyFields = [
           gnPbStr(1, strokeUuid),
           gnPbBytes(2, gnWrapBv41(tplBytes)),
-          gnPbMsg(4, colParts),
+          gnPbMsg(4, colParts)
+        ];
+        if (isHighlighter) bodyFields.push(gnPbVarint(5, 1));
+        bodyFields.push(
           gnPbBytes(6, new Uint8Array(0)),
           gnPbMsg(7, [gnPbMsg(1, [gnPbVarint(1, zOrder), gnPbVarint(2, gnRand32())])]),
           gnPbBytes(9, new Uint8Array(0)),
           gnPbMsg(15, [gnPbVarint(1, lamport), gnPbVarint(2, randTag)]),
           gnPbBytes(20, new Uint8Array(0)),
           gnPbVarint(21, 24)
-        ]);
+        );
+        const bodyInner = gnConcatU8(bodyFields);
         const body = gnPbBytes(7, bodyInner);
         return [hdr, body];
       }
@@ -9916,7 +9926,7 @@
             const belowCutY = item.canvasHeight * (state.guides.baseline - 0.005);
             const strokeBoost = (item.scriptPos === 'sub' || item.scriptPos === 'sup') ? SCRIPT_STROKE_WIDTH_BOOST : 1;
             const rgb = parseCssColorToPdfRgb(item.textColor || inkColor, '#1D1D1F');
-            const rgba = [rgb[0], rgb[1], rgb[2], 1.0];
+            const rgba = [rgb.r, rgb.g, rgb.b, typeof rgb.a === 'number' ? rgb.a : 1.0];
 
             const mapPt = (gx, gy) => {
               const cx = offsetX + gx * scale;
@@ -10115,7 +10125,7 @@
           for (const s of sp.strokes) {
             const sUuid = gnUuid();
             const tplBytes = gnEncodeStrokeTpl(s.widthGn, s.startPt, s.quads);
-            const [hdr, body] = gnBuildStrokeRecords(sUuid, tplBytes, s.rgba, zOrder++, seqNum++, deviceId);
+            const [hdr, body] = gnBuildStrokeRecords(sUuid, tplBytes, s.rgba, zOrder++, seqNum++, deviceId, Boolean(s.isHighlighter));
             noteRecs.push(hdr, body);
           }
           zipEntries.push({ name: `notes/${notesUuid}`, data: gnPbDelimited(noteRecs) });
@@ -10213,7 +10223,8 @@
               widthGn: Math.max(8, pillH * 0.86 * gnScale),
               startPt: { x: x0, y: yMid },
               quads: [[(x0 + x1) * 0.5, yMid, x1, yMid]],
-              rgba: [rgb[0], rgb[1], rgb[2], 0.40]
+              rgba: [rgb.r, rgb.g, rgb.b, 0.50],
+              isHighlighter: true
             });
           }
 
@@ -10244,7 +10255,8 @@
                 widthGn: Math.max(8, tbSize * 0.78 * gnScale),
                 startPt: { x: x0, y: yMid },
                 quads: [[(x0 + x1) * 0.5, yMid, x1, yMid]],
-                rgba: [rgb[0], rgb[1], rgb[2], 0.40]
+                rgba: [rgb.r, rgb.g, rgb.b, 0.50],
+              isHighlighter: true
               });
             }
             gnCollectStrokesFromLayoutItems(tbLayout.items || [], tbSize, tbColor, dx, dy, gnScale, pageStrokes, fallbackDraws);
@@ -10321,7 +10333,8 @@
                 widthGn: Math.max(8, tbSize * 0.78 * gnScale),
                 startPt: { x: x0, y: yMid },
                 quads: [[(x0 + x1) * 0.5, yMid, x1, yMid]],
-                rgba: [rgb[0], rgb[1], rgb[2], 0.40]
+                rgba: [rgb.r, rgb.g, rgb.b, 0.50],
+              isHighlighter: true
               });
             }
             gnCollectStrokesFromLayoutItems(tbLayout.items || [], tbSize, tbColor, dx, dy, gnScale, pageStrokes, null);
@@ -15528,14 +15541,22 @@ ${isGuest ? `
           const sel = new Set(Array.isArray(preset) && preset.length ? preset.filter(p => p >= 1 && p <= totalPages) : Array.from({ length: totalPages }, (_, i) => i + 1));
           let w = currentUser ? walletStatus : null;
 
+          const GOODNOTES_SHEET_COST = 2;
           const s = openBillingSheet('max-w-lg');
-          const segBtn = (id, label) => `<button type="button" role="radio" data-fmt="${id}" class="h-10 rounded-[10px] text-sm font-semibold transition-colors"></button>`;
+          const segBtn = (id) => {
+            const label = id === 'goodnotes' ? '.goodnotes' : id.toUpperCase();
+            const badge = id === 'goodnotes'
+              ? `<span class="pointer-events-none absolute -top-3.5 -right-2.5 z-10 inline-flex items-center" style="transform:rotate(-7deg);"><canvas data-gn-new-badge="1" class="block" aria-hidden="true"></canvas></span>`
+              : '';
+            const aria = id === 'goodnotes' ? ` aria-label=".goodnotes (${th ? 'ใหม่' : 'New'})"` : '';
+            return `<button type="button" role="radio" data-fmt="${id}"${aria} class="relative overflow-visible h-8 px-3 sm:px-4 rounded-xl text-[13px] font-semibold transition-colors"><span>${label}</span>${badge}</button>`;
+          };
           card.innerHTML = `
             <div class="flex flex-col gap-4">
-              <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-5">
-                  <h3 class="text-[17px] font-semibold">${th ? 'ส่งออก' : 'Export'}</h3>
-                  <div role="radiogroup" aria-label="${th ? 'รูปแบบไฟล์' : 'File type'}" class="inline-flex items-center gap-2.5 ink-seg">
+              <div class="flex items-center justify-between gap-2 sm:gap-3">
+                <div class="flex items-center gap-3 sm:gap-5 min-w-0">
+                  <h3 class="text-[17px] font-semibold shrink-0">${th ? 'ส่งออก' : 'Export'}</h3>
+                  <div role="radiogroup" aria-label="${th ? 'รูปแบบไฟล์' : 'File type'}" class="inline-flex items-center gap-1.5 sm:gap-2.5 ink-seg">
                     ${segBtn('pdf')}${segBtn('png')}${segBtn('goodnotes')}
                   </div>
                 </div>
@@ -15570,22 +15591,149 @@ ${isGuest ? `
             </div>`;
           if (!s) return;
 
+          // Render "ใหม่" badge using the user's active handwriting font (falls back to SampleThaiHandwriting)
+          const renderGoodnotesNewBadge = () => {
+            const cv = card.querySelector('[data-gn-new-badge]');
+            if (!cv) return;
+            const badgeText = th ? 'ใหม่' : 'New';
+            const inkColor = '#1D1D1F';
+            const dpr = Math.max(2, window.devicePixelRatio || 2);
+            const cssW = th ? 34 : 32;
+            const cssH = 20;
+            cv.style.width = `${cssW}px`;
+            cv.style.height = `${cssH}px`;
+            cv.width = Math.round(cssW * dpr);
+            cv.height = Math.round(cssH * dpr);
+            const ctx = cv.getContext('2d');
+            if (!ctx) return;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, cssW, cssH);
+
+            let drewHand = false;
+            try {
+              const activeProj = getActiveProject();
+              if (activeProj) {
+                const fontSize = th ? 13 : 12;
+                const richInput = [{ listType: null, listPrefix: '', segments: [{ text: badgeText, highlighted: false, hlColor: null, textColor: inkColor }] }];
+                const layout = computePreviewLayout(richInput, activeProj, 0, fontSize, 1.35, 0, state.guides, 240, null, ctx, false, 'blank');
+                const items = (layout && layout.items) ? layout.items.filter(it => it.type === 'glyph') : [];
+                const hasCustom = items.some(it => (it.strokes && it.strokes.length > 0) || it.isTtf);
+                if (hasCustom && items.length > 0) {
+                  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+                  for (const item of items) {
+                    const span = Math.max((item.canvasHeight || 100) * (state.guides.baseline - state.guides.ascender), 1);
+                    const scale = (fontSize * (item.scaleFactor || 1)) / span;
+                    if (item.strokes && item.strokes.length > 0) {
+                      let ox, oy;
+                      if (item.isCombining) {
+                        const markCenter = ((item.minX + item.maxX) / 2) * scale;
+                        if (typeof item.markDX === 'number' && typeof item.markBottomDY === 'number') {
+                          const em = fontSize * (item.scaleFactor || 1);
+                          ox = item.baseCenterX + item.markDX * em - markCenter;
+                          oy = item.baselineY + item.markBottomDY * em - item.markMaxY * scale;
+                        } else {
+                          const tallShift = TALL_ASCENDERS.has(item.baseCp) ? -fontSize * (item.scaleFactor || 1) * 0.14 : 0;
+                          ox = item.baseCenterX - markCenter + tallShift;
+                          oy = item.baselineY - item.canvasHeight * state.guides.baseline * scale;
+                          if (item.stackAboveSaraAm) oy -= fontSize * (item.scaleFactor || 1) * 0.28;
+                          else if (item.stackAboveVowel) oy -= fontSize * (item.scaleFactor || 1) * 0.24;
+                        }
+                      } else {
+                        ox = item.x - item.minX * scale;
+                        oy = item.baselineY - item.canvasHeight * state.guides.baseline * scale;
+                      }
+                      for (const st of item.strokes) {
+                        for (const pt of (st.points || [])) {
+                          const px = ox + pt.x * scale, py = oy + pt.y * scale;
+                          if (px < minX) minX = px;
+                          if (px > maxX) maxX = px;
+                          if (py < minY) minY = py;
+                          if (py > maxY) maxY = py;
+                        }
+                      }
+                    } else {
+                      const x0 = item.isCombining ? (item.baseCenterX - fontSize * 0.3) : item.x;
+                      const x1 = x0 + (item.glyphW || fontSize * 0.55);
+                      if (x0 < minX) minX = x0;
+                      if (x1 > maxX) maxX = x1;
+                      if (item.baselineY - fontSize * 0.9 < minY) minY = item.baselineY - fontSize * 0.9;
+                      if (item.baselineY + fontSize * 0.2 > maxY) maxY = item.baselineY + fontSize * 0.2;
+                    }
+                  }
+                  if (Number.isFinite(minX) && Number.isFinite(maxX) && maxX > minX) {
+                    const pad = 2.5;
+                    const bw = maxX - minX, bh = Math.max(1, maxY - minY);
+                    const fit = Math.min((cssW - pad * 2) / bw, (cssH - pad * 2) / bh, 1.35);
+                    const tx = (cssW - bw * fit) * 0.5 - minX * fit;
+                    const ty = (cssH - bh * fit) * 0.5 - minY * fit;
+                    ctx.save();
+                    ctx.translate(tx, ty);
+                    ctx.scale(fit, fit);
+                    for (const item of items) {
+                      const span = Math.max((item.canvasHeight || 100) * (state.guides.baseline - state.guides.ascender), 1);
+                      const scale = (fontSize * (item.scaleFactor || 1)) / span;
+                      if (item.strokes && item.strokes.length > 0) {
+                        let ox, oy;
+                        if (item.isCombining) {
+                          const markCenter = ((item.minX + item.maxX) / 2) * scale;
+                          if (typeof item.markDX === 'number' && typeof item.markBottomDY === 'number') {
+                            const em = fontSize * (item.scaleFactor || 1);
+                            ox = item.baseCenterX + item.markDX * em - markCenter;
+                            oy = item.baselineY + item.markBottomDY * em - item.markMaxY * scale;
+                          } else {
+                            const tallShift = TALL_ASCENDERS.has(item.baseCp) ? -fontSize * (item.scaleFactor || 1) * 0.14 : 0;
+                            ox = item.baseCenterX - markCenter + tallShift;
+                            oy = item.baselineY - item.canvasHeight * state.guides.baseline * scale;
+                            if (item.stackAboveSaraAm) oy -= fontSize * (item.scaleFactor || 1) * 0.28;
+                            else if (item.stackAboveVowel) oy -= fontSize * (item.scaleFactor || 1) * 0.24;
+                          }
+                        } else {
+                          ox = item.x - item.minX * scale;
+                          oy = item.baselineY - item.canvasHeight * state.guides.baseline * scale;
+                        }
+                        for (const st of item.strokes) {
+                          drawSmoothStroke(ctx, st, scale, ox, oy, state.pressureSensitive, inkColor, 1.35);
+                        }
+                      } else {
+                        ctx.fillStyle = inkColor;
+                        const fam = (item.isTtf && item.ttfFamily) ? `"${item.ttfFamily}", "SampleThaiHandwriting", "Noto Sans Thai", sans-serif` : '"SampleThaiHandwriting", "Noto Sans Thai", sans-serif';
+                        ctx.font = `400 ${Math.round(fontSize * (item.scaleFactor || 1))}px ${fam}`;
+                        ctx.textAlign = item.isCombining ? 'center' : 'left';
+                        ctx.textBaseline = 'alphabetic';
+                        ctx.fillText(item.displayChar || item.char, item.isCombining ? item.baseCenterX : item.x, item.baselineY);
+                      }
+                    }
+                    ctx.restore();
+                    drewHand = true;
+                  }
+                }
+              }
+            } catch (_) {}
+
+            if (!drewHand) {
+              ctx.fillStyle = inkColor;
+              ctx.font = `400 ${th ? 15 : 13}px "SampleThaiHandwriting", "Noto Sans Thai", sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(badgeText, cssW * 0.5, cssH * 0.56);
+            }
+          };
+
           let shortInfo = null;
           // not enough paper → the paper sheet; "export N pages for now" re-opens this with the first N chosen pages
           const askMorePaper = async () => {
             if (!shortInfo) { openBillingModal(); return; }
             const chosen = Array.from(sel).sort((a, b) => a - b);
-            const r = await showNotEnoughTokens(shortInfo.need, shortInfo.have, { fewer: true });
-            if (r === 'fewer') openStudioExportModal(chosen.slice(0, shortInfo.have));
+            const r = await showNotEnoughTokens(shortInfo.need, shortInfo.have, { fewer: shortInfo.maxPages > 0, fewerPages: shortInfo.maxPages });
+            if (r === 'fewer' && shortInfo.maxPages > 0) openStudioExportModal(chosen.slice(0, shortInfo.maxPages));
           };
           const paint = () => {
             card.querySelectorAll('[data-fmt]').forEach(b => {
               const on = b.getAttribute('data-fmt') === fmt;
-              const fId = b.getAttribute('data-fmt');
-              b.textContent = fId === 'goodnotes' ? '.goodnotes' : fId.toUpperCase();
               b.setAttribute('aria-checked', on);
-              b.className = `relative h-8 px-4 rounded-xl text-[13px] font-semibold transition-colors ${on ? 'ink-o' : 'text-[#6E6E73] hover:text-[#1D1D1F]'}`;
+              b.className = `relative overflow-visible h-8 px-3 sm:px-4 rounded-xl text-[13px] font-semibold transition-colors ${on ? 'ink-o' : 'text-[#6E6E73] hover:text-[#1D1D1F]'}`;
             });
+            renderGoodnotesNewBadge();
             card.querySelectorAll('[data-exp-page]').forEach(b => {
               const on = sel.has(+b.getAttribute('data-exp-page'));
               b.setAttribute('aria-pressed', on);
@@ -15598,8 +15746,10 @@ ${isGuest ? `
               }
             });
             requestAnimationFrame(() => hydrateInkStrokes(card, { force: false }));
-            const cost = sel.size;
-            document.getElementById('expSelCount').textContent = th ? `${cost} จาก ${totalPages}` : `${cost} of ${totalPages}`;
+            const pageCount = sel.size;
+            const unitCost = fmt === 'goodnotes' ? GOODNOTES_SHEET_COST : 1;
+            const cost = pageCount * unitCost;
+            document.getElementById('expSelCount').textContent = th ? `${pageCount} จาก ${totalPages}` : `${pageCount} of ${totalPages}`;
             const box = document.getElementById('expCostBox');
             const go = document.getElementById('expGo');
             let short = false;
@@ -15622,16 +15772,19 @@ ${isGuest ? `
                 </div>`;
                 const buy = document.getElementById('expBuy');
                 if (buy) buy.addEventListener('click', () => askMorePaper());
-                shortInfo = { need: cost, have: dl + paid };
+                shortInfo = { need: cost, have: dl + paid, maxPages: Math.floor((dl + paid) / unitCost) };
+              } else if (fmt === 'goodnotes') {
+                box.classList.remove('hidden');
+                box.innerHTML = `<div class="flex items-center gap-2 rounded-2xl bg-[#F5F5F7] px-4 py-2.5 text-[12px] text-[#424245]">${hlIcon('sheet', 16, '#6E6E73', 'shrink-0')}<span>${th ? `ส่งออกเป็น .goodnotes ใช้ ${GOODNOTES_SHEET_COST} แผ่นกระดาษต่อหน้า` : `Exporting as .goodnotes uses ${GOODNOTES_SHEET_COST} sheets per page`}</span></div>`;
               } else {
                 box.innerHTML = '';
                 box.classList.add('hidden');
               }
             }
-            go.disabled = cost === 0 || (currentUser && !w);
+            go.disabled = pageCount === 0 || (currentUser && !w);
             const goTxt = !currentUser ? (th ? 'เข้าสู่ระบบเพื่อส่งออก' : 'Sign in to export')
-              : cost === 0 ? (th ? 'เลือกอย่างน้อย 1 หน้า' : 'Pick at least 1 page')
-              : (th ? `ส่งออก ${cost} หน้า เป็น ${fmt === 'goodnotes' ? '.goodnotes' : fmt.toUpperCase()}` : `Export ${cost} page${cost > 1 ? 's' : ''} as ${fmt === 'goodnotes' ? '.goodnotes' : fmt.toUpperCase()}`);
+              : pageCount === 0 ? (th ? 'เลือกอย่างน้อย 1 หน้า' : 'Pick at least 1 page')
+              : (th ? `ส่งออก ${pageCount} หน้า เป็น ${fmt === 'goodnotes' ? '.goodnotes' : fmt.toUpperCase()}` : `Export ${pageCount} page${pageCount > 1 ? 's' : ''} as ${fmt === 'goodnotes' ? '.goodnotes' : fmt.toUpperCase()}`);
             // paying accounts see the coin on the button too: [ส่งออก 3 หน้า เป็น PDF] [● 3]
             const showCoin = currentUser && w && !w.is_lifetime && cost > 0;
             go.innerHTML = `<span>${escHtml(goTxt)}</span>${showCoin ? `<span class="inline-flex items-center gap-1 ml-2 pl-1.5 pr-2.5 h-7 rounded-full bg-white/15">${hlIcon('sheet', 16, '#FFFFFF')}<span class="tabular-nums">${cost}</span></span>` : ''}`;
@@ -15736,9 +15889,10 @@ ${isGuest ? `
             if (!ready) { paint(); return; }
             const kind = fmt;
             const quotaKind = kind === 'goodnotes' ? 'pdf' : kind;
-            const ticket = await billingConsume(quotaKind, pages.length, docFontCountForExport());
+            const sheetCost = pages.length * (kind === 'goodnotes' ? GOODNOTES_SHEET_COST : 1);
+            const ticket = await billingConsume(quotaKind, sheetCost, docFontCountForExport());
             if (!ticket) { if (!overlay.classList.contains('hidden') && document.getElementById('expGo')) paint(); return; }
-            sheetFly(go, pages.length);
+            sheetFly(go, sheetCost);
             showBuilding();
             try {
               if (kind === 'goodnotes') {
