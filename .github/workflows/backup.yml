@@ -1,0 +1,48 @@
+name: Supabase backup to R2
+# This repository is public: never upload the dump as an artifact and never print it. It goes only to the private R2 bucket.
+on:
+  schedule:
+    - cron: '23 19 */3 * *'   # every 3 days, 02:23 Bangkok time
+  workflow_dispatch:
+    inputs:
+      folder:
+        description: 'Folder in the backup bucket'
+        default: 'before-cleanup'
+permissions: {}
+concurrency: supabase-backup
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+      ENDPOINT: https://db5361f236258caae9dfaa081ead4d6b.r2.cloudflarestorage.com
+      FOLDER: ${{ inputs.folder || 'auto' }}
+    steps:
+      - name: Dump
+        run: |
+          set -euo pipefail
+          for v in DB_URL AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do [ -n "${!v}" ] || { echo "::error::missing secret for $v"; exit 1; }; done
+          case "$FOLDER" in *[!a-z0-9-]*|'') echo "::error::folder may only use a-z 0-9 -"; exit 1;; esac
+          docker run --rm -e DB_URL postgres:17 sh -c 'pg_dump "$DB_URL" -Fc --no-owner -n public -n auth -n storage' > db.dump
+      - name: Check the dump can be read back
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/w:ro" postgres:17 pg_restore --list /w/db.dump > list.txt
+          for t in "public font_projects" "public studio_documents" "public user_wallets" "public payment_transactions" "auth users"; do
+            grep -q "TABLE DATA $t " list.txt || { echo "::error::missing $t"; exit 1; }
+          done
+          docker run --rm -v "$PWD:/w:ro" postgres:17 sh -c 'pg_restore -f /dev/null /w/db.dump'
+      - name: Upload to R2
+        run: |
+          set -euo pipefail
+          key="$FOLDER/linelux-$(date -u +%Y%m%d-%H%M).dump"
+          aws s3 cp db.dump "s3://linelux-backups/$key" --endpoint-url "$ENDPOINT" --only-show-errors
+          size=$(aws s3api head-object --bucket linelux-backups --key "$key" --endpoint-url "$ENDPOINT" --query ContentLength --output text)
+          [ "$size" = "$(stat -c %s db.dump)" ] || { echo "::error::size mismatch"; exit 1; }
+          echo "OK $key ($((size / 1048576)) MB)" >> "$GITHUB_STEP_SUMMARY"
