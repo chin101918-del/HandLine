@@ -852,7 +852,8 @@
       function downloadCsv(filename, rows) {
         if (!rows || !rows.length) { showToast('ไม่มีข้อมูล'); return; }
         const headers = ['user_number', 'email', 'full_name', 'created_at', 'campaign_code', 'fonts_count', 'max_glyphs', 'docs_count', 'exports_count', 'blocked_exports_count', 'is_lifetime', 'total_spent_thb', 'marketing_opt_in'];
-        const cell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+        // a name starting with = + - @ would run as a formula in Excel
+        const cell = v => { const t = String(v == null ? '' : v); return '"' + (typeof v === 'string' && /^[=+\-@\t\r]/.test(t) ? "'" : '') + t.replace(/"/g, '""') + '"'; };
         const lines = [headers.join(',')].concat(rows.map(r => headers.map(h => cell(r[h])).join(',')));
         const url = URL.createObjectURL(new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }));
         const a = document.createElement('a'); a.href = url; a.download = filename;

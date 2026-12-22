@@ -80,7 +80,7 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', createIcons); else createIcons();
   })();
   </script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin="anonymous"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" crossorigin="anonymous"></script>
@@ -3512,7 +3512,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-22.10';
+      const LINELUX_APP_BUILD = '2026-12-22.11';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -4399,10 +4399,12 @@
         return null;
       }
       async function r2PutBytes(kind, id, bytes, contentType, encoding) {
-        const j = await r2Presign({ op: 'put', kind, id });
         const headers = { 'Content-Type': contentType };
         if (encoding) headers['Content-Encoding'] = encoding;
-        const r = await fetch(j.url, { method: 'PUT', headers, body: bytes, keepalive: bytes.byteLength < 60000 });
+        const send = (url) => fetch(url, { method: 'PUT', headers, body: bytes, keepalive: bytes.byteLength < 60000 });
+        let j = await r2Presign({ op: 'put', kind, id, size: bytes.byteLength });   // the URL accepts exactly this many bytes
+        let r = await send(j.url);
+        if (r.status === 403) { noteErr(new Error('r2 sized put refused'), 'r2-put'); j = await r2Presign({ op: 'put', kind, id }); r = await send(j.url); }
         if (!r.ok) throw new Error('r2 put HTTP ' + r.status);
         r2UrlCache.delete(kind + ':' + id + ':');
         return j.key;
@@ -7554,7 +7556,9 @@
 
         canvas.addEventListener('pointerup', finishStroke);
         canvas.addEventListener('pointercancel', finishStroke);
-        canvas.addEventListener('lostpointercapture', () => { activePointerId = null; cachedRect = null; activeStroke = null; pendingTouchStart = null; });
+        canvas.addEventListener('lostpointercapture', (e) => {
+          if (e.pointerId !== activePointerId) return;   // a palm lifting must not erase the pencil stroke in progress
+          activePointerId = null; cachedRect = null; activeStroke = null; pendingTouchStart = null; });
 
         // Single minimalist Clear button per card
         card.querySelector('[data-clear]').addEventListener('click', (e) => {
@@ -7870,7 +7874,7 @@
         const r = await billingDialog(`
           <div class="space-y-4 text-center py-1">
             <div class="text-base font-semibold">${th && en ? bt(th, en) : ''}</div>
-            <p class="text-xs text-[#6E6E73] leading-relaxed">${bt('เข้าสู่ระบบด้วย Google แล้วรับกระดาษฟรี 20 แผ่น ไม่มีลายน้ำ', 'Sign in with Google and get 20 free sheets. No watermark.')}</p>
+            <p class="text-xs text-[#6E6E73] leading-relaxed">${bt('เข้าสู่ระบบด้วย Google แล้วรับกระดาษฟรี 10 แผ่น ไม่มีลายน้ำ', 'Sign in with Google and get 10 free sheets. No watermark.')}</p>
             <button type="button" data-bd="login" class="${BD_BTN_MAIN}">${bt('เข้าสู่ระบบ', 'Sign in')}</button>
             <button type="button" data-bd="cancel" class="${BD_BTN_SUB}">${bt('ไว้ทีหลัง', 'Not now')}</button>
           </div>`);
@@ -7895,7 +7899,7 @@
         const w = walletStatus;
         const gap = Math.max(1, need - have);
         const fit = walletPacks(w).find(p => (p.totalTokens || p.tokens) >= gap);
-        const look = fit ? packLook({ ...fit, tokens: fit.totalTokens || fit.tokens }) : null;
+        const look = fit ? packLook(fit) : null;
         const price = fit ? fit.price : effectiveLifetimePrice(w);
         const name = fit ? look.name : bt('สมุดไม่มีวันหมด', 'Endless notebook');
         const fewerPages = opts.fewerPages !== undefined ? opts.fewerPages : have;
@@ -7989,6 +7993,7 @@
             if (!silent) showToast(bt('ยกเลิกแล้ว คืนกระดาษให้แล้ว', 'Cancelled — paper returned'));
             return true;
           }
+          if (!silent && data && data.reason === 'refund_limit') showToast(bt('วันนี้คืนกระดาษครบจำนวนแล้ว', "Today's paper return limit is reached"));
         } catch (e) { noteErr(e, 'refund_export'); }
         return false;
       }
@@ -8471,7 +8476,7 @@
         const fullPrice = inf ? effectiveLifetimeFullPrice(w) : pack.price;
         const bonus = inf ? 0 : (pack.bonus || 0);
         const sheets = inf ? 0 : (pack.totalTokens || pack.tokens);
-        const look = inf ? null : packLook({ ...pack, tokens: sheets });
+        const look = inf ? null : packLook(pack);
         const fTier = (inf && isFoundingOfferEligible(w)) ? getFoundingTier(w) : null;
         const perks = inf ? [
           ...(fTier ? [bt(`ราคาพิเศษเฉพาะผู้ใช้ ${fTier.capLabel} คนแรก (คุณคือคนที่ #${fTier.n}/${fTier.capLabel})`, `Early ${fTier.capLabel} special price (You are #${fTier.n}/${fTier.capLabel})`)] : []),
@@ -9228,8 +9233,26 @@
                 state.textboxes = keepQ.tb; state.a4PreviewMode = keepQ.a4; loadedPdfDoc = keepQ.pdf; loadedPdfBgCanvas = keepQ.bg; state.paperStyle = keepQ.paper;
               }
               const blob = await canvasToBlobSafe(expCv, 'image/png');
-              const r = await deliverExportFiles([new File([blob], 'LineLux-quick.png', { type: 'image/png' })]);
-              if (r === 'cancelled' || r === 'needs-tap') billingRefund(ticket);
+              const quickFiles = [new File([blob], 'LineLux-quick.png', { type: 'image/png' })];
+              let r = await deliverExportFiles(quickFiles);
+              if (r === 'needs-tap') {   // iPad: the first tap was used up while the picture was made → ask for one more tap
+                r = 'cancelled';
+                await billingDialog(`
+                  <div class="space-y-4 text-center py-2">
+                    <div class="text-base font-semibold">${bt('รูปพร้อมแล้ว', 'Your picture is ready')}</div>
+                    <button type="button" data-quick-share class="${BD_BTN_MAIN}">${bt('บันทึก / แชร์', 'Save / Share')}</button>
+                    <button type="button" data-bd="cancel" class="${BD_BTN_SUB}">${bt('ยกเลิก', 'Cancel')}</button>
+                  </div>`, (cardEl, done) => {
+                  document.querySelector('[data-quick-share]').addEventListener('click', async () => {
+                    const r2 = await deliverExportFiles(quickFiles);
+                    if (r2 === 'needs-tap') return;
+                    r = r2;
+                    closeModalOverlay();
+                  });
+                });
+                closeModalOverlay();
+              }
+              if (r === 'cancelled') billingRefund(ticket);
               else paperUsedToast(1, th ? 'บันทึกรูปแล้ว' : 'Image saved');
             } catch (err) {
               await billingRefund(ticket, true);
@@ -15976,12 +15999,12 @@ ${isGuest ? `
             shortInfo = null;
             if (!currentUser) {
               box.classList.remove('hidden');
-              box.innerHTML = `<div class="rounded-2xl bg-[#F5F5F7] px-4 py-3.5 text-[13px] text-[#424245]">${th ? 'เข้าสู่ระบบเพื่อส่งออก · สมาชิกใหม่ได้กระดาษฟรี 20 แผ่น' : 'Sign in to export · new accounts get 20 free sheets'}</div>`;
+              box.innerHTML = `<div class="rounded-2xl bg-[#F5F5F7] px-4 py-3.5 text-[13px] text-[#424245]">${th ? 'เข้าสู่ระบบเพื่อส่งออก · สมาชิกใหม่ได้กระดาษฟรี 10 แผ่น' : 'Sign in to export · new accounts get 10 free sheets'}</div>`;
             } else if (!w || w.is_lifetime) {
               box.innerHTML = '';
               box.classList.add('hidden');
             } else {
-              const dl = w.daily_left || 0, paid = w.tokens ?? w.credits ?? 0;
+              const dl = 0, paid = walletTotal(w);   // everything usable: trial + bought sheets, same number as in the header
               const useFree = Math.min(dl, cost), usePaid = cost - useFree;
               short = usePaid > paid;
               if (short) {
@@ -16068,6 +16091,7 @@ ${isGuest ? `
                   <button id="expShareNowBtn" type="button" class="${BD_BTN_MAIN}">${th ? 'บันทึก / แชร์' : 'Save / Share'}</button>
                   <button id="expShareCancelBtn" type="button" class="${BD_BTN_SUB}">${th ? 'ยกเลิก' : 'Cancel'}</button>
                 </div>`;
+              ov.classList.remove('hidden');   // the sheet may have been tapped away while building; the file must still be offered
               mo.observe(ov, { attributes: true, attributeFilter: ['class'] });
               document.getElementById('expShareCancelBtn').addEventListener('click', close);
               document.getElementById('expShareNowBtn').addEventListener('click', async () => {
@@ -16574,28 +16598,29 @@ ${isGuest ? `
             try {
               const uid = currentUser.id;
               stopCloudLiveSync();
-              // Remove user's uploaded PDFs via Supabase Storage API (direct SQL delete on storage.objects is blocked by Supabase)
+              // Prepare the file deletions first (they need a live account), run them only once the account is really gone:
+              // a failed delete must never leave an account without its handwriting
+              let pdfPaths = [], r2Urls = [];
               try {
                 const { data: files } = await supabaseClient.storage.from(PDF_STORAGE_BUCKET).list(uid, { limit: 1000 });
-                if (Array.isArray(files) && files.length > 0) {
-                  const paths = files.map(f => `${uid}/${f.name}`);
-                  await supabaseClient.storage.from(PDF_STORAGE_BUCKET).remove(paths);
-                }
-              } catch (stErr) {
-                noteErr(stErr, 'delete-account-storage');
-              }
+                pdfPaths = (files || []).map(f => `${uid}/${f.name}`);
+              } catch (stErr) { noteErr(stErr, 'delete-account-storage'); }
               try {
                 const [fp, sd] = await Promise.all([
                   selectAllPaged(() => supabaseClient.from('font_projects').select('id,source_type').eq('user_id', uid).order('id')),
                   selectAllPaged(() => supabaseClient.from('studio_documents').select('id,pdf_name').eq('user_id', uid).order('id'))
                 ]);
-                await Promise.all([
-                  ...(fp.data || []).map(r => r2Delete(r.source_type === 'ttf' ? 'ttf' : 'glyphs', r.id)),
-                  ...(sd.data || []).filter(r => r.pdf_name).map(r => r2Delete('pdf', r.id))
-                ]);
+                r2Urls = (await Promise.all([
+                  ...(fp.data || []).map(r => [r.source_type === 'ttf' ? 'ttf' : 'glyphs', r.id]),
+                  ...(sd.data || []).filter(r => r.pdf_name).map(r => ['pdf', r.id])
+                ].map(([kind, id]) => r2Presign({ op: 'delete', kind, id }).then(j => j.url).catch(() => null)))).filter(Boolean);
               } catch (r2Err) { noteErr(r2Err, 'delete-account-r2'); }
               const { error } = await supabaseClient.rpc('delete_my_account');
               if (error) throw error;
+              await Promise.all([
+                ...r2Urls.map(u => fetch(u, { method: 'DELETE' }).catch(e2 => noteErr(e2, 'delete-account-r2'))),
+                pdfPaths.length ? supabaseClient.storage.from(PDF_STORAGE_BUCKET).remove(pdfPaths).catch(e2 => noteErr(e2, 'delete-account-storage')) : null
+              ]);
               // Wipe this account's local copy too (other accounts' stashes on this device are untouched)
               applyAccountData(null, uid);
               state.cloudSync = {};
