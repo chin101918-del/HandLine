@@ -3498,7 +3498,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-22.4';
+      const LINELUX_APP_BUILD = '2026-12-22.5';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -15611,12 +15611,16 @@ ${isGuest ? `
 
             let drewHand = false;
             try {
-              const demoList = typeof unpackDemoProjects === 'function' ? unpackDemoProjects() : [];
-              const creatorProj = (demoList && demoList[0]) || getActiveProject();
+              const creatorProj = (typeof DEMO_PROJECTS !== 'undefined' && DEMO_PROJECTS && DEMO_PROJECTS[0]) || (typeof unpackDemoProjects === 'function' ? unpackDemoProjects()[0] : null) || getActiveProject();
               if (creatorProj) {
-                const fontSize = th ? 15 : 13;
+                const fontSize = th ? 18 : 15;
+                const badgeVar = {
+                  seed: 20261126,
+                  thai: { intensity: 0, sizeVariation: 0, slantAngle: 0, charSpacing: 14, wordSpacing: 16 },
+                  english: { intensity: 0, sizeVariation: 0, slantAngle: 0, charSpacing: 16, wordSpacing: 18 }
+                };
                 const richInput = [{ listType: null, listPrefix: '', segments: [{ text: badgeText, highlighted: false, hlColor: null, textColor: inkColor }] }];
-                const layout = computePreviewLayout(richInput, creatorProj, 0, fontSize, 1.35, 0, state.guides, 240, null, ctx, false, 'blank');
+                const layout = computePreviewLayout(richInput, creatorProj, badgeVar, fontSize, 1.35, 0, state.guides, 240, null, ctx, false, 'blank');
                 const items = (layout && layout.items) ? layout.items.filter(it => it.type === 'glyph') : [];
                 const hasCustom = items.some(it => (it.strokes && it.strokes.length > 0) || it.isTtf);
                 if (hasCustom && items.length > 0) {
@@ -15777,7 +15781,7 @@ ${isGuest ? `
                 shortInfo = { need: cost, have: dl + paid, maxPages: Math.floor((dl + paid) / unitCost) };
               } else if (fmt === 'goodnotes') {
                 box.classList.remove('hidden');
-                box.innerHTML = `<div class="flex items-center gap-2 rounded-2xl bg-[#F5F5F7] px-4 py-2.5 text-[12px] text-[#424245]">${hlIcon('sheet', 16, '#6E6E73', 'shrink-0')}<span>${th ? `ส่งออกเป็น .goodnotes ใช้ ${GOODNOTES_SHEET_COST} แผ่นกระดาษต่อหน้า` : `Exporting as .goodnotes uses ${GOODNOTES_SHEET_COST} sheets per page`}</span></div>`;
+                box.innerHTML = `<div class="flex items-center gap-2 rounded-2xl bg-[#F5F5F7] px-4 py-2.5 text-[12px] text-[#424245]"><img src="data:image/png;base64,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" class="w-[18px] h-[18px] object-contain shrink-0" alt="" aria-hidden="true" /><span>${th ? 'ไฟล์ goodnote ใช้หน้าละ 2 แผ่น' : 'Goodnotes file uses 2 sheets per page'}</span></div>`;
               } else {
                 box.innerHTML = '';
                 box.classList.add('hidden');
