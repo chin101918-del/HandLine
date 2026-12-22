@@ -3512,7 +3512,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-22.9';
+      const LINELUX_APP_BUILD = '2026-12-22.10';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -4360,7 +4360,147 @@
         return { ts: (row && row.updated_at) || fullPayload.updated_at };
       }
 
-      async function uploadPdfToCloudStorage(docId, bytes) {
+      // ================= Cloudflare R2 storage (presigned URLs from /api/r2-presign) =================
+      // Big blobs (glyph strokes, TTF files, PDFs) live in R2; Supabase keeps only metadata + *_r2_key markers.
+      // Key layout is fixed on the server: projects/{uid}/{id}/glyphs.json.gz | font.ttf, documents/{uid}/{id}/source.pdf
+      const R2_PRESIGN_ENDPOINT = '/api/r2-presign';
+      const R2_GET_CACHE_MS = 10 * 60 * 1000;
+      const r2UrlCache = new Map();
+
+      async function r2Presign(payload) {
+        const { data } = await supabaseClient.auth.getSession();
+        const token = data && data.session && data.session.access_token;
+        if (!token) throw new Error('r2: no session');
+        const r = await fetch(R2_PRESIGN_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify(payload)
+        });
+        if (!r.ok) throw new Error('r2 presign HTTP ' + r.status);
+        return r.json();
+      }
+      async function r2GetUrl(kind, id, ext, fresh) {
+        const ck = kind + ':' + id + ':' + (ext || '');
+        const hit = r2UrlCache.get(ck);
+        if (!fresh && hit && hit.exp > Date.now()) return hit.url;
+        const j = await r2Presign({ op: 'get', kind, id, ext });
+        r2UrlCache.set(ck, { url: j.url, exp: Date.now() + R2_GET_CACHE_MS });
+        return j.url;
+      }
+      // returns Uint8Array, or null when the object does not exist
+      async function r2GetBytes(kind, id, ext) {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const url = await r2GetUrl(kind, id, ext, attempt > 0);
+          const r = await fetch(url, { cache: 'no-store' });
+          if (r.status === 404) return null;
+          if (r.ok) return new Uint8Array(await r.arrayBuffer());
+          if (attempt === 1 || (r.status !== 403 && r.status !== 400)) throw new Error('r2 get HTTP ' + r.status);
+        }
+        return null;
+      }
+      async function r2PutBytes(kind, id, bytes, contentType, encoding) {
+        const j = await r2Presign({ op: 'put', kind, id });
+        const headers = { 'Content-Type': contentType };
+        if (encoding) headers['Content-Encoding'] = encoding;
+        const r = await fetch(j.url, { method: 'PUT', headers, body: bytes, keepalive: bytes.byteLength < 60000 });
+        if (!r.ok) throw new Error('r2 put HTTP ' + r.status);
+        r2UrlCache.delete(kind + ':' + id + ':');
+        return j.key;
+      }
+      async function r2Delete(kind, id) {
+        try {
+          const j = await r2Presign({ op: 'delete', kind, id });
+          await fetch(j.url, { method: 'DELETE' });
+          r2UrlCache.delete(kind + ':' + id + ':');
+        } catch (_) { noteErr(_); }
+      }
+      async function gzipBytes(u8) {
+        if (typeof CompressionStream !== 'function') return null;
+        try { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); }
+        catch (_) { return null; }
+      }
+      async function maybeGunzip(u8) {
+        if (!(u8 && u8.length > 2 && u8[0] === 0x1f && u8[1] === 0x8b)) return u8; // the browser already inflated it (Content-Encoding: gzip)
+        if (typeof DecompressionStream !== 'function') throw new Error('gzip not supported by this browser');
+        return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+      }
+      function bytesToB64(u8) {
+        let s = '';
+        for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+        return btoa(s);
+      }
+      function b64ToBytes(b64) {
+        const bin = atob(b64);
+        const u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        return u8;
+      }
+      function ttfSigOf(b64) { return b64 ? (b64.length + ':' + b64.slice(0, 64) + b64.slice(-64)) : ''; }
+
+      // glyphs.json.gz, format v2 — lossless: points {x,y,pressure} <-> [x,y,pressure]; points with any other shape are kept as-is
+      function packPoint(p) {
+        if (p && typeof p === 'object' && !Array.isArray(p) && typeof p.x === 'number' && typeof p.y === 'number'
+            && Object.keys(p).every(k => k === 'x' || k === 'y' || k === 'pressure')
+            && (p.pressure === undefined || typeof p.pressure === 'number')) {
+          return p.pressure === undefined ? [p.x, p.y] : [p.x, p.y, p.pressure];
+        }
+        return p;
+      }
+      function unpackPoint(p) {
+        if (!Array.isArray(p)) return p;
+        const o = { x: p[0], y: p[1] };
+        if (p.length > 2 && p[2] != null) o.pressure = p[2];
+        return o;
+      }
+      function mapInstancePoints(inst, fn) {
+        if (!inst || !Array.isArray(inst.strokes)) return inst;
+        return { ...inst, strokes: inst.strokes.map(st => (st && Array.isArray(st.points)) ? { ...st, points: st.points.map(fn) } : st) };
+      }
+      function buildGlyphsFile(proj, nowIso) {
+        const glyphs = {};
+        Object.values(proj.glyphs || {}).forEach(g => {
+          if (!g) return;
+          const valid = getValidInstances(g).length > 0;
+          if (!(valid || g.updatedAt)) return;
+          glyphs[g.codepoint] = {
+            ch: g.character, cat: g.category || 'thai_consonants',
+            w: g.canvasWidth || 96, h: g.canvasHeight || 120,
+            done: valid, u: g.updatedAt || nowIso,
+            inst: ensureGlyphInstances(g).map(it => mapInstancePoints(it, packPoint))
+          };
+        });
+        return { v: 2, project_id: proj.id, updated_at: nowIso, glyphs };
+      }
+      // -> same row shape as public.glyphs, so the existing merge code in the pull is reused unchanged
+      function glyphsFileToRows(file) {
+        if (!file || file.v !== 2 || !file.glyphs) throw new Error('unknown glyph file format');
+        return Object.entries(file.glyphs).map(([cp, g]) => ({
+          codepoint: cp, character: g.ch, category: g.cat,
+          canvas_width: g.w, canvas_height: g.h,
+          strokes: (g.inst || []).map(it => mapInstancePoints(it, unpackPoint)),
+          is_completed: Boolean(g.done), updated_at: g.u
+        }));
+      }
+      async function pushGlyphsToR2(proj, nowIso) {
+        const file = buildGlyphsFile(proj, nowIso);
+        const json = new TextEncoder().encode(JSON.stringify(file));
+        const gz = await gzipBytes(json);
+        const key = await r2PutBytes('glyphs', proj.id, gz || json, 'application/json', gz ? 'gzip' : null);
+        return { key, count: Object.values(file.glyphs).filter(g => g.done).length };
+      }
+      // Row has glyphs_r2_key -> R2 is the truth. A failed read is an error (retried next round), never a reason to
+      // load the older public.glyphs rows over newer handwriting. Legacy rows are used only without a key or on a real 404.
+      async function fetchProjectGlyphRows(row) {
+        if (row.glyphs_r2_key) {
+          try {
+            const raw = await r2GetBytes('glyphs', row.id);
+            if (raw) return { data: glyphsFileToRows(JSON.parse(new TextDecoder().decode(await maybeGunzip(raw)))), error: null };
+          } catch (e) { return { data: [], error: { message: 'R2: ' + ((e && e.message) || e) } }; }
+        }
+        return selectAllPaged(() => supabaseClient.from('glyphs').select('codepoint,character,category,canvas_width,canvas_height,strokes,is_completed,updated_at').eq('project_id', row.id).order('codepoint'));
+      }
+
+      async function uploadPdfToCloudStorage(docId, bytes, doc) {
         if (!supabaseClient || !currentUser || !docId || !bytes) return null;
         if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
         const u8 = bytes instanceof Uint8Array ? bytes : (bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : new Uint8Array(Object.values(bytes)));
@@ -4368,14 +4508,9 @@
         const storagePath = `${currentUser.id}/${docId}.pdf`;
         if (uploadedPdfCloudSet.has(storagePath)) return storagePath;
         try {
-          const blob = new Blob([u8], { type: 'application/pdf' });
-          const { error } = await supabaseClient.storage
-            .from(PDF_STORAGE_BUCKET)
-            .upload(storagePath, blob, { upsert: true, contentType: 'application/pdf' });
-          if (error) {
-            console.warn('[LineLux Cloud Sync] PDF upload skipped:', formatSyncError(error));
-            return null;
-          }
+          // New uploads go to Cloudflare R2 only. pdf_storage_path stays as the marker the rest of the sync code expects.
+          const key = await r2PutBytes('pdf', docId, u8, 'application/pdf');
+          if (doc) doc.pdfR2Key = key;
           uploadedPdfCloudSet.add(storagePath);
           return storagePath;
         } catch (err) {
@@ -4387,9 +4522,23 @@
       async function downloadPdfFromCloudStorage(doc) {
         if (!supabaseClient || !currentUser || !doc) return null;
         const storagePath = doc.pdfStoragePath || `${currentUser.id}/${doc.id}.pdf`;
+        const fromR2 = async () => {
+          try {
+            const b = await r2GetBytes('pdf', doc.id);
+            if (b && b.byteLength > 0) {
+              doc.pdfBytes = b;
+              doc.pdfStoragePath = storagePath;
+              uploadedPdfCloudSet.add(storagePath);
+              await savePdfBlobToIDB(doc.id, b);
+              return b;
+            }
+          } catch (err) { console.warn('[LineLux Cloud Sync] PDF R2 download error:', err); }
+          return null;
+        };
+        if (doc.pdfR2Key) { const b = await fromR2(); if (b) return b; }
         try {
           const { data, error } = await supabaseClient.storage.from(PDF_STORAGE_BUCKET).download(storagePath);
-          if (error || !data) return null;
+          if (error || !data) return doc.pdfR2Key ? null : await fromR2();
           const ab = await data.arrayBuffer();
           const u8 = new Uint8Array(ab);
           if (u8.byteLength > 0) {
@@ -4409,6 +4558,7 @@
         if (!supabaseClient || !currentUser || !docId) return;
         const storagePath = `${currentUser.id}/${docId}.pdf`;
         uploadedPdfCloudSet.delete(storagePath);
+        if (pdfCloudOn()) r2Delete('pdf', docId);   // PDFs only exist in R2 for lifetime accounts
         try {
           await supabaseClient.storage.from(PDF_STORAGE_BUCKET).remove([storagePath]);
         } catch (_) { noteErr(_); }
@@ -4599,6 +4749,36 @@
           deleted_at: deletedAt,
           updated_at: nowIso
         };
+        // ---- Cloudflare R2: glyph strokes (one gz file per project) and TTF bytes ----
+        const isDrawn = proj.fontType !== 'ttf';
+        const hadR2 = Boolean(base && base.r2);
+        const glyphsDirty = isDrawn && (!prevGh || Object.keys(ghAtSend).some(cp => prevGh[cp] !== ghAtSend[cp]));
+        let r2Glyphs = null, ttfR2Key = null;
+        const ttfSig = (!isDrawn) ? ttfSigOf(proj.ttfBase64) : '';
+        try {
+          if (isDrawn && (glyphsDirty || !hadR2)) {
+            const hasAny = Object.values(proj.glyphs || {}).some(g => g && (getValidInstances(g).length > 0 || g.updatedAt));
+            if (hasAny || hadR2) r2Glyphs = await pushGlyphsToR2(proj, nowIso);
+          }
+          if (ttfSig && (!hadR2 || !base || base.tt !== ttfSig)) {
+            ttfR2Key = await r2PutBytes('ttf', proj.id, b64ToBytes(proj.ttfBase64), 'font/ttf');
+          }
+        } catch (r2e) {
+          console.warn('[LineLux Cloud Sync] R2 upload failed:', r2e);
+          // Work stays safe on this device and is sent again next round. Never write to the old table instead:
+          // once the project has been migrated, other devices would not see it.
+          lastCloudSyncError = 'R2: ' + formatSyncError(r2e);
+          return { ok: false, error: r2e };
+        }
+        if (r2Glyphs) {
+          fullPayload.glyphs_r2_key = r2Glyphs.key;
+          fullPayload.glyphs_updated_at = nowIso;
+          fullPayload.completed_glyph_count = r2Glyphs.count;
+        }
+        if (ttfSig && (ttfR2Key || hadR2)) {
+          fullPayload.ttf_base64 = null;
+          if (ttfR2Key) fullPayload.ttf_r2_key = ttfR2Key;
+        }
         // Graceful fallback if optional columns (deleted_at / ttf_base64) haven't been added yet
         const fallbackPayload = {
           id: fullPayload.id, user_id: fullPayload.user_id, name: fullPayload.name,
@@ -4607,7 +4787,7 @@
           stroke_width: fullPayload.stroke_width, source_type: fullPayload.source_type,
           updated_at: nowIso
         };
-        const glyphRows = proj.fontType === 'ttf' ? [] : Object.values(proj.glyphs || {})
+        const glyphRows = (proj.fontType === 'ttf' || r2Glyphs || hadR2) ? [] : Object.values(proj.glyphs || {})
           .filter(g => g && (prevGh ? prevGh[g.codepoint] !== ghAtSend[g.codepoint] : (getValidInstances(g).length > 0 || g.updatedAt)))
           .map(g => ({
             project_id: proj.id,
@@ -4653,7 +4833,7 @@
           console.warn('[LineLux Cloud Sync] font_projects upsert error:', fin.error);
           return { ok: false, error: fin.error };
         }
-        cs.projects[proj.id] = { h: hashAtSend, ts: tsMs(fin.ts), gh: ghAtSend, at: Date.now() };
+        cs.projects[proj.id] = { h: hashAtSend, ts: tsMs(fin.ts), gh: ghAtSend, at: Date.now(), r2: Boolean(r2Glyphs || ttfR2Key || hadR2), tt: ttfSig };
         recordCloudSyncedId('projects', proj.id);
         return { ok: true };
       }
@@ -4676,7 +4856,7 @@
           let bytes = doc.pdfBytes;
           if (!bytes) bytes = await loadPdfBlobFromIDB(doc.id);
           if (bytes) {
-            const uploadedPath = await uploadPdfToCloudStorage(doc.id, bytes);
+            const uploadedPath = await uploadPdfToCloudStorage(doc.id, bytes, doc);
             if (uploadedPath) {
               pdfStoragePath = uploadedPath;
               doc.pdfStoragePath = uploadedPath;
@@ -4698,6 +4878,7 @@
           preview_size: Number(doc.previewSize) || 28,
           ...(docFontIdsColumn === true ? { font_ids: (Array.isArray(doc.fontIds) && doc.fontIds.length) ? doc.fontIds : null } : {}),
           pdf_storage_path: pdfStoragePath,
+          ...(doc.pdfR2Key ? { pdf_r2_key: doc.pdfR2Key } : {}),
           deleted_at: deletedAt,
           updated_at: nowIso
         };
@@ -4727,7 +4908,10 @@
           await supabaseClient.from('glyphs').delete().eq('project_id', projectId);
           const { error } = await supabaseClient.from('font_projects').delete().eq('id', projectId).eq('user_id', currentUser.id);
           if (error) console.warn('[LineLux Cloud Sync] font_projects delete error:', error);
-          else if (state.cloudSync && state.cloudSync.projects) delete state.cloudSync.projects[projectId];
+          else {
+            if (state.cloudSync && state.cloudSync.projects) delete state.cloudSync.projects[projectId];
+            r2Delete('glyphs', projectId); r2Delete('ttf', projectId);
+          }
         } catch (_) { noteErr(_); }
       }
 
@@ -4750,8 +4934,8 @@
 
       // Explicit column lists: thumbnails (thumb_data_url) stay local-only and are never downloaded.
       const CLOUD_ROW_COLUMNS = {
-        font_projects: 'id,user_id,name,family_name,style_name,designer,version,stroke_width,source_type,ttf_base64,ttf_family,created_at,updated_at,deleted_at',
-        studio_documents: 'id,user_id,title,content_html,textboxes,pdf_name,pdf_storage_path,is_a4_mode,paper_style,preview_size,created_at,updated_at,deleted_at'
+        font_projects: 'id,user_id,name,family_name,style_name,designer,version,stroke_width,source_type,ttf_base64,ttf_family,glyphs_r2_key,ttf_r2_key,created_at,updated_at,deleted_at',
+        studio_documents: 'id,user_id,title,content_html,textboxes,pdf_name,pdf_storage_path,pdf_r2_key,is_a4_mode,paper_style,preview_size,created_at,updated_at,deleted_at'
       };
       async function fetchCloudRowsByIds(table, ids) {
         const out = [];
@@ -4833,7 +5017,8 @@
             continue;
           }
           const base = cs.projects[r.id];
-          if (!findLocalItem('projects', r.id) || !base || tsMs(r.updated_at) !== base.ts) need.push(r.id);
+          // base.r2 is missing on bases written by builds before R2: those may hold outdated strokes, so re-read once
+          if (!findLocalItem('projects', r.id) || !base || base.r2 === undefined || tsMs(r.updated_at) !== base.ts) need.push(r.id);
         }
         cs.foreign = Array.from(foreign);
         if (dropRemotelyDeleted('projects', cloudIdSet, fetchStartedAt)) changed = true;
@@ -4842,9 +5027,17 @@
         const full = await fetchCloudRowsByIds('font_projects', need);
         if (full.error) return { changed, error: 'font_projects: ' + formatSyncError(full.error) };
         const drawnRows = full.rows.filter(r => r.source_type !== 'ttf');
-        const glyphResults = await Promise.all(drawnRows.map(r =>
-          selectAllPaged(() => supabaseClient.from('glyphs').select('codepoint,character,category,canvas_width,canvas_height,strokes,is_completed,updated_at').eq('project_id', r.id).order('codepoint'))
-        ));
+        const glyphResults = await Promise.all(drawnRows.map(r => fetchProjectGlyphRows(r)));
+        // TTF projects whose bytes live in R2
+        const ttfFromR2 = new Map(), ttfFailed = [];
+        await Promise.all(full.rows.filter(r => r.source_type === 'ttf' && r.ttf_r2_key && !r.ttf_base64).map(async r => {
+          try { const b = await r2GetBytes('ttf', r.id); if (b) ttfFromR2.set(r.id, bytesToB64(b)); else ttfFailed.push(r.id); }
+          catch (e) { console.warn('[LineLux Cloud Sync] R2 ttf read failed:', e); ttfFailed.push(r.id); }
+        }));
+        for (const id of ttfFailed) {
+          const lc = findLocalItem('projects', id);
+          if (!(lc && lc.item && lc.item.ttfBase64)) return { changed, error: 'R2 ttf: ' + id };
+        }
         const glyphsByProj = new Map();
         for (let i = 0; i < drawnRows.length; i++) {
           if (glyphResults[i].error) return { changed, error: 'glyphs: ' + formatSyncError(glyphResults[i].error) };
@@ -4896,7 +5089,7 @@
             version: row.version || '1.000',
             strokeWidth: Number(row.stroke_width) || 3.2,
             fontType: row.source_type === 'ttf' ? 'ttf' : 'drawn',
-            ttfBase64: row.ttf_base64 || (L && L.ttfBase64) || null,
+            ttfBase64: row.ttf_base64 || ttfFromR2.get(row.id) || (L && L.ttfBase64) || null,
             ttfFamily: row.ttf_family || (L && L.ttfFamily) || null,
             updatedAt: row.updated_at || new Date().toISOString()
           };
@@ -4924,9 +5117,9 @@
           if (localDirty) {
             // We folded the cloud version in but still have local changes → push the merged result next
             target.updatedAt = new Date(Math.max(Date.now(), cloudTs + 1)).toISOString();
-            cs.projects[row.id] = { h: '', ts: cloudTs, gh: (base && base.gh) || null, at: Date.now() };
+            cs.projects[row.id] = { h: '', ts: cloudTs, gh: (base && base.gh) || null, at: Date.now(), r2: Boolean(row.glyphs_r2_key || row.ttf_r2_key), tt: ttfSigOf(row.ttf_base64 || ttfFromR2.get(row.id)) };
           } else {
-            cs.projects[row.id] = { h: projectSyncHash(target, toTrash), ts: cloudTs, gh: glyphHashes(target), at: Date.now() };
+            cs.projects[row.id] = { h: projectSyncHash(target, toTrash), ts: cloudTs, gh: glyphHashes(target), at: Date.now(), r2: Boolean(row.glyphs_r2_key || row.ttf_r2_key), tt: ttfSigOf(row.ttf_base64 || ttfFromR2.get(row.id)) };
           }
           recordCloudSyncedId('projects', row.id);
           changed = true;
@@ -5006,6 +5199,7 @@
               fontIds: ('font_ids' in dr) ? (Array.isArray(dr.font_ids) ? dr.font_ids : null) : ((L && L.fontIds) || null),
               pdfName: dr.pdf_name || '',
               pdfStoragePath: dr.pdf_storage_path || (L && L.pdfStoragePath) || '',
+              pdfR2Key: dr.pdf_r2_key || (L && L.pdfR2Key) || '',
               pdfPageCount: (samePdf && L && L.pdfPageCount) || 0,
               pdfBytes: (samePdf && L && L.pdfBytes) || null,
               thumbDataUrl: (L && L.thumbDataUrl) || '',
@@ -16390,6 +16584,16 @@ ${isGuest ? `
               } catch (stErr) {
                 noteErr(stErr, 'delete-account-storage');
               }
+              try {
+                const [fp, sd] = await Promise.all([
+                  selectAllPaged(() => supabaseClient.from('font_projects').select('id,source_type').eq('user_id', uid).order('id')),
+                  selectAllPaged(() => supabaseClient.from('studio_documents').select('id,pdf_name').eq('user_id', uid).order('id'))
+                ]);
+                await Promise.all([
+                  ...(fp.data || []).map(r => r2Delete(r.source_type === 'ttf' ? 'ttf' : 'glyphs', r.id)),
+                  ...(sd.data || []).filter(r => r.pdf_name).map(r => r2Delete('pdf', r.id))
+                ]);
+              } catch (r2Err) { noteErr(r2Err, 'delete-account-r2'); }
               const { error } = await supabaseClient.rpc('delete_my_account');
               if (error) throw error;
               // Wipe this account's local copy too (other accounts' stashes on this device are untouched)
