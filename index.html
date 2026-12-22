@@ -3512,7 +3512,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-22.7';
+      const LINELUX_APP_BUILD = '2026-12-22.8';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -15560,7 +15560,7 @@ ${isGuest ? `
           const segBtn = (id) => {
             const label = id === 'goodnotes' ? '.goodnotes' : id.toUpperCase();
             const badge = id === 'goodnotes'
-              ? `<span class="pointer-events-none absolute -top-3.5 -right-5 z-10 inline-flex items-center" style="transform:rotate(-8deg);"><canvas data-gn-new-badge="1" class="block" aria-hidden="true"></canvas></span>`
+              ? `<span data-gn-new-wrap="1" class="pointer-events-none absolute -top-3.5 -right-5 z-10 inline-flex items-center" style="transform:translate(0px,0px) rotate(-8deg);transition:transform 0.28s cubic-bezier(0.22,1,0.36,1);will-change:transform;"><canvas data-gn-new-badge="1" class="block" aria-hidden="true"></canvas></span>`
               : '';
             const aria = id === 'goodnotes' ? ` aria-label=".goodnotes (${th ? 'ใหม่' : 'New'})"` : '';
             return `<button type="button" role="radio" data-fmt="${id}"${aria} class="relative overflow-visible h-8 px-3 sm:px-4 rounded-xl text-[13px] font-semibold transition-colors"><span>${label}</span>${badge}</button>`;
@@ -15754,6 +15754,12 @@ ${isGuest ? `
               if (!on) b.querySelectorAll('.ink-stroke-svg').forEach(el => el.remove());
               b.className = `relative overflow-visible h-8 px-3 sm:px-4 rounded-xl text-[13px] font-semibold transition-colors ${on ? 'ink-o' : 'text-[#6E6E73] hover:text-[#1D1D1F]'}`;
             });
+            const gnWrap = card.querySelector('[data-gn-new-wrap]');
+            if (gnWrap) {
+              gnWrap.style.transform = fmt === 'goodnotes'
+                ? 'translate(18px,-3px) rotate(-5deg)'
+                : 'translate(0px,0px) rotate(-8deg)';
+            }
             card.querySelectorAll('[data-exp-page]').forEach(b => {
               const on = sel.has(+b.getAttribute('data-exp-page'));
               b.setAttribute('aria-pressed', on);
