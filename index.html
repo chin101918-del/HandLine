@@ -26,6 +26,20 @@
   <link rel="shortcut icon" href="/favicon.ico">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <meta property="og:image" content="https://linelux.app/favicon-192x192.png">
+  <script>
+  (function(){
+    var fallback = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAB7klEQVR4Xu3Wy8uNURgF8N8ncr9EpHRcJ+6RUFKIicxIUfIPCCMmXxkaoJQMKUUhyYCiFAMpFEq5RpQQ5ZpLJtLzttX7bed8OZfOKZ01Oufs9zzP2muv9ey3p1KZopMY0MnmgS6BrgL/lQLbcRmb6klWqxTYho/YhWntJrASr3ECU3GpnQTGIkbpudR0Iu62k8AqXEgN5+NW1nwcDuM4Bdm/0IwHQu449/cYhjG4U+owFAdxFs9RaTWBmaWGUfx21mAPzuAqRuNRNQID6zmvEsLpg/AJs9Pv30rr6/Ad57EB9/CzlQpMx00KmUfhQan4YKzAAUzAIpyqtdFGPDAeQ/Au7f5GVjyM+Qw/sBXH6KNOHzRCYFLKfUgf+c8RcyGMtxCv8CR7YHf5eyMEwvEz8AtvsuJLEqnhFJ9PZusxJ440S2AW7tdw9QK8pDBhfu47KO6LD80QmIs5eFjDVBHNpTiNz6VntqQ50Jv/r54YTu4vzxTrYcC1aTj9wWYsxs5/iWHVcZkMFZG7XuO2ix2uSbKvp4hiENqbFKvaPNCTvZbH1NqHixiZYjYixepF2sFGzMMVCrMtw1scSuv7E4GYD9dwtMZxVSUQF0oU+ILHacdR5GtWZDWWJ8cH6af9NamHQNvRyBxoKboEugp0XIHf6jRTFOsviGsAAAAASUVORK5CYII=";
+    var applyFallback = function(){
+      var l = document.createElement('link');
+      l.rel = 'icon'; l.type = 'image/png'; l.href = fallback;
+      document.head.appendChild(l);
+    };
+    if (location.protocol === 'file:') { applyFallback(); return; }
+    var probe = new Image();
+    probe.onerror = applyFallback;
+    probe.src = '/favicon-48x48.png';
+  })();
+  </script>
 <script>
   // Hand-drawn icon set (LineLux). Replaces Lucide: same <i data-lucide="name"> markup, same lucide.createIcons() calls.
   (function () {
@@ -3498,7 +3512,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-22.6';
+      const LINELUX_APP_BUILD = '2026-12-22.7';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
