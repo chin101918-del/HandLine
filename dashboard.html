@@ -395,9 +395,9 @@
       const ADMIN_EMAILS = ['chinawon.m@ku.th'];
       const LIB_SUPABASE = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
       const LIB_CHART = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
-      const RT_TOPIC = 'admin-dashboard';
-      const POLL_MS = 60000;          // safety refresh while the tab is open
+      const CACHE_TTL_MS = 15 * 60 * 1000; // numbers younger than this are shown without touching the database
       const CACHE_KEY = 'lldash:v3:';  // aggregates only; no per-user data is cached
+      const isFresh = () => Boolean(dashboardData && lastUpdated && Date.now() - lastUpdated.getTime() < CACHE_TTL_MS);
 
       let supa = null, currentUser = null, isLiveMode = false;
       let fastToken = null;            // access token read straight from storage, used before supabase-js has loaded
@@ -636,8 +636,8 @@
 
         // opt-in count comes with the summary; the other two need the user list (loaded only for this tab)
         if (k.marketing_opt_in_count != null) $('crmOptInCount').textContent = fmtNum(k.marketing_opt_in_count) + ' คน';
-        else $('crmOptInCount').textContent = usersLoadedLive ? fmtNum(usersData.filter(u => u.marketing_opt_in).length) + ' คน' : 'กำลังโหลด…';
-        const setCount = (id, n) => { $(id).textContent = usersLoadedLive ? fmtNum(n) + ' คน' : 'กำลังโหลด…'; };
+        else $('crmOptInCount').textContent = usersLoadedLive ? fmtNum(usersData.filter(u => u.marketing_opt_in).length) + ' คน' : '—';
+        const setCount = (id, n) => { $(id).textContent = usersLoadedLive ? fmtNum(n) + ' คน' : '—'; };
         setCount('crmExpiringCount', usersData.filter(u => !u.is_lifetime && u.user_number >= 1 && u.user_number <= 1000 && !(Number(u.total_spent_thb) > 0)).length);
         setCount('crmPaywallCount', usersData.filter(u => !u.is_lifetime && Number(u.blocked_exports_count) > 0).length);
       }
@@ -744,14 +744,14 @@
       }
 
       // ---------- status line ----------
-      let rtState = 'off', busy = false;
+      let busy = false;
       function updateStatus() {
         const dot = $('liveDot'), txt = $('statusText');
-        dot.className = 'dot' + (rtState === 'SUBSCRIBED' ? ' live' : ' poll') + (busy ? ' busy' : '');
+        dot.className = 'dot poll' + (busy ? ' busy' : '');
         const when = lastUpdated ? fmtTime(lastUpdated) : '';
         if (busy && !lastUpdated) txt.textContent = 'กำลังโหลด…';
-        else if (isStale) txt.textContent = `ข้อมูลเมื่อ ${when} · กำลังอัปเดต…`;
-        else txt.textContent = (rtState === 'SUBSCRIBED' ? 'Realtime' : 'Live') + (when ? ` · อัปเดต ${when}` : '');
+        else if (isStale && busy) txt.textContent = `ข้อมูลเมื่อ ${when} · กำลังอัปเดต…`;
+        else txt.textContent = when ? `ข้อมูลเมื่อ ${when} · กดรีเฟรชเพื่ออัปเดต` : '';
       }
       function setLoading(v) { document.querySelector('main').classList.toggle('loading', v); }
       function setBusy(v) { busy = v; $('btnRefresh').classList.toggle('spin', v); updateStatus(); }
@@ -759,7 +759,7 @@
       // ---------- data loading ----------
       let inFlight = false, pending = false, usersLoadedLive = false, usersInFlight = null;
       const canQuery = () => isLiveMode && (supa || fastToken);
-      const tabNeedsUsers = () => activeTab === 'users' || activeTab === 'revenue';
+      const tabNeedsUsers = () => activeTab === 'users';
 
       // the 300-row user list is the heaviest query: load it only when a tab that shows it is open
       async function ensureUsersLoaded(force) {
@@ -795,6 +795,7 @@
 
       async function loadData(opts) {
         opts = opts || {};
+        if (!opts.force && isFresh()) { setLoading(false); renderActiveTab(); return; }   // < 15 min old: no database call
         if (inFlight) { pending = true; return; }
         if (!canQuery()) return;
         inFlight = true; setBusy(true);
@@ -816,44 +817,10 @@
           showBanner((dashboardData ? 'อัปเดตไม่สำเร็จ แสดงข้อมูลล่าสุดที่มี' : 'โหลดข้อมูลไม่สำเร็จ กดรีเฟรชเพื่อลองอีกครั้ง') + ' (' + msg + ')');
         } finally {
           inFlight = false; setBusy(false);
-          if (pending) { pending = false; loadData({ quiet: true }); }
+          if (pending) { pending = false; loadData({ force: true }); }
         }
       }
       function hideBannerUnlessVisitors() { if (!visitorsMissing) hideBanner(); }
-
-      // ---------- realtime ----------
-      let rtChannel = null, rtDebounce = null, pollTimer = null;
-      let lastRtLoad = 0;
-      function scheduleRefresh() {
-        // collect bursts of changes; reload at most once every 10 s
-        clearTimeout(rtDebounce);
-        const wait = Math.max(1500, 10000 - (Date.now() - lastRtLoad));
-        rtDebounce = setTimeout(() => {
-          if (document.hidden) { needsRefreshOnShow = true; return; }
-          lastRtLoad = Date.now(); loadData({ quiet: true });
-        }, wait);
-      }
-      let needsRefreshOnShow = false;
-      async function startRealtime() {
-        stopRealtime();
-        if (!isLiveMode || !supa) return;
-        try {
-          if (supa.realtime && typeof supa.realtime.setAuth === 'function') await supa.realtime.setAuth();
-          rtChannel = supa.channel(RT_TOPIC, { config: { private: true } })
-            .on('broadcast', { event: 'change' }, scheduleRefresh)
-            .subscribe(status => { rtState = status; updateStatus(); });
-        } catch (_) { rtState = 'off'; }
-        pollTimer = setInterval(() => { if (!document.hidden) loadData({ quiet: true }); }, POLL_MS);
-      }
-      function stopRealtime() {
-        clearInterval(pollTimer); pollTimer = null;
-        if (rtChannel && supa) { try { supa.removeChannel(rtChannel); } catch (_) {} }
-        rtChannel = null; rtState = 'off';
-      }
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden || !isLiveMode) return;
-        if (needsRefreshOnShow || !lastUpdated || Date.now() - lastUpdated.getTime() > 20000) { needsRefreshOnShow = false; loadData({ quiet: true }); }
-      });
 
       // ---------- auth ----------
       function setView(v) { document.body.dataset.view = v; }
@@ -864,7 +831,7 @@
         setView('login');
       }
       function clearData() {
-        stopRealtime(); cacheClear();
+        cacheClear();
         dashboardData = null; visitorsData = null; usersData = []; usersLoadedLive = false; lastUpdated = null; isStale = false; fastToken = null;
       }
       const isAdmin = u => Boolean(u && ADMIN_EMAILS.includes((u.email || '').toLowerCase()));
@@ -911,7 +878,7 @@
         try {
           const { error } = await rpc('admin_campaign_upsert', { p_code: code, p_label: label, p_platform: platform, p_notes: '' });
           if (error) throw error;
-          await loadData({ quiet: true });
+          await loadData({ force: true });
         } catch (err) { showToast('สร้างลิงก์ไม่สำเร็จ: ' + (err.message || err)); return; }
         $('campLabel').value = ''; $('campCode').value = '';
         copyText(`${getBaseUrl()}?c=${encodeURIComponent(code)}`);
@@ -921,7 +888,7 @@
         try {
           const { error } = await rpc('admin_campaign_delete', { p_code: code });
           if (error) throw error;
-          await loadData({ quiet: true }); showToast(`ลบ ${code} แล้ว`);
+          await loadData({ force: true }); showToast(`ลบ ${code} แล้ว`);
         } catch (err) { showToast('ลบไม่สำเร็จ: ' + (err.message || err)); }
       }
 
@@ -939,11 +906,15 @@
         visitorsData = null;
         if (isLiveMode) {
           const c = cacheGet(selectedDays);
+          if (c && Date.now() - c.t < CACHE_TTL_MS) {
+            dashboardData = c.data; visitorsData = c.visitors || null; lastUpdated = new Date(c.t); isStale = false;
+            renderActiveTab(); updateStatus(); return;           // fresh cache for this range: no database call
+          }
           if (c) { dashboardData = c.data; visitorsData = c.visitors || null; lastUpdated = new Date(c.t); isStale = true; renderActiveTab(); updateStatus(); }
+          loadData({ force: true });
         }
-        loadData();
       }));
-      $('btnRefresh').addEventListener('click', () => loadData({ forceUsers: tabNeedsUsers() }));
+      $('btnRefresh').addEventListener('click', () => loadData({ force: true, forceUsers: tabNeedsUsers() }));
       $('btnDismissBanner').addEventListener('click', hideBanner);
       $('btnAuth').addEventListener('click', signOut);
       $('btnSwitch').addEventListener('click', signOut);
@@ -971,7 +942,7 @@
       try { lastMode = localStorage.getItem(CACHE_KEY + 'mode'); } catch (_) {}
       const cached = lastMode === 'live' ? cacheGet(selectedDays) : null;
       if (cached) {
-        dashboardData = cached.data; visitorsData = cached.visitors || null; lastUpdated = new Date(cached.t); isStale = true;
+        dashboardData = cached.data; visitorsData = cached.visitors || null; lastUpdated = new Date(cached.t); isStale = !isFresh();
         setView('app'); renderActiveTab(); updateStatus();
       }
 
@@ -981,7 +952,7 @@
         fastToken = stored.access_token; currentUser = stored.user; isLiveMode = true;
         setView('app');
         if (!dashboardData) { setLoading(true); renderActiveTab(); }
-        loadData();
+        loadData();                                              // returns at once when the cache is under 15 min old
       }
 
       // 3) libraries load in parallel (already preloaded in <head>); nothing waits for the chart library
@@ -995,21 +966,19 @@
         applySession(data && data.session ? data.session : null);
         if (isLiveMode) {
           if (!dashboardData) { setLoading(true); renderActiveTab(); }
-          startRealtime();
-          // skip if the fast-path request is still running or just returned fresh data
-          if (!(wasFast && (inFlight || (lastUpdated && !isStale && Date.now() - lastUpdated.getTime() < 15000)))) loadData();
+          // skip if the fast-path request is still running; loadData() itself skips when the cache is under 15 min old
+          if (!(wasFast && inFlight)) loadData();
         }
         supa.auth.onAuthStateChange((event, session) => {
-          if (event === 'TOKEN_REFRESHED' && supa.realtime && supa.realtime.setAuth) { try { supa.realtime.setAuth(); } catch (_) {} }
           const prevLive = isLiveMode, prevUid = currentUser && currentUser.id;
           applySession(session);
           if (isLiveMode && (!prevLive || prevUid !== (currentUser && currentUser.id))) {
             if (!dashboardData) { setLoading(true); renderActiveTab(); }
-            startRealtime(); loadData({ forceUsers: tabNeedsUsers() });
+            loadData({ forceUsers: tabNeedsUsers() });
           }
         });
       }).catch(() => {
-        if (fastToken) { showBanner('เชื่อมต่อ Realtime ไม่ได้ ข้อมูลจะไม่อัปเดตอัตโนมัติ'); return; }
+        if (fastToken) return;   // fast path already works without supabase-js
         clearData();
         showLogin('เชื่อมต่อระบบไม่ได้ ลองรีเฟรชหน้าอีกครั้ง', false);
         $('btnLogin').classList.add('hidden');
