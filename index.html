@@ -3498,7 +3498,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-22.3';
+      const LINELUX_APP_BUILD = '2026-12-22.4';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -15546,7 +15546,7 @@ ${isGuest ? `
           const segBtn = (id) => {
             const label = id === 'goodnotes' ? '.goodnotes' : id.toUpperCase();
             const badge = id === 'goodnotes'
-              ? `<span class="pointer-events-none absolute -top-3.5 -right-2.5 z-10 inline-flex items-center" style="transform:rotate(-7deg);"><canvas data-gn-new-badge="1" class="block" aria-hidden="true"></canvas></span>`
+              ? `<span class="pointer-events-none absolute -top-3.5 -right-5 z-10 inline-flex items-center" style="transform:rotate(-8deg);"><canvas data-gn-new-badge="1" class="block" aria-hidden="true"></canvas></span>`
               : '';
             const aria = id === 'goodnotes' ? ` aria-label=".goodnotes (${th ? 'ใหม่' : 'New'})"` : '';
             return `<button type="button" role="radio" data-fmt="${id}"${aria} class="relative overflow-visible h-8 px-3 sm:px-4 rounded-xl text-[13px] font-semibold transition-colors"><span>${label}</span>${badge}</button>`;
@@ -15591,15 +15591,15 @@ ${isGuest ? `
             </div>`;
           if (!s) return;
 
-          // Render "ใหม่" badge using the user's active handwriting font (falls back to SampleThaiHandwriting)
+          // Render "ใหม่" badge using the exact homepage creator handwriting font (DEMO_FONTS_PACKED[0])
           const renderGoodnotesNewBadge = () => {
             const cv = card.querySelector('[data-gn-new-badge]');
             if (!cv) return;
             const badgeText = th ? 'ใหม่' : 'New';
             const inkColor = '#1D1D1F';
             const dpr = Math.max(2, window.devicePixelRatio || 2);
-            const cssW = th ? 34 : 32;
-            const cssH = 20;
+            const cssW = th ? 36 : 34;
+            const cssH = 22;
             cv.style.width = `${cssW}px`;
             cv.style.height = `${cssH}px`;
             cv.width = Math.round(cssW * dpr);
@@ -15611,11 +15611,12 @@ ${isGuest ? `
 
             let drewHand = false;
             try {
-              const activeProj = getActiveProject();
-              if (activeProj) {
-                const fontSize = th ? 13 : 12;
+              const demoList = typeof unpackDemoProjects === 'function' ? unpackDemoProjects() : [];
+              const creatorProj = (demoList && demoList[0]) || getActiveProject();
+              if (creatorProj) {
+                const fontSize = th ? 15 : 13;
                 const richInput = [{ listType: null, listPrefix: '', segments: [{ text: badgeText, highlighted: false, hlColor: null, textColor: inkColor }] }];
-                const layout = computePreviewLayout(richInput, activeProj, 0, fontSize, 1.35, 0, state.guides, 240, null, ctx, false, 'blank');
+                const layout = computePreviewLayout(richInput, creatorProj, 0, fontSize, 1.35, 0, state.guides, 240, null, ctx, false, 'blank');
                 const items = (layout && layout.items) ? layout.items.filter(it => it.type === 'glyph') : [];
                 const hasCustom = items.some(it => (it.strokes && it.strokes.length > 0) || it.isTtf);
                 if (hasCustom && items.length > 0) {
@@ -15727,13 +15728,14 @@ ${isGuest ? `
             const r = await showNotEnoughTokens(shortInfo.need, shortInfo.have, { fewer: shortInfo.maxPages > 0, fewerPages: shortInfo.maxPages });
             if (r === 'fewer' && shortInfo.maxPages > 0) openStudioExportModal(chosen.slice(0, shortInfo.maxPages));
           };
+          renderGoodnotesNewBadge();
           const paint = () => {
             card.querySelectorAll('[data-fmt]').forEach(b => {
               const on = b.getAttribute('data-fmt') === fmt;
               b.setAttribute('aria-checked', on);
+              if (!on) b.querySelectorAll('.ink-stroke-svg').forEach(el => el.remove());
               b.className = `relative overflow-visible h-8 px-3 sm:px-4 rounded-xl text-[13px] font-semibold transition-colors ${on ? 'ink-o' : 'text-[#6E6E73] hover:text-[#1D1D1F]'}`;
             });
-            renderGoodnotesNewBadge();
             card.querySelectorAll('[data-exp-page]').forEach(b => {
               const on = sel.has(+b.getAttribute('data-exp-page'));
               b.setAttribute('aria-pressed', on);
