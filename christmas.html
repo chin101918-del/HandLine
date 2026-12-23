@@ -330,6 +330,10 @@
     .xm-check input:focus-visible+i{outline:2px solid #1D1D1F;outline-offset:3px;border-radius:6px}
     .xm-note{padding:10px 12px;border-radius:12px;background:#FFF4D6;font-size:13px;line-height:1.55;color:#1D1D1F}
     .xm-note button{min-height:36px;padding:0 12px 0 0;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+    .xm-rng,.xm-rng input{height:40px!important}.xm-rng input::-webkit-slider-runnable-track{height:40px}
+    .xm-rng input::-webkit-slider-thumb{width:22px;height:22px;margin-top:9px}.xm-rng input::-moz-range-thumb{width:20px;height:20px}
+    .xm-shuf{display:inline-flex;align-items:center;gap:7px;min-height:44px;font-size:14px;font-weight:600}
+    .xm-shuf svg{transition:transform .35s}.xm-shuf:active svg{transform:rotate(180deg)}
     /* home promo */
     .xm-promo{position:relative;border-radius:20px;background:#fff;border:1px solid #E5E5EA;padding:40px 24px 22px;display:flex;flex-wrap:wrap;align-items:center;gap:20px 28px}
     .xm-promo>svg:first-child{position:absolute;left:-7px;top:-20px;width:230px;pointer-events:none}
@@ -3624,7 +3628,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-23.7-xmas';
+      const LINELUX_APP_BUILD = '2026-12-23.8-xmas';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -16987,6 +16991,7 @@ const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"
       const XM_KEY = 'linelux_xmas_card_v1', XM_PAID_KEY = 'linelux_xmas_paid_v1', XM_OFFER_KEY = 'linelux_xmas_offer_v1';
       const XM_W = 794, XM_H = 1191, XM_U = XM_W / 420;
       const XM_INKS = [['auto', 'ตามการ์ด', 'Match card', ''], ['red', 'แดง', 'Red', '#B4232A'], ['green', 'เขียว', 'Green', '#17663F'], ['blue', 'น้ำเงิน', 'Blue', '#1F4FB2'], ['white', 'ขาว', 'White', '#FFFFFF']];
+      const XM_TRACK = '<svg viewBox="0 0 160 8" preserveAspectRatio="none" aria-hidden="true"><path d="M2 4.6 Q 42 2.4, 82 4.4 T 158 3.9" fill="none" stroke="#1D1D1F" stroke-width="1.8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
       const XM_IDEAS = ['สุขสันต์วันคริสต์มาส', 'ขอให้มีความสุขมากๆ', 'Merry Christmas', 'ขอบคุณที่อยู่ด้วยกันเสมอ', 'ขอให้ปีหน้ามีแต่เรื่องดีๆ'];
       const xmasOn = () => Date.now() < XM_END;
       const xmCard = (id) => XM_CARDS.find(c => c.id === id) || XM_CARDS[0];
@@ -16994,7 +16999,7 @@ const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"
       let xmView = 'pick';
       const xmDraft = (() => {
         // wm (the foot line) is never remembered: it is back on every time the app opens
-        const d = { card: XM_CARDS[0].id, to: '', from: '', msg: 'สุขสันต์วันคริสต์มาส', ink: 'auto', size: 1, fmt: 'pdf', wm: true, demo: false };
+        const d = { card: XM_CARDS[0].id, to: '', from: '', msg: 'สุขสันต์วันคริสต์มาส', ink: 'auto', size: 1, fmt: 'pdf', wm: true, demo: false, rough: 50, gap: 0, seed: 0 };
         try { const s = JSON.parse(localStorage.getItem(XM_KEY) || 'null'); if (s) for (const k of Object.keys(d)) if (k !== 'wm' && typeof s[k] === typeof d[k]) d[k] = s[k]; } catch (e) { noteErr(e, 'xmas-draft'); }
         return d;
       })();
@@ -17109,22 +17114,23 @@ const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"
         for (let i = 0; i < a.length; i++) a[i] = src[i * 4 + 3] / 255;
         const soft = xmBlur(a, W, h, 1), pool = xmBlur(a, W, h, Math.max(2, Math.round(4 * k)));
         const T = (i) => paper[y0 * W + i];
-        const push = 0.16 * k;
-        for (let y = 2; y < h - 2; y++) for (let x = 2; x < W - 2; x++) {
+        const R = lay.rough, push = 0.16 * k * R, lim = R > 1.3 ? 3 : 2;   // 0 = smooth, 1 = like the drawing, 2 = dry and scratchy
+        const thin = 0.965 - Math.max(0, R - 1) * 0.03, dip = 0.965 - 0.125 * R - Math.max(0, R - 1) * 0.1, edge = 0.055 * R + Math.max(0, R - 1) * 0.035, grain = 0.9 + 1.2 * R;
+        for (let y = 4; y < h - 4; y++) for (let x = 4; x < W - 4; x++) {
           const i = y * W + x;
           if (pool[i] <= 0.002) continue;
           const t = T(i), g = Math.max(-2.6, Math.min(2.2, (t - 241) / 6.5));
           let sx = Math.round((T(i + 1) - T(i - 1)) * push), sy = Math.round((T(i + W) - T(i - W)) * push);
-          sx = sx > 2 ? 2 : sx < -2 ? -2 : sx; sy = sy > 2 ? 2 : sy < -2 ? -2 : sy;
+          sx = sx > lim ? lim : sx < -lim ? -lim : sx; sy = sy > lim ? lim : sy < -lim ? -lim : sy;
           const j = i + sx + sy * W;
-          let m = (soft[j] - 0.43 + g * 0.055) * 2.4 + 0.36;
+          let m = (soft[j] - 0.43 + g * edge) * 2.4 + 0.36;
           const p = i * 4, dent = (soft[i - W - 1] - soft[i]) * 7;   // the nib leaves a faint groove
           if (m <= 0) { if (dent > 0.4) { d[p] += dent; d[p + 1] += dent; d[p + 2] += dent; } continue; }
           if (m > 1) m = 1;
-          m *= g < -1.1 ? 0.84 : 0.965;
+          m *= g < -1.1 + Math.max(0, R - 1) * 0.3 ? dip : thin;
           let q = j * 4;
           if (src[q + 3] < 24) { q = i * 4; if (src[q + 3] < 24) { let best = 0; for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { const n = (i + u + v * W) * 4; if (src[n + 3] > best) { best = src[n + 3]; q = n; } } if (!best) continue; } }
-          const shade = (t - 246) * 2.1 - (1 - pool[i]) * 9 + (pool[i] - 0.5) * 6;
+          const shade = (t - 246) * grain - (1 - pool[i]) * 9 + (pool[i] - 0.5) * 6;
           for (let c = 0; c < 3; c++) { const v = src[q + c] + shade; d[p + c] = d[p + c] * (1 - m) + (v < 0 ? 0 : v > 255 ? 255 : v) * m; }
         }
         ctx.putImageData(dst, 0, y0);
@@ -17149,16 +17155,17 @@ const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"
         return { text, missing, dropped };
       }
       const xmMeasure = document.createElement('canvas').getContext('2d');
+      let xmGap = 0, xmSeed = 0;   // letter spacing (% of the text size) and shuffle of the card being laid out
       function xmLayoutBlock(text, fs, w) {
         const proj = getActiveProject() || DEMO_PROJECTS[0];
-        return computePreviewLayout(text, proj, state.variation, fs, 1.5, state.previewSpacing, state.guides, w + 56, null, xmMeasure, false, 'blank', 'center');
+        return computePreviewLayout(text, proj, xmSeed ? { ...state.variation, seed: xmSeed } : state.variation, fs, 1.5, state.previewSpacing + fs * xmGap / 100, state.guides, w + 56, null, xmMeasure, false, 'blank', 'center');
       }
       // Break long lines between words (the layout engine alone would cut a Thai word in half)
       const xmSeg = (typeof Intl !== 'undefined' && Intl.Segmenter) ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
       let xmWordW = new Map(), xmWordKey = '';
       function xmWrap(text, fs, w) {
         if (!xmSeg) return text;
-        const key = xmSources().map(p => p.id + (p.updatedAt || '')).join() + state.previewSpacing;
+        const key = xmSources().map(p => p.id + (p.updatedAt || '')).join() + [state.previewSpacing, xmGap, xmSeed];
         if (key !== xmWordKey || xmWordW.size > 600) { xmWordKey = key; xmWordW = new Map(); }
         const width = (t) => {
           if (!t.trim()) return 0.32 * t.length * fs;
@@ -17167,9 +17174,13 @@ const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"
         };
         return text.split('\n').map(line => {
           let out = '', x = 0;
-          for (const { segment } of xmSeg.segment(line)) {
-            const sw = width(segment), glue = /^[\p{P}\p{M}ๆฯ]+$/u.test(segment);   // ๆ , . ! stay with the word before them
-            if (x > 0 && !glue && segment.trim() && x + sw > w * 0.95) { out = out.trimEnd() + '\n'; x = 0; }
+          const words = [];
+          for (const { segment } of xmSeg.segment(line)) {   // ๆ , . ! stay with the word before them
+            if (words.length && words[words.length - 1].trim() && /^[\p{P}\p{M}ๆฯ]+$/u.test(segment)) words[words.length - 1] += segment; else words.push(segment);
+          }
+          for (const segment of words) {
+            const sw = width(segment);
+            if (x > 0 && segment.trim() && x + sw > w * 0.95) { out = out.trimEnd() + '\n'; x = 0; }
             out += segment; x += sw;
           }
           return out;
@@ -17185,6 +17196,7 @@ const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"
       }
       // One flat list of glyphs in card space (794×1191, 2:3). Every block keeps its own size through scaleFactor.
       function xmLayout(card, d, opts = {}) {
+        xmGap = Math.max(-6, Math.min(16, d.gap || 0)); xmSeed = d.seed || 0;
         const box = { x: card.box[0] * XM_U, y: card.box[1] * XM_U, w: card.box[2] * XM_U, h: card.box[3] * XM_U };
         const ink = (XM_INKS.find(i => i[0] === d.ink) || [])[3] || card.ink;
         const parts = [d.to && d.to.trim() ? ['ถึง ' + d.to.trim(), 0.74] : null, [d.msg || '', 1], d.from && d.from.trim() ? ['จาก ' + d.from.trim(), 0.74] : null]
@@ -17218,7 +17230,7 @@ const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"
           }
           y += b.h;
         }
-        return { fs, items, wm: opts.wm ? xmWatermark(card) : [], missing, dropped };
+        return { fs, rough: typeof d.rough === 'number' ? Math.max(0, Math.min(100, d.rough)) / 50 : 1, items, wm: opts.wm ? xmWatermark(card) : [], missing, dropped };
       }
       function xmMaxRow(g) {
         const rows = new Map();
@@ -17450,7 +17462,7 @@ const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"
               </section>
               <section class="xm-panel" aria-label="${bt('เขียนการ์ด', 'Write your card')}">
                 <div class="xm-fields">
-                  <h1 class="text-2xl font-bold tracking-tight">${bt('เขียนการ์ด', 'Write your card')}</h1>
+                  <div style="display:flex;align-items:center;justify-content:space-between"><h1 class="text-2xl font-bold tracking-tight">${bt('เขียนการ์ด', 'Write your card')}</h1><button type="button" id="xmShuffle" class="xm-shuf">${hlIcon('refresh', 18, '#1D1D1F') || ''}${bt('สุ่มลายมือ', 'Shuffle')}</button></div>
                   <div style="display:flex;gap:22px">
                     <label class="xm-lab" style="position:relative;flex:1 1 0;min-width:0">${bt('ถึง', 'To')}<input id="xmTo" class="xm-inp" maxlength="24" autocomplete="off" value="${escHtml(d.to)}">${XM_ART.under[0]}</label>
                     <label class="xm-lab" style="position:relative;flex:1 1 0;min-width:0">${bt('จาก', 'From')}<input id="xmFrom" class="xm-inp" maxlength="24" autocomplete="off" value="${escHtml(d.from)}">${XM_ART.under[1]}</label>
@@ -17463,6 +17475,10 @@ const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"
                   <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px">
                     <div><div class="xm-lab">${bt('สีหมึก', 'Ink')}</div><div style="display:flex;margin-left:-9px">${XM_INKS.map((k, i) => `<button type="button" class="xm-dot" data-xm-pick data-xm-ink="${k[0]}" aria-pressed="${d.ink === k[0]}" aria-label="${bt('หมึก' + k[1], k[2])}"><i style="background:${k[3] || 'conic-gradient(#1D1D1F 0 50%,#fff 0)'}"></i>${XM_ART.ringDot[i]}</button>`).join('')}</div></div>
                     <div><div class="xm-lab">${bt('ขนาด', 'Size')}</div><div style="display:flex;margin:0 -12px 0 -14px"><button type="button" data-xm-size="-0.1" aria-label="${bt('เล็กลง', 'Smaller')}" style="width:44px;height:44px;font-size:24px">−</button><button type="button" data-xm-size="0.1" aria-label="${bt('ใหญ่ขึ้น', 'Larger')}" style="width:44px;height:44px;font-size:24px">+</button></div></div>
+                  </div>
+                  <div style="display:flex;gap:26px">
+                    <label class="xm-lab" style="flex:1 1 0;min-width:0">${bt('ความหยาบ', 'Texture')}<span class="ink-range ink-range-full xm-rng">${XM_TRACK}<input type="range" id="xmRough" min="0" max="100" step="5" value="${d.rough}"></span></label>
+                    <label class="xm-lab" style="flex:1 1 0;min-width:0">${bt('ระยะห่าง', 'Spacing')}<span class="ink-range ink-range-full xm-rng">${XM_TRACK}<input type="range" id="xmGap" min="-6" max="16" step="1" value="${d.gap}"></span></label>
                   </div>
                 </div>
                 <div class="xm-save">
@@ -17502,6 +17518,8 @@ const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"
         const draw = () => { if (raf) return; raf = requestAnimationFrame(async () => { raf = 0; showNote(await xmPreview(cv, d, d.wm)); }); };
         const field = (id, k) => $(id).addEventListener('input', (e) => { d[k] = e.target.value; xmStore(); draw(); if (k === 'to') xmRefreshSave(); if (k === 'msg') grow(); });
         field('xmTo', 'to'); field('xmFrom', 'from'); field('xmMsg', 'msg');
+        for (const [id, k] of [['xmRough', 'rough'], ['xmGap', 'gap']]) $(id).addEventListener('input', (e) => { d[k] = Number(e.target.value); xmStore(); draw(); });
+        $('xmShuffle').addEventListener('click', () => { d.seed = Math.floor(Math.random() * 9e7) + 1e7; xmStore(); draw(); });
         $('xmBack').addEventListener('click', () => { xmView = 'pick'; renderAll(); });
         $('xmIdea').addEventListener('click', () => {
           d.msg = XM_IDEAS[(XM_IDEAS.indexOf(d.msg) + 1) % XM_IDEAS.length]; $('xmMsg').value = d.msg; grow(); xmStore(); draw();
@@ -17575,6 +17593,7 @@ const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"
         draw();
       }
       function xmDrawTitle(cv, text) {
+        xmGap = xmSeed = 0;
         const f = 78, L = xmLayoutBlock(text, f, 900), g = L.items.filter(it => it.type === 'glyph'), y0 = Math.min(...g.map(it => it.baselineY));
         const xs = g.filter(it => !it.isCombining), x0 = Math.min(...xs.map(it => it.x)), x1 = Math.max(...xs.map(it => it.x + it.glyphW));
         const w = Math.ceil(x1 - x0 + 12), h = Math.ceil(f * 1.72), dx = 6 - x0, dy = f * 1.18 - y0;
