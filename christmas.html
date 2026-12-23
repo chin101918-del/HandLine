@@ -3662,7 +3662,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-23.17-xmas';
+      const LINELUX_APP_BUILD = '2026-12-23.18-xmas';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -8168,6 +8168,7 @@
           const { data, error } = await supabaseClient.rpc('refund_export', { p_log_id: ticket.logId });
           if (error) throw error;
           if (data && data.ok) {
+            dropLastExport(ticket.logId);
             setWalletFromRpc(data);
             if (!silent) showToast(bt('ยกเลิกแล้ว คืนกระดาษให้แล้ว', 'Cancelled — paper returned'));
             return true;
@@ -9420,6 +9421,7 @@
               }
               const blob = await canvasToBlobSafe(expCv, 'image/png');
               const quickFiles = [new File([blob], 'LineLux-quick.png', { type: 'image/png' })];
+              keepLastExport(quickFiles, ticket);
               let r = await deliverExportFiles(quickFiles);
               if (r === 'needs-tap') {   // iPad: the first tap was used up while the picture was made → ask for one more tap
                 r = 'cancelled';
@@ -9439,7 +9441,7 @@
                 closeModalOverlay();
               }
               if (r === 'cancelled') billingRefund(ticket);
-              else paperUsedToast(1, th ? 'บันทึกรูปแล้ว' : 'Image saved');
+              else { paperUsedToast(1, th ? 'บันทึกรูปแล้ว' : 'Image saved'); if (usesShareSheet()) await offerResend(quickFiles); }
             } catch (err) {
               await billingRefund(ticket, true);
               showToast(th ? 'บันทึกรูปไม่สำเร็จ (คืนกระดาษให้แล้ว)' : 'Could not save the image (paper returned)');
@@ -9498,6 +9500,12 @@
       // --- Export helpers (iPad-safe): own multi-page PDF writer + share-sheet / download delivery ---
       function isTouchDevice() {
         try { return (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints || 0) > 1; } catch (_) { return false; }
+      }
+
+      // The share sheet is only for iPad / iPhone / Android. Windows laptops with a touch screen or pen also count as touch
+      // devices, but their share window has no "save" and reports success as soon as it opens → they get a normal download.
+      function usesShareSheet() {
+        return isTouchDevice() && !/Windows|CrOS|X11/i.test(navigator.userAgent || '');
       }
 
       async function canvasToBlobSafe(cv, type, quality) {
@@ -10762,7 +10770,13 @@
         const bgPdfBytes = new Uint8Array(await outDoc.save());
         let thumbBytes = null;
         try {
-          const p1Cv = mainEl ? mainEl.querySelector(`[data-pdf-canvas="${pages[0]}"]`) : null;
+          let p1Cv = mainEl ? mainEl.querySelector(`[data-pdf-canvas="${pages[0]}"]`) : null;
+          if (p1Cv && p1Cv.width <= 40) {      // long PDF: this page is not on screen right now
+            const bg = await renderPdfPageToCanvas(pages[0], 1.55), w = parseFloat(p1Cv.style.width) || 794;
+            p1Cv = document.createElement('canvas');
+            p1Cv._forceA4 = true; p1Cv._forceWidth = w; p1Cv._pdfPageNum = pages[0]; p1Cv._pdfBgCanvas = bg;
+            renderVariationPreviewCanvas(p1Cv, [], state.previewSize, state.previewLineHeight, state.previewSpacing, null, pages[0]);
+          }
           if (p1Cv && p1Cv.width > 0) {
             const tBlob = await canvasToBlobSafe(p1Cv, 'image/jpeg', 0.78);
             if (tBlob) thumbBytes = new Uint8Array(await tBlob.arrayBuffer());
@@ -11006,8 +11020,8 @@
 
       // Touch devices (iPad): open the system share sheet → "Save Image" goes straight to Photos, "Save to Files" for PDF.
       // Elsewhere (or if sharing is unavailable): normal download. Returns 'shared' | 'downloaded' | 'cancelled' | 'needs-tap'
-      async function deliverExportFiles(files) {
-        if (isTouchDevice() && navigator.share && navigator.canShare) {
+      async function deliverExportFiles(files, direct = false) {   // direct = skip the share sheet, save on the device
+        if (!direct && usesShareSheet() && navigator.share && navigator.canShare) {
           try {
             if (navigator.canShare({ files })) {
               await navigator.share({ files });
@@ -11029,6 +11043,74 @@
           if (i < files.length - 1) await new Promise(r => setTimeout(r, 450));   // browsers drop back-to-back downloads
         }
         return 'downloaded';
+      }
+
+      // ---- The last paid file stays on this device for 24 h, so it can be sent again without paper ----
+      // iPad reports "shared" as soon as an app (LINE…) is picked, even when that app never shows the file.
+      const LAST_EXPORT_MS = 24 * 3600 * 1000;
+      let lastExportQueue = Promise.resolve();
+      function lastExportStore(mode, fn) {
+        const run = () => new Promise((res, rej) => {
+          const open = indexedDB.open('linelux_last_export', 1);
+          open.onupgradeneeded = () => open.result.createObjectStore('files', { keyPath: 'uid' });
+          open.onerror = () => rej(open.error);
+          open.onsuccess = () => {
+            const db = open.result;
+            let out = null;
+            try {
+              const tx = db.transaction('files', mode);
+              fn(tx.objectStore('files'), (v) => { out = v; });
+              tx.oncomplete = () => { db.close(); res(out); };
+              tx.onerror = tx.onabort = () => { db.close(); rej(tx.error); };
+            } catch (e) { db.close(); rej(e); }
+          };
+        });
+        const p = lastExportQueue.then(run);      // one at a time: a refund must land after the save it cancels
+        lastExportQueue = p.catch(() => {});
+        return p;
+      }
+      async function keepLastExport(files, ticket) {
+        if (!currentUser || !ticket) return;
+        const rec = { uid: currentUser.id, logId: ticket.logId, at: Date.now(), files: [] };
+        lastExportQueue = lastExportQueue.then(async () => {
+          for (const x of files) rec.files.push({ name: x.name, type: x.type, buf: await x.arrayBuffer() });
+        }).catch(() => {});
+        try { await lastExportStore('readwrite', (s) => { if (rec.files.length === files.length) s.put(rec); }); } catch (e) { noteErr(e, 'keep-last-export'); }
+      }
+      async function dropLastExport(logId) {      // paper went back → the file must not stay for free
+        if (!currentUser) return;
+        const uid = currentUser.id;
+        try { await lastExportStore('readwrite', (s) => { const g = s.get(uid); g.onsuccess = () => { if (g.result && g.result.logId === logId) s.delete(uid); }; }); } catch (e) { noteErr(e, 'drop-last-export'); }
+      }
+      async function getLastExport() {
+        if (!currentUser) return null;
+        const uid = currentUser.id;
+        try {
+          const rec = await lastExportStore('readwrite', (s, out) => {
+            const g = s.get(uid);
+            g.onsuccess = () => { if (g.result && Date.now() - g.result.at > LAST_EXPORT_MS) s.delete(uid); else out(g.result || null); };
+          });
+          return rec && rec.files ? rec.files.map(x => new File([x.buf], x.name, { type: x.type })) : null;
+        } catch (e) { noteErr(e, 'get-last-export'); return null; }
+      }
+
+      // "Did it arrive?" Sharing or saving again here never takes paper, and never gives any back.
+      async function offerResend(files, again = false) {
+        await billingDialog(`
+          <div class="space-y-4 text-center py-2">
+            <div class="text-base font-semibold">${again ? bt('ไฟล์ล่าสุด', 'Your last file') : bt('ได้ไฟล์แล้วใช่ไหม', 'Did you get the file?')}</div>
+            <p class="text-xs text-[#6E6E73] leading-relaxed">${!usesShareSheet() ? bt('ส่งซ้ำไม่เสียกระดาษ', 'Saving again uses no paper') : bt('ถ้า LINE ไม่ขึ้นไฟล์ ให้บันทึกลงเครื่อง แล้วแนบจากใน LINE<br>ส่งซ้ำไม่เสียกระดาษ', "If LINE doesn't show it, save it here and attach it from LINE<br>Sending again uses no paper")}</p>
+            <button type="button" data-rs="save" class="${BD_BTN_MAIN}">${bt('บันทึกลงเครื่อง', 'Save to device')}</button>
+            ${usesShareSheet() ? `<button type="button" data-rs="share" class="${BD_BTN_SUB}">${bt('แชร์อีกครั้ง', 'Share again')}</button>` : ''}
+            <button type="button" data-bd="ok" class="${BD_BTN_SUB}">${again ? bt('ปิด', 'Close') : bt('ได้ไฟล์แล้ว', 'Got it')}</button>
+          </div>`, (el) => {
+          el.querySelectorAll('[data-rs]').forEach(x => x.addEventListener('click', async () => {
+            const direct = x.getAttribute('data-rs') === 'save';
+            const r = await deliverExportFiles(files, direct);
+            if (r === 'downloaded') showToast(usesShareSheet() ? bt('บันทึกแล้ว ดูในแอพ "ไฟล์" > ดาวน์โหลด', 'Saved. Look in Files > Downloads') : bt('บันทึกแล้ว ดูในโฟลเดอร์ดาวน์โหลด', 'Saved. Look in your Downloads folder'));
+          }));
+        });
+        closeModalOverlay();
       }
 
       // --- 2. Library ('คลัง': Gallery-Style Multi-Select Font Export + Document Library) ---
@@ -11936,6 +12018,30 @@
       }
 
       const pdfPageRenderPromises = new Map();
+      // Long documents: every page used to stay drawn at once (75 pages = over 1 GB, enough for iPad Safari to kill the page).
+      // Above this many pages only the pages near the screen are kept; the others are redrawn when they come back.
+      const BIG_DOC_PAGES = 12;
+      const pdfPageInfo = new WeakMap();     // pdf → { sizes: {page: [w, h]}, order: [pages, oldest first] }
+      function pdfInfo(doc) {
+        let i = pdfPageInfo.get(doc);
+        if (!i) pdfPageInfo.set(doc, i = { sizes: {}, order: [] });
+        return i;
+      }
+      function trimPdfPageCanvases(doc, pageNum) {
+        const info = pdfInfo(doc);
+        info.order = info.order.filter(p => p !== pageNum);
+        info.order.push(pageNum);
+        if (loadedPdfPageCount <= BIG_DOC_PAGES) return;
+        const inUse = window.__lineluxPdfPageInUse;
+        for (const p of info.order.slice(0, -4)) {
+          if (p === 1 || (typeof inUse === 'function' && inUse(p))) continue;
+          const c = loadedPdfPageCanvases[p];
+          if (c) { c.width = 0; c.height = 0; }
+          delete loadedPdfPageCanvases[p];
+          delete loadedPdfPageScales[p];
+          info.order = info.order.filter(x => x !== p);
+        }
+      }
       async function renderPdfPageToCanvas(pageNum, targetScale = 1.55) {
         if (!loadedPdfDoc) return null;
         const desired = Math.min(4.2, Math.max(1.4, Number(targetScale) || 1.55));
@@ -11957,6 +12063,8 @@
           if (loadedPdfDoc !== docRef) return null;
           loadedPdfPageCanvases[pageNum] = off;
           loadedPdfPageScales[pageNum] = desired;
+          pdfInfo(docRef).sizes[pageNum] = [off.width, off.height];
+          trimPdfPageCanvases(docRef, pageNum);
           if (pageNum === 1) loadedPdfBgCanvas = off;
           return off;
         })().finally(() => pdfPageRenderPromises.delete(key));
@@ -12041,6 +12149,20 @@
       async function renderRemainingPdfPagesInBackground() {
         const token = ++pdfLoadToken;
         const docAtStart = loadedPdfDoc;
+        if (loadedPdfPageCount > BIG_DOC_PAGES) {     // long PDF: only learn the page sizes, pages are drawn when they come near
+          const sizes = pdfInfo(docAtStart).sizes;
+          for (let p = 1; p <= loadedPdfPageCount; p++) {
+            if (!sizes[p]) {
+              try {
+                const vp = (await docAtStart.getPage(p)).getViewport({ scale: 1.55 });
+                sizes[p] = [Math.round(vp.width), Math.round(vp.height)];
+              } catch (e) { noteErr(e, 'pdf-page-size'); }
+              if (token !== pdfLoadToken || loadedPdfDoc !== docAtStart) return;
+            }
+            if (typeof window.__lineluxPdfPageReady === 'function') window.__lineluxPdfPageReady(p);
+          }
+          return;
+        }
         for (let p = 1; p <= loadedPdfPageCount; p++) {
           if (token !== pdfLoadToken || loadedPdfDoc !== docAtStart) return;
           if (loadedPdfPageCanvases[p]) continue;
@@ -12945,10 +13067,65 @@ ${isGuest ? `
         let applyZoomRef = null;   // set by the zoom block below (keeps fit × zoom after re-layouts)
         const applyA4Fit = () => { if (applyZoomRef) applyZoomRef(pdfZoom, true, null, null, false); };
         // fast=true (used while dragging/resizing a textbox): reuse the page text layout of the previous draw instead of re-laying out the whole page every frame
+        const pageCanvasOf = (p) => main.querySelector(loadedPdfDoc ? `[data-pdf-canvas="${p}"]` : `[data-a4-canvas="${p}"]`);
+        const isBigDoc = () => (loadedPdfDoc ? loadedPdfPageCount : (isPaginatedEdit ? cachedA4PageCount : 1)) > BIG_DOC_PAGES;
+        const isPageNear = (cv) => {
+          const r = cv.getBoundingClientRect();
+          return r.width > 0 && r.bottom > -900 && r.top < window.innerHeight + 900;
+        };
+        // Page far from the screen: give its memory back but keep its exact size (exports and textboxes read it). Page 1 always stays.
+        const parkPage = (cv, p) => {
+          const first = pageCanvasOf(1);
+          const w = first ? parseFloat(first.style.width) : 0;
+          if (!w) return false;
+          const size = loadedPdfDoc ? pdfInfo(loadedPdfDoc).sizes[p] : null;
+          cv.style.width = first.style.width;
+          cv.style.height = size ? Math.round(w * (size[1] / Math.max(1, size[0]))) + 'px' : first.style.height;
+          cv.width = 1; cv.height = 1;
+          cv._pdfBgCanvas = null;
+          cv._parked = true;
+          return true;
+        };
+        const refreshNearPages = () => {
+          if (!isBigDoc()) return;
+          const list = Array.from(main.querySelectorAll(loadedPdfDoc ? '[data-pdf-canvas]' : '[data-a4-canvas]')).map(cv => [cv, isPageNear(cv)]);
+          for (const [cv, near] of list) {
+            const p = Number(cv.getAttribute(loadedPdfDoc ? 'data-pdf-canvas' : 'data-a4-canvas'));
+            if (p === 1) continue;
+            if (near && cv._parked) redrawPageCanvas(p);
+            else if (!near && !cv._parked) parkPage(cv, p);
+          }
+        };
+        window.__lineluxPdfPageInUse = (p) => { const cv = pageCanvasOf(p); return Boolean(cv && !cv._parked); };
+        if (window.__lineluxNearOff) window.__lineluxNearOff();
+        {
+          let queued = false;
+          const queue = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; if (state.tab === 'preview') refreshNearPages(); }); };
+          document.addEventListener('scroll', queue, { capture: true, passive: true });
+          window.addEventListener('resize', queue);
+          const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(queue) : null;
+          const box = document.getElementById('studioRightScroll');
+          if (ro && box) { ro.observe(box); if (box.firstElementChild) ro.observe(box.firstElementChild); }
+          window.__lineluxNearOff = () => { document.removeEventListener('scroll', queue, { capture: true }); window.removeEventListener('resize', queue); if (ro) ro.disconnect(); };
+        }
         const redrawPageCanvas = (pageNum, fast = false) => {
+          if (pageNum !== 1 && isBigDoc()) {
+            const cv = pageCanvasOf(pageNum);
+            if (cv && !isPageNear(cv) && parkPage(cv, pageNum)) return;
+            if (cv) cv._parked = false;
+          }
           if (loadedPdfDoc) {
             const cv = main.querySelector(`[data-pdf-canvas="${pageNum}"]`);
             if (!cv) return;
+            if (!loadedPdfPageCanvases[pageNum] && isBigDoc()) {
+              parkPage(cv, pageNum);      // blank sheet of the right size until its picture is ready
+              cv._parked = false;
+              if (!cv._loading) {
+                cv._loading = true;
+                renderPdfPageToCanvas(pageNum, 1.55).then((c) => { cv._loading = false; if (c && loadedPdfDoc && cv.isConnected) redrawPageCanvas(pageNum); }).catch((e) => { cv._loading = false; noteErr(e, 'pdf-near-page'); });
+              }
+              return;
+            }
             cv._pdfPageNum = pageNum;
             cv._pdfBgCanvas = loadedPdfPageCanvases[pageNum] || pdfPlaceholderCanvas();
             renderVariationPreviewCanvas(cv, [], state.previewSize, state.previewLineHeight, state.previewSpacing, null, pageNum);
@@ -16082,7 +16259,7 @@ ${isGuest ? `
         const openStudioExportModal = async (preset) => {
           const overlay = document.getElementById('modalOverlay');
           const card = document.getElementById('modalCard');
-          const baseName = (activeDoc.title || loadedPdfName || 'LineLux').replace(/\.pdf$/i, '').replace(/\s+/g, '_');
+          const baseName = (activeDoc.title || loadedPdfName || 'LineLux').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, '_').slice(0, 80) || 'LineLux';
           const th = state.lang === 'th';
           const close = () => overlay.classList.add('hidden');
 
@@ -16181,8 +16358,15 @@ ${isGuest ? `
               </div>
               <div id="expCostBox"></div>
               <button type="button" id="expGo" class="${BD_BTN_MAIN}"></button>
+              <button type="button" id="expLast" class="hidden ${BD_BTN_SUB}">${th ? 'ส่งไฟล์ล่าสุดอีกครั้ง · ฟรี' : 'Send the last file again · free'}</button>
             </div>`;
           if (!s) return;
+          getLastExport().then(last => {
+            const b = document.getElementById('expLast');
+            if (!last || !b) return;
+            b.classList.remove('hidden');
+            b.addEventListener('click', () => offerResend(last, true));
+          });
 
           // Render "ใหม่" badge using the exact homepage creator handwriting font (DEMO_FONTS_PACKED[0])
           const renderGoodnotesNewBadge = () => {
@@ -16413,8 +16597,16 @@ ${isGuest ? `
               const tc = card.querySelector(`[data-exp-thumb="${p}"]`);
               if (!tc || overlay.classList.contains('hidden')) return;
               try {
-                let srcCv = null;
-                if (loadedPdfDoc) {
+                let srcCv = null, tmpCv = null;
+                const shown = loadedPdfDoc ? main.querySelector(`[data-pdf-canvas="${p}"]`) : null;
+                if (loadedPdfDoc && loadedPdfPageCount > BIG_DOC_PAGES && !(shown && shown.width > 40)) {
+                  const bg = await renderPdfPageToCanvas(p, 1.55);
+                  if (!bg) continue;
+                  srcCv = tmpCv = document.createElement('canvas');
+                  tmpCv._forceA4 = true; tmpCv._forceDpr = 0.5; tmpCv._pdfPageNum = p; tmpCv._pdfBgCanvas = bg;
+                  tmpCv._forceWidth = (shown && parseFloat(shown.style.width)) || 794;
+                  renderVariationPreviewCanvas(tmpCv, [], state.previewSize, state.previewLineHeight, state.previewSpacing, null, p);
+                } else if (loadedPdfDoc) {
                   if (!loadedPdfPageCanvases[p]) {
                     await renderPdfPageToCanvas(p, 1.55);
                     if (typeof window.__lineluxPdfPageReady === 'function') window.__lineluxPdfPageReady(p);
@@ -16423,7 +16615,7 @@ ${isGuest ? `
                   srcCv = (stageCv && stageCv.width > 40) ? stageCv : loadedPdfPageCanvases[p];
                 } else {
                   const r = await renderExportPage(p);
-                  srcCv = r && r.cv;
+                  srcCv = tmpCv = r && r.cv;
                 }
                 if (!srcCv || !srcCv.width) continue;
                 const tw = 160, thh = Math.round(tw * (srcCv.height / srcCv.width));
@@ -16431,6 +16623,7 @@ ${isGuest ? `
                 const cx = tc.getContext('2d');
                 cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, tw, thh);
                 cx.drawImage(srcCv, 0, 0, tw, thh);
+                if (tmpCv) { tmpCv.width = 0; tmpCv.height = 0; }
               } catch (_) { /* a missing thumbnail is fine */ }
               await new Promise(res => requestAnimationFrame(res));
             }
@@ -16439,6 +16632,7 @@ ${isGuest ? `
           // Result step: share sheet / download. If the browser wants a fresh tap (iPad), show one big button.
           // ticket = the sheets taken; a cancelled save sheet gives them back
           const finishDelivery = async (files, doneMsg, ticket) => {
+            keepLastExport(files, ticket);
             const r = await deliverExportFiles(files);
             if (r === 'needs-tap') {
               let settled = false;
@@ -16460,13 +16654,15 @@ ${isGuest ? `
                 const r2 = await deliverExportFiles(files);
                 if (r2 === 'needs-tap') return;
                 settled = true;
-                if (r2 === 'cancelled') { __pendingStudioCoinDrop = null; billingRefund(ticket); } else showToast(doneMsg);
+                if (r2 === 'cancelled') { __pendingStudioCoinDrop = null; billingRefund(ticket); }
+                else { showToast(doneMsg); if (usesShareSheet()) await offerResend(files); }
                 close();
                 if (r2 !== 'cancelled') setTimeout(() => playStudioCoinDrop(), 120);
               });
               return;
             }
-            if (r === 'cancelled') { __pendingStudioCoinDrop = null; billingRefund(ticket); } else showToast(doneMsg);
+            if (r === 'cancelled') { __pendingStudioCoinDrop = null; billingRefund(ticket); }
+            else { showToast(doneMsg); if (usesShareSheet()) await offerResend(files); }
             close();
             if (r !== 'cancelled') setTimeout(() => playStudioCoinDrop(), 120);
           };
@@ -16524,6 +16720,7 @@ ${isGuest ? `
                   const r = await renderExportPage(p, true);
                   if (!r) continue;
                   const blob = await canvasToBlobSafe(r.cv, 'image/png');
+                  r.cv.width = 0; r.cv.height = 0;      // free it before the next page
                   const name = totalPages > 1 ? `${baseName}${isPdfDoc ? '-page-' : '-A4-page-'}${p}.png` : `${baseName}${isPdfDoc ? '' : '-A4'}.png`;
                   files.push(new File([blob], name, { type: 'image/png' }));
                 }
@@ -17473,10 +17670,13 @@ ${isGuest ? `
               sheetFly(btn, 1);
             }
           }
-          const r = await xmDeliver(await xmBuildFile(d, d.wm));
+          const file = await xmBuildFile(d, d.wm);
+          if (ticket) keepLastExport([file], ticket);
+          const r = await xmDeliver(file);
           if (r === 'cancelled') { if (ticket) await billingRefund(ticket); return; }
           const paid = ticket; ticket = null;      // the file is out: nothing after this may refund it
           xmCount(d, !!paid);
+          if (paid && usesShareSheet()) await offerResend([file]);
           await xmSend(xmCard(d.card));
           if (paid) { paperUsedToast(1, bt('บันทึกการ์ดแล้ว', 'Card saved')); }
           else showToast(bt('บันทึกการ์ดแล้ว', 'Card saved'));
