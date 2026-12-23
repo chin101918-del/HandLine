@@ -314,8 +314,10 @@
     .xm-save{flex:none;padding:12px 24px calc(14px + env(safe-area-inset-bottom));border-top:1px solid #E5E5EA;display:flex;flex-direction:column;gap:8px}
     .xm-lab{display:block;font-size:13px;font-weight:500;color:#5F5F65}
     .xm-inp{display:block;width:100%;box-sizing:border-box;min-height:44px;padding:4px 2px 8px;border:0;background:transparent;font-size:17px;line-height:1.5;color:#1D1D1F;border-radius:0}
-    .xm-ta{display:block;position:relative;width:100%;box-sizing:border-box;padding:14px 16px;border:0;background:transparent;resize:none;font-size:17px;line-height:1.6;color:#1D1D1F}
-    .xm-inp:focus-visible,.xm-ta:focus-visible{outline:2px solid #1D1D1F;outline-offset:3px;border-radius:6px}
+    .xm-ta{display:block;position:relative;width:100%;box-sizing:border-box;padding:14px 16px;border:0;background:transparent;resize:none;overflow:hidden;font-size:17px;line-height:1.6;color:#1D1D1F}
+    .xm-inp:focus,.xm-ta:focus{outline:none!important;box-shadow:none!important}
+    .xm-inp~svg path,.xm-box>svg path{transition:stroke-width .15s}
+    .xm-inp:focus~svg path,.xm-box:focus-within>svg path{stroke-width:2.8}
     .xm-dot{position:relative;width:44px;height:44px;padding:9px}
     .xm-dot>i{display:block;width:26px;height:26px;border-radius:50%;border:1px solid #C7C7CC;box-sizing:border-box}
     .xm-fmts{display:flex;justify-content:space-between;max-width:420px;width:100%;margin:0 auto}
@@ -3622,7 +3624,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-23.4-xmas';
+      const LINELUX_APP_BUILD = '2026-12-23.5-xmas';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -17378,7 +17380,7 @@ const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"
                   </div>
                   <div>
                     <div style="display:flex;align-items:center;justify-content:space-between"><label for="xmMsg" class="xm-lab">${bt('คำอวยพร', 'Greeting')}</label><button type="button" id="xmIdea" style="position:relative;min-height:44px;padding:0 2px;font-size:14px;font-weight:600">${bt('ช่วยคิดให้', 'Suggest one')}<span style="position:absolute;left:0;right:0;bottom:7px;height:8px">${XM_ART.under[2]}</span></button></div>
-                    <div style="position:relative">${XM_ART.frame}<textarea id="xmMsg" class="xm-ta" rows="3" maxlength="160">${escHtml(d.msg)}</textarea></div>
+                    <div class="xm-box" style="position:relative">${XM_ART.frame}<textarea id="xmMsg" class="xm-ta" rows="3" maxlength="160">${escHtml(d.msg)}</textarea></div>
                   </div>
                   <div id="xmNote" class="xm-note" role="status" hidden></div>
                   <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px">
@@ -17417,13 +17419,15 @@ const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"
           const dm = n.querySelector('[data-xm-demo]');
           if (dm) dm.addEventListener('click', () => { d.demo = xmDemoFont = dm.getAttribute('data-xm-demo') === '1'; xmStore(); draw(); });
         };
+        // the box grows with the text, so no line is ever cut by the pen frame
+        const grow = () => { const t = $('xmMsg'); if (t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; } };
         let raf = 0;
         const draw = () => { if (raf) return; raf = requestAnimationFrame(async () => { raf = 0; showNote(await xmPreview(cv, d, d.wm)); }); };
-        const field = (id, k) => $(id).addEventListener('input', (e) => { d[k] = e.target.value; xmStore(); draw(); if (k === 'to') xmRefreshSave(); });
+        const field = (id, k) => $(id).addEventListener('input', (e) => { d[k] = e.target.value; xmStore(); draw(); if (k === 'to') xmRefreshSave(); if (k === 'msg') grow(); });
         field('xmTo', 'to'); field('xmFrom', 'from'); field('xmMsg', 'msg');
         $('xmBack').addEventListener('click', () => { xmView = 'pick'; renderAll(); });
         $('xmIdea').addEventListener('click', () => {
-          d.msg = XM_IDEAS[(XM_IDEAS.indexOf(d.msg) + 1) % XM_IDEAS.length]; $('xmMsg').value = d.msg; xmStore(); draw();
+          d.msg = XM_IDEAS[(XM_IDEAS.indexOf(d.msg) + 1) % XM_IDEAS.length]; $('xmMsg').value = d.msg; grow(); xmStore(); draw();
         });
         main.querySelectorAll('.xm-thumb').forEach(b => b.addEventListener('click', () => {
           d.card = b.getAttribute('data-xm-pick'); xmStore();
@@ -17435,7 +17439,7 @@ const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"
         main.querySelectorAll('[data-xm-fmt]').forEach(b => b.addEventListener('click', () => { d.fmt = b.getAttribute('data-xm-fmt'); xmSetPressed(main, 'data-xm-fmt', d.fmt); xmStore(); xmRefreshSave(); }));
         $('xmWm').addEventListener('change', (e) => { d.wm = !e.target.checked; draw(); });
         $('xmSaveBtn').addEventListener('click', (e) => xmSave(e.currentTarget));
-        xmRefreshSave(); draw();
+        xmRefreshSave(); grow(); draw();
         fetchWalletStatus().then(xmRefreshSave);
       }
 
