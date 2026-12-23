@@ -141,9 +141,38 @@
       [data-tb-resize-box]::after { inset: -18px; }
     }
     [data-tb-hitbox], [data-tb-resize-box] { transition: none; }
+    /* Studio on tablets: the top bar takes space, so the paper area ends at the bottom of the screen (zoom buttons and box tools were cut off) */
+    @media (min-width: 768px) and (max-width: 1023.98px) { #studioRootWrap.ll-studio { height: calc(100dvh - var(--ll-hdr, 59px) - 24px); } }
+    #tbFloatingDock { width: max-content; max-width: calc(100% - 16px); }
+    #tbFloatingDock .ll-dock { flex-wrap: wrap; justify-content: center; }
+    @media (max-width: 480px) { .ll-studio > [role="toolbar"] > div:last-child { gap: 2px; } #studioUndoBtn, #studioRedoBtn { width: 26px; } }
+    #studioZoomWrap { transition: transform .16s ease; }
+    @media (max-width: 767.98px) { #tbFloatingDock { position: fixed; } }
+    @media (pointer: coarse) {
+      /* finger-size targets */
+      .ll-dock { border-radius: 22px !important; }
+      .ll-dock button { min-width: 36px; min-height: 40px; justify-content: center; } .ll-dock button[id*="Custom"], .ll-dock button[data-dock-sz] { justify-content: space-between; }
+      .ll-dock .grid button, #textColorPopover .grid button, #hlColorPopover .grid button { width: 34px; height: 34px; min-width: 34px; min-height: 34px; }
+      .ll-dock [id$="Toggle"]:not([id*="Custom"]) { min-width: 28px; }
+      .ll-dock [id$="Pop"] button[data-dock-sz] { min-height: 36px; }
+      #quickTextColorBtn, #quickHighlightBtn { min-width: 38px; min-height: 40px; justify-content: center; }
+      #textColorPopBtn, #hlColorPopBtn { min-width: 30px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+      #textColorPopover, #hlColorPopover { width: 236px; }
+      #toggleCustomTextColor, #toggleCustomHlColor, #dockTbColCustomToggle, #dockTbHlCustomToggle { min-height: 40px; }
+      [data-cp-hue] { height: 22px !important; } [data-cp-hue-thumb] { width: 24px !important; height: 24px !important; } [data-cp-sv-thumb] { width: 22px !important; height: 22px !important; }
+      [data-studio-lh-opt] { min-height: 38px; } #studioLineHeightSlider { height: 32px; }
+      [data-studio-size-opt] { min-height: 38px; }
+      #selectionPopup button { min-width: 36px; min-height: 38px; justify-content: center; } #selectionPopup [data-pop-tc], #selectionPopup [data-pop-hc] { width: 34px; height: 34px; min-width: 34px; min-height: 34px; }
+      #selectionPopup svg { margin: auto; }
+      #paperSelBar button { min-width: 36px; min-height: 36px; }
+      /* the small × sat under the finger when switching tabs: only the open tab can be closed */
+      [data-doc-tab] > span { min-width: 34px; } [data-doc-tab]:not(.ink-tab) [data-doc-tab-close] { display: none; } [data-doc-tab-close] { width: 34px !important; height: 34px !important; }
+      #closeVarModalBtn, #closeNewDocModalBtn, #closeExpModalBtn { min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+    }
     input[type="range"] { accent-color: #1D1D1F; }
     .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
     .scrollbar-thin::-webkit-scrollbar-thumb { background: #D2D2D7; border-radius: 999px; }
+    .rich-editor :not(.pill-hl) { background-color: transparent !important; }
     .pill-hl {
       border-radius: 6px;
       padding: 0.02em 0.28em;
@@ -3512,7 +3541,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-22.11';
+      const LINELUX_APP_BUILD = '2026-12-23.2';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -11668,7 +11697,7 @@
           const cfg = state.variation[state.varScriptTab];
           card.innerHTML = `
             <div class="flex items-center justify-between mb-4">
-              <h3 class="text-base font-semibold">${state.lang === 'th' ? 'ตั้งค่า Variation & ลายมือ' : 'Variation Settings'}</h3>
+              <h3 class="text-base font-semibold">${state.lang === 'th' ? 'ความเป็นธรรมชาติของลายมือ' : 'Variation Settings'}</h3>
               <button id="closeVarModalBtn" type="button" class="p-1.5 rounded-lg hover:bg-[#F2F2F7]"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
 
@@ -11679,8 +11708,8 @@
                   <button id="mVarEng" type="button" class="px-3 py-1 rounded-md font-medium ${state.varScriptTab === 'english' ? 'ink-o' : 'text-[#6E6E73]'}">EN</button>
                 </div>
                 <div class="flex items-center gap-1.5">
-                  <button id="mVarRandom" type="button" class="px-3 py-1 rounded-lg bg-[#1D1D1F] text-white font-medium">Randomize</button>
-                  <button id="mVarReset" type="button" class="px-2.5 py-1 rounded-lg border border-[#D2D2D7] hover:bg-[#F5F5F7]">Reset</button>
+                  <button id="mVarRandom" type="button" class="px-3 py-1 rounded-lg bg-[#1D1D1F] text-white font-medium">${state.lang === 'th' ? 'สุ่มใหม่' : 'Randomize'}</button>
+                  <button id="mVarReset" type="button" class="px-2.5 py-1 rounded-lg border border-[#D2D2D7] hover:bg-[#F5F5F7]">${state.lang === 'th' ? 'ค่าเริ่มต้น' : 'Reset'}</button>
                 </div>
               </div>
 
@@ -11688,11 +11717,11 @@
                 ${(() => {
                   const varTrackSvg = '<svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 160 8" stroke="#1D1D1F" stroke-linecap="round"><path d="M2 4.2Q20 3.2 40 4.1T80 4.3T120 3.8T158 4.2" stroke-width="1.7" vector-effect="non-scaling-stroke"></path><path d="M3 3.8Q24 4.8 44 3.9T86 4.1T124 4.5T157 3.7" opacity="0.4" stroke-width="1.1" vector-effect="non-scaling-stroke"></path></svg>';
                   return [
-                    ['mInt', 'mIntVal', 'Intensity', cfg.intensity, 0, 100, '%'],
-                    ['mSize', 'mSizeVal', 'Size Variation', cfg.sizeVariation, 0, 50, '%'],
-                    ['mSlant', 'mSlantVal', 'Slant', cfg.slantAngle, -25, 25, '°'],
-                    ['mChar', 'mCharVal', 'Char Spacing', cfg.charSpacing, 0, 50, '%'],
-                    ['mWord', 'mWordVal', 'Word Spacing', cfg.wordSpacing, 0, 50, '%']
+                    ['mInt', 'mIntVal', state.lang === 'th' ? 'ความไม่เหมือนกันของตัวอักษร' : 'Intensity', cfg.intensity, 0, 100, '%'],
+                    ['mSize', 'mSizeVal', state.lang === 'th' ? 'ตัวเล็กตัวใหญ่ไม่เท่ากัน' : 'Size Variation', cfg.sizeVariation, 0, 50, '%'],
+                    ['mSlant', 'mSlantVal', state.lang === 'th' ? 'ความเอียง' : 'Slant', cfg.slantAngle, -25, 25, '°'],
+                    ['mChar', 'mCharVal', state.lang === 'th' ? 'ระยะห่างตัวอักษร' : 'Char Spacing', cfg.charSpacing, 0, 50, '%'],
+                    ['mWord', 'mWordVal', state.lang === 'th' ? 'ระยะห่างคำ' : 'Word Spacing', cfg.wordSpacing, 0, 50, '%']
                   ].map(([id, valId, lbl, val, min, max, suf]) => `
                     <label class="block space-y-1">
                       <div class="flex justify-between text-[#6E6E73]"><span>${lbl}</span><strong id="${valId}" class="text-[#1D1D1F]">${val}${suf}</strong></div>
@@ -11715,7 +11744,10 @@
             saveState(false); onUpdated();
           });
           document.getElementById('mVarReset').addEventListener('click', () => {
-            state.variation[state.varScriptTab] = { intensity: 0, sizeVariation: 0, slantAngle: 0, charSpacing: 0, wordSpacing: 0 };
+            state.variation[state.varScriptTab] = state.varScriptTab === 'thai'
+              ? { intensity: 45, sizeVariation: 12, slantAngle: 0, charSpacing: 14, wordSpacing: 16 }
+              : { intensity: 45, sizeVariation: 14, slantAngle: 0, charSpacing: 16, wordSpacing: 18 };
+            getActiveProject().slantAngle = 0;
             saveState(true); drawModal(); onUpdated();
           });
           const bindM = (id, key, valId, suf) => {
@@ -11963,6 +11995,7 @@
         state.textboxes = [];
         state.a4PreviewMode = false;
         studioUndoStack = []; studioRedoStack = []; lastHistorySnapKey = '';
+        selectedTextboxId = null; activeEditingTextboxId = null; isPlacingTextbox = false; savedEditorRange = null;
         saveState(true);
       }
 
@@ -12023,13 +12056,16 @@
           state.documents = [pdfDocRec, ...(state.documents || [])];
           state.openDocIds = [...(state.openDocIds || []), pdfDocRec.id];
           state.activeDocumentId = pdfDocRec.id;
+          // a new document: undo must not bring the previous document's text and boxes in here
+          studioUndoStack = []; studioRedoStack = []; lastHistorySnapKey = '';
+          selectedTextboxId = null; activeEditingTextboxId = null; isPlacingTextbox = false; savedEditorRange = null;
           state.textboxes = [];
           state.a4PreviewMode = true;
           state.tab = 'preview';
           saveState(true);
           renderAll();
           showToast(state.lang === 'th'
-            ? `นำเข้า ${file.name} (${loadedPdfPageCount} หน้า) แล้ว — ไฟล์นี้เก็บไว้แค่ในเครื่องนี้นะ ไม่ได้ขึ้นคลาวด์`
+            ? `นำเข้า ${file.name} (${loadedPdfPageCount} หน้า) แล้ว แตะบนหน้าเพื่อพิมพ์ได้เลย — ไฟล์นี้เก็บไว้แค่ในเครื่องนี้นะ ไม่ได้ขึ้นคลาวด์`
             : `Imported ${file.name} (${loadedPdfPageCount} pages) — saved on this device only, not in the cloud`);
         } catch (_) {
           showToast(state.lang === 'th' ? 'ไม่สามารถเปิดไฟล์ PDF นี้ได้' : 'Could not open PDF');
@@ -12119,6 +12155,7 @@
         state.paperStyle = doc.paperStyle || 'blank';
         state.docFontIds = Array.isArray(doc.fontIds) ? doc.fontIds.slice() : null;
         studioUndoStack = []; studioRedoStack = []; lastHistorySnapKey = '';
+        selectedTextboxId = null; activeEditingTextboxId = null; isPlacingTextbox = false; savedEditorRange = null;
 
         if ((doc.type === 'pdf' || doc.pdfName) && window.pdfjsLib && ((loadedPdfDoc && loadedPdfDocId === doc.id) || restoreCachedPdf(doc.id))) {
           // already in memory → no reload
@@ -12197,6 +12234,7 @@
           if (cv && cv.width > 0 && !same) { doc.thumbDataUrl = makeThumbFromCanvas(cv); cv._llThumbSig = cv._llSig || null; cv._llThumbDoc = doc.id; }
         }
         saveState(immediate);
+        if (window.__llHistSoon) window.__llHistSoon();   // text-box changes are undoable too
 
         // Never save empty untyped documents to cloud Library
         if (isDocumentEmpty(doc)) return;
@@ -12253,16 +12291,15 @@
           const prevScroller = document.getElementById('studioRightScroll');
           if (prevScroller && state.activeDocumentId) {
             const mainEl0 = document.getElementById('mainContent');
-            studioScrollMemo = { doc: state.activeDocumentId, top: prevScroller.scrollTop, left: prevScroller.scrollLeft, mainTop: mainEl0 ? mainEl0.scrollTop : 0, paper: Boolean(state.a4PreviewMode) };
+            studioScrollMemo = { doc: prevScroller.dataset.doc || '', top: prevScroller.scrollTop, left: prevScroller.scrollLeft, mainTop: mainEl0 ? mainEl0.scrollTop : 0, paper: Boolean(state.a4PreviewMode) };
           }
         } catch (e) { noteErr(e, 'scroll-memo'); }
         if (!state.previewHtml && state.previewText) {
           state.previewHtml = renderRichTtfHtml(state.previewText, state.previewHighlightColor);
         }
         // Remove any previously portaled Studio popovers from document.body to prevent duplicate IDs
-        ['paperStylePopover', 'studioSizeDropdown'].forEach(pid => {
-          const orphan = document.getElementById(pid);
-          if (orphan && orphan.parentElement === document.body) orphan.remove();
+        ['paperStylePopover', 'studioSizeDropdown', 'studioLineHeightPopover', 'textColorPopover', 'hlColorPopover'].forEach(pid => {
+          document.querySelectorAll('#' + pid).forEach(orphan => { if (orphan.parentElement === document.body) orphan.remove(); });
         });
         const isGuest = !currentUser;
         if (isGuest) {
@@ -12287,7 +12324,7 @@
           .filter(Boolean);
 
         main.innerHTML = `
-          <div id="studioRootWrap" class="w-full ${isGuest ? 'min-h-[calc(100dvh-3rem)] flex flex-col gap-4 pb-8' : 'md:h-[calc(100dvh-2.25rem)] lg:h-[calc(100dvh-2rem)] flex flex-col gap-2 pt-0.5 px-0.5 sm:px-1 md:overflow-visible pb-4 md:pb-0'}">
+          <div id="studioRootWrap" class="w-full ${isGuest ? 'min-h-[calc(100dvh-3rem)] flex flex-col gap-4 pb-8' : 'll-studio md:h-[calc(100dvh-2.25rem)] lg:h-[calc(100dvh-2rem)] flex flex-col gap-2 pt-0.5 px-0.5 sm:px-1 md:overflow-visible pb-4 md:pb-0'}">
             <!-- Offline Warning Banner -->
             <div id="offlineWarnBanner" class="${(!isGuest && isOfflineNow) ? '' : 'hidden'} shrink-0 flex items-center justify-between gap-2 px-4 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium">
               <span>⚠️ ${state.lang === 'th' ? 'ตอนนี้เน็ตหลุด ยังไม่ได้บันทึกข้อมูลขึ้นคลาวด์ (ข้อมูลชั่วคราวอยู่ในเครื่อง)' : 'You are offline — changes are not synced to cloud yet.'}</span>
@@ -12539,6 +12576,7 @@
 
                 <div class="flex items-center gap-1.5 shrink-0">
                   <button id="studioUndoBtn" type="button" aria-label="${state.lang === 'th' ? 'ย้อนกลับ' : 'Undo'}" title="${state.lang === 'th' ? 'ย้อนกลับ (Ctrl+Z)' : 'Undo (Ctrl+Z)'}" class="w-8 h-9 flex items-center justify-center rounded-xl text-[#424245] hover:text-[#1D1D1F] disabled:opacity-30 transition-colors">${hlIcon('undo', 20, 'currentColor', 'w-4 h-4')}</button>
+                  <button id="studioRedoBtn" type="button" aria-label="${state.lang === 'th' ? 'ทำซ้ำ' : 'Redo'}" title="${state.lang === 'th' ? 'ทำซ้ำ (Ctrl+Shift+Z)' : 'Redo (Ctrl+Shift+Z)'}" class="w-8 h-9 flex items-center justify-center rounded-xl text-[#424245] hover:text-[#1D1D1F] disabled:opacity-30 transition-colors"><span style="display:inline-flex;transform:scaleX(-1)">${hlIcon('undo', 20, 'currentColor', 'w-4 h-4')}</span></button>
                   ${!loadedPdfDoc ? `
                     <div role="group" aria-label="${state.lang === 'th' ? 'มุมมอง' : 'View'}" class="inline-flex p-0.5 rounded-xl border border-[#E5E5EA] ink-seg">
                       ${state.a4PreviewMode
@@ -12565,7 +12603,7 @@
             <div id="landingPlaygroundGrid" class="${isGuest ? '-mt-2 relative z-10 peek-bounce min-h-[64dvh] lg:min-h-[70dvh] max-w-[1440px] w-[calc(100%-2rem)] sm:w-[calc(100%-3rem)] mx-auto rounded-[2rem] bg-[#ECECEF]/85 p-3 sm:p-4 lg:p-5 border border-[#E2E2E7] shadow-[0_24px_64px_rgba(0,0,0,0.08)]' : 'md:flex-1 md:min-h-0'} grid grid-cols-1 ${isPaperMode ? '' : (isGuest ? 'md:grid-cols-12' : 'lg:grid-cols-12 md:grid-rows-[minmax(170px,32%)_minmax(0,1fr)] lg:grid-rows-1')} gap-4 items-stretch">
               <!-- LEFT: Compact Rich Editor with Compact Color Popovers -->
               <div class="${isPaperMode ? 'hidden' : (isGuest ? 'md:col-span-5 lg:col-span-4 rounded-2xl' : 'lg:col-span-4 min-h-[200px] max-h-[42dvh] md:max-h-none rounded-none')} bg-white border border-[#E5E5EA] flex flex-col min-h-0 overflow-hidden">
-                <div class="relative px-3 py-2.5 border-b border-[#F2F2F7] flex items-center justify-between gap-2 text-xs">
+                <div class="relative px-3 ${isGuest ? 'py-2.5' : 'py-1.5'} border-b border-[#F2F2F7] flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
                   <div class="flex items-center gap-0.5">
                     ${isGuest ? `<button id="studioUndoBtn" type="button" class="p-1.5 rounded-lg hover:bg-[#F2F2F7] text-[#424245] disabled:opacity-30" title="${state.lang === 'th' ? 'ย้อนกลับ (Ctrl+Z)' : 'Undo (Ctrl+Z)'}"><i data-lucide="undo-2" class="w-4 h-4"></i></button>
                     <div class="h-4 w-px bg-[#E5E5EA] mx-1"></div>` : ''}
@@ -12645,7 +12683,7 @@ ${isGuest ? `
                   </div>
                 </div>
                 ` : ''}
-                ${!isGuest ? `<div class="fixed md:absolute z-30 right-3 bottom-[calc(14px+env(safe-area-inset-bottom))] md:bottom-4 md:right-4">
+                ${!isGuest ? `<div id="studioZoomWrap" class="fixed md:absolute z-30 right-3 bottom-[calc(14px+env(safe-area-inset-bottom))] md:bottom-4 md:right-4">
                   ${isZoomablePaper ? `
                         <div class="inline-flex items-center rounded-full bg-white/95 backdrop-blur border border-[#E5E5EA] shadow-[0_4px_16px_rgba(0,0,0,0.08)] text-xs">
                           <button id="pdfZoomOutBtn" type="button" class="w-9 h-11 flex items-center justify-center rounded-lg hover:bg-[#F2F2F7] text-[#424245] transition-colors" aria-label="Zoom out"><svg width="16" height="16" class="pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6 12.3 C 8 11.6, 12 12.4, 15.5 11.8 S 18.8 12, 19.6 11.7"/></svg></button>
@@ -12702,8 +12740,17 @@ ${isGuest ? `
           </div>
         `;
 
+        try {
+          const hdr = document.querySelector('header');
+          document.documentElement.style.setProperty('--ll-hdr', (hdr ? hdr.offsetHeight : 0) + 'px');
+        } catch (e) { noteErr(e, 'hdr'); }
+        // listeners on window/document belong to this render only (they used to pile up on every redraw of the studio)
+        if (window.__llStudioAbort) window.__llStudioAbort.abort();
+        window.__llStudioAbort = new AbortController();
+        const llSignal = window.__llStudioAbort.signal;
         const editorEl = document.getElementById('richPreviewEditor');
         const overlayLayer = document.getElementById('textboxOverlayLayer');
+        { const sc0 = document.getElementById('studioRightScroll'); if (sc0) sc0.dataset.doc = state.activeDocumentId || ''; }
         if (studioScrollMemo && studioScrollMemo.doc === state.activeDocumentId && studioScrollMemo.paper === Boolean(state.a4PreviewMode)) {
           const memo = studioScrollMemo;
           const restore = () => {
@@ -12790,14 +12837,7 @@ ${isGuest ? `
         const pushTbUndo = (tb) => {
           if (!tb) return;
           ensureTbStyleModel(tb);
-          if (!Array.isArray(tb._undoStack)) tb._undoStack = [];
-          if (!Array.isArray(tb._redoStack)) tb._redoStack = [];
-          const snap = { text: tb.text || '', charStyles: (tb.charStyles || []).map(s => ({ color: s.color || null, hl: s.hl || null })) };
-          const top = tb._undoStack[tb._undoStack.length - 1];
-          if (top && top.text === snap.text && JSON.stringify(top.charStyles) === JSON.stringify(snap.charStyles)) return;
-          tb._undoStack.push(snap);
-          if (tb._undoStack.length > 60) tb._undoStack.shift();
-          tb._redoStack = [];
+          // the document history (one undo for everything) records text boxes
         };
 
         const syncTbTextFromIme = (tb, nextRawText) => {
@@ -12813,11 +12853,12 @@ ${isGuest ? `
           while (s < (prevChars.length - p) && s < (nextChars.length - p) && prevChars[prevChars.length - 1 - s] === nextChars[nextChars.length - 1 - s]) s++;
           const inheritCol = (p > 0 && prevStyles[p - 1]) ? prevStyles[p - 1].color : null;
           const inheritHl = (p > 0 && prevStyles[p - 1] && prevChars[p - 1] !== '\n') ? prevStyles[p - 1].hl : null;
+          const inheritSize = (p > 0 && prevStyles[p - 1]) ? (prevStyles[p - 1].size || null) : null;
           const insCount = Math.max(0, nextChars.length - p - s);
           const inserted = [];
           for (let k = 0; k < insCount; k++) {
             const ch = nextChars[p + k];
-            inserted.push({ color: ch === '\n' ? null : inheritCol, hl: ch === '\n' ? null : inheritHl });
+            inserted.push({ color: ch === '\n' ? null : inheritCol, hl: ch === '\n' ? null : inheritHl, size: inheritSize });
           }
           tb.text = nextText;
           tb.html = '';
@@ -12964,33 +13005,7 @@ ${isGuest ? `
             // Per-Textbox Undo / Redo (Cmd+Z / Ctrl+Z, Cmd+Shift+Z / Ctrl+Y)
             if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y')) {
               e.preventDefault();
-              ensureTbStyleModel(tb);
-              if (!Array.isArray(tb._undoStack)) tb._undoStack = [];
-              if (!Array.isArray(tb._redoStack)) tb._redoStack = [];
-              const isRedo = e.key.toLowerCase() === 'y' || e.shiftKey;
-              if (isRedo) {
-                if (tb._redoStack.length > 0) {
-                  tb._undoStack.push({ text: tb.text || '', charStyles: (tb.charStyles || []).map(s => ({ ...s })) });
-                  const next = tb._redoStack.pop();
-                  tb.text = next.text; tb.html = ''; tb.charStyles = next.charStyles;
-                  imeInputEl.value = tb.text;
-                  autoSaveActiveDocument(false);
-                  redrawPageCanvas(tb.page || 1);
-                  renderTextboxHandlesForPage(tb.page || 1);
-                  refreshActiveTextboxCaretVisual();
-                }
-              } else {
-                if (tb._undoStack.length > 0) {
-                  tb._redoStack.push({ text: tb.text || '', charStyles: (tb.charStyles || []).map(s => ({ ...s })) });
-                  const prev = tb._undoStack.pop();
-                  tb.text = prev.text; tb.html = ''; tb.charStyles = prev.charStyles;
-                  imeInputEl.value = tb.text;
-                  autoSaveActiveDocument(false);
-                  redrawPageCanvas(tb.page || 1);
-                  renderTextboxHandlesForPage(tb.page || 1);
-                  refreshActiveTextboxCaretVisual();
-                }
-              }
+              if (e.key.toLowerCase() === 'y' || e.shiftKey) performRedo(); else performUndo();
               return;
             }
             requestAnimationFrame(refreshActiveTextboxCaretVisual);
@@ -13016,7 +13031,7 @@ ${isGuest ? `
           });
         }
 
-        const applyColorToTextboxById = (tbId, hex) => {
+        const applyColorToTextboxById = (tbId, hex, live = false) => {
           const tb = (state.textboxes || []).find(t => t.id === tbId);
           if (!tb) return;
           ensureTbStyleModel(tb);
@@ -13035,6 +13050,7 @@ ${isGuest ? `
           }
           tb.html = '';
           redrawPageCanvas(tb.page || 1);
+          if (live) return;
           renderFloatingTextboxDock();
           if (activeEditingTextboxId === tbId) {
             imeInputEl.focus({ preventScroll: true });
@@ -13087,7 +13103,7 @@ ${isGuest ? `
           }
         };
 
-        const applyHighlightToTextboxById = (tbId, hex, forceColor = false) => {
+        const applyHighlightToTextboxById = (tbId, hex, forceColor = false, live = false) => {
           const tb = (state.textboxes || []).find(t => t.id === tbId);
           if (!tb) return;
           ensureTbStyleModel(tb);
@@ -13111,12 +13127,13 @@ ${isGuest ? `
             if (h) anyHl = true;
             if (!h || h.toLowerCase() !== useColor.toLowerCase()) allSameHl = false;
           }
-          const shouldClear = (!forceColor && anyHl) || (forceColor && allSameHl);
+          const shouldClear = !live && ((!forceColor && anyHl) || (forceColor && allSameHl));
           for (let i = a; i < b; i++) {
             tb.charStyles[i] = { ...(tb.charStyles[i] || {}), hl: shouldClear ? null : useColor };
           }
           tb.html = '';
           redrawPageCanvas(tb.page || 1);
+          if (live) return;
           renderFloatingTextboxDock();
           if (activeEditingTextboxId === tbId) {
             imeInputEl.focus({ preventScroll: true });
@@ -13154,9 +13171,11 @@ ${isGuest ? `
           const dock = document.getElementById('tbFloatingDock');
           if (!dock) return;
           const tb = getActiveOrSelectedTb();
+          const zoomWrapEl = document.getElementById('studioZoomWrap');
           if (!tb) {
             dock.classList.add('hidden');
             dock.innerHTML = '';
+            if (zoomWrapEl) zoomWrapEl.style.transform = '';
             return;
           }
           const fSize = getEffectiveTbSize(tb);
@@ -13166,7 +13185,8 @@ ${isGuest ? `
           dock.classList.remove('hidden');
           if (typeof window.__lineluxSyncKbLift === 'function') window.__lineluxSyncKbLift();
           dock.innerHTML = `
-            <div class="glass-pop rounded-full px-3 py-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.14)] border border-[#E5E5EA] flex items-center gap-1.5 text-xs">
+            <div class="ll-dock glass-pop rounded-full px-3 py-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.14)] border border-[#E5E5EA] flex items-center gap-1.5 text-xs">
+              ${activeEditingTextboxId === tb.id ? '' : `<button type="button" id="dockTbEdit" class="h-6 px-2 flex items-center justify-center rounded-full bg-[#1D1D1F] text-white font-semibold whitespace-nowrap">${state.lang === 'th' ? 'แก้ข้อความ' : 'Edit text'}</button>`}
               <div class="inline-flex items-center gap-0.5">
                 <button type="button" id="dockTbDec" class="w-6 h-6 flex items-center justify-center rounded-full hover:bg-[#F2F2F7] text-[#424245]" title="ลดขนาด">−</button>
                 <div class="relative">
@@ -13239,6 +13259,7 @@ ${isGuest ? `
             </div>
           `;
 
+          if (zoomWrapEl) zoomWrapEl.style.transform = `translateY(-${dock.offsetHeight + 10}px)`;   // zoom buttons move out of the way of the box tools
           dock.onmousedown = (e) => { e.stopPropagation(); lastTbUiInteractionAt = Date.now(); };
           dock.onclick = (e) => { e.stopPropagation(); };
 
@@ -13249,6 +13270,15 @@ ${isGuest ? `
           };
           const prevent = (e) => { e.preventDefault(); e.stopPropagation(); lastTbUiInteractionAt = Date.now(); };
 
+          const editBtn = document.getElementById('dockTbEdit');
+          // 'click' (not mousedown): iPad only opens the keyboard from a finished tap
+          if (editBtn) editBtn.addEventListener('click', (e) => {
+            prevent(e);
+            selectedTextboxId = tb.id; activeEditingTextboxId = tb.id;
+            renderTextboxHandlesForPage(tb.page || 1);
+            renderFloatingTextboxDock();
+            focusImeForTextbox(tb);
+          });
           document.getElementById('dockTbDec').addEventListener('mousedown', (e) => {
             prevent(e);
             applySizeToTextboxById(tb.id, getEffectiveTbSize(tb) - 2);
@@ -13291,7 +13321,7 @@ ${isGuest ? `
             if (willOpen) {
               mountSleekColorPicker(panel, tb.color || '#1D1D1F', (hex) => {
                 lastTbUiInteractionAt = Date.now();
-                applyColorToTextboxById(tb.id, hex);
+                applyColorToTextboxById(tb.id, hex, true);
               }, () => { lastTbUiInteractionAt = Date.now(); autoSaveActiveDocument(true); });
             }
           });
@@ -13319,7 +13349,7 @@ ${isGuest ? `
             if (willOpen) {
               mountSleekColorPicker(panel, state.previewHighlightColor || '#FEF08A', (hex) => {
                 lastTbUiInteractionAt = Date.now();
-                applyHighlightToTextboxById(tb.id, hex, true);
+                applyHighlightToTextboxById(tb.id, hex, true, true);
               }, () => { lastTbUiInteractionAt = Date.now(); autoSaveActiveDocument(true); });
             }
           });
@@ -13512,29 +13542,61 @@ ${isGuest ? `
                 const startX = e.clientX, startY = e.clientY;
                 const dragThreshold = e.pointerType === 'touch' ? 8 : 4;
                 const origX = tb.xRatio || 0.1, origY = tb.yRatio || 0.1;
+                const grabX = startX - (rect.left + origX * rect.width), grabY = startY - (rect.top + origY * rect.height);
+                const canvasOfPage = (p) => loadedPdfDoc ? main.querySelector(`[data-pdf-canvas="${p}"]`)
+                  : (isPaginatedEdit ? main.querySelector(`[data-a4-canvas="${p}"]`) : document.getElementById('thaiPreviewCanvas'));
+                const paged = Boolean(loadedPdfDoc || isPaginatedEdit);
+                const dragScroller = (() => {
+                  const a = document.getElementById('studioRightScroll'), b = document.getElementById('mainContent');
+                  return [a, b].find(x => x && x.scrollHeight > x.clientHeight + 4) || null;
+                })();
+                const homeStage = layer.parentElement;
                 const myDims = computeHwBoxDims(tb);
                 const myWRatio = myDims.w / Math.max(1, cw);
                 let moved = false;
-                const otherBoxes = boxes.filter(b => b.id !== id).map(ob => ({
+                const maxXRatio = Math.max(0.02, Math.min(0.92, 1 - Math.min(0.9, myWRatio) - 0.005));
+                const otherBoxes = (state.textboxes || []).filter(b => b.id !== id).map(ob => ({
                   ob,
                   wRatio: computeHwBoxDims(ob).w / Math.max(1, cw)
                 }));
 
-                let pendX = startX, pendY = startY, rafId = 0, lastSnapHtml = '';
+                let pendX = startX, pendY = startY, rafId = 0, lastSnapHtml = '', ended = false;
                 const applyMove = () => {
                   rafId = 0;
                   if (window.__lineluxPinching) return;
                   const dx = pendX - startX, dy = pendY - startY;
                   if (!moved && Math.hypot(dx, dy) < dragThreshold) return;
+                  if (!moved) { flushHistory(); tbDragging = true; if (homeStage) homeStage.style.zIndex = '6'; }   // stay visible above the next page
                   moved = true;
                   lastTbUiInteractionAt = Date.now();
-                  let nextX = Math.max(0.01, Math.min(0.92, origX + dx / Math.max(1, rect.width)));
-                  let nextY = Math.max(0.01, Math.min(0.95, origY + dy / Math.max(1, rect.height)));
+                  // near the top / bottom edge the paper scrolls along
+                  if (dragScroller && !ended) {
+                    const vr = dragScroller.getBoundingClientRect(), top = Math.max(0, vr.top), bottom = Math.min(window.innerHeight, vr.bottom);
+                    const step = pendY > bottom - 56 ? 10 : (pendY < top + 40 ? -10 : 0);
+                    if (step) {
+                      const before = dragScroller.scrollTop;
+                      dragScroller.scrollTop += step;
+                      if (dragScroller.scrollTop !== before) rafId = requestAnimationFrame(applyMove);
+                    }
+                  }
+                  // the page under the finger gets the box
+                  let curP = tb.page || 1;
+                  if (paged) {
+                    for (const p of [curP, curP - 1, curP + 1]) {
+                      const c = canvasOfPage(p); if (!c) continue;
+                      const r = c.getBoundingClientRect();
+                      if (pendY >= r.top && pendY <= r.bottom) { if (p !== curP) { tb.page = p; redrawPageCanvas(curP); curP = p; } break; }
+                    }
+                  }
+                  const pr = (canvasOfPage(curP) || cv).getBoundingClientRect(), home = cv.getBoundingClientRect();
+                  let nextX = Math.max(0.01, Math.min(maxXRatio, (pendX - grabX - pr.left) / Math.max(1, pr.width)));
+                  let nextY = Math.max(0.01, Math.min(0.95, (pendY - grabY - pr.top) / Math.max(1, pr.height)));
                   const snapHtml = [];
                   const threshX = 6 / Math.max(1, cw);
                   const threshY = 6 / Math.max(1, ch);
                   let snappedX = false;
                   for (const { ob, wRatio } of otherBoxes) {
+                    if ((ob.page || 1) !== curP) continue;
                     const obLeft = ob.xRatio || 0;
                     const obCenter = obLeft + wRatio / 2;
                     const myCenter = nextX + myWRatio / 2;
@@ -13550,15 +13612,15 @@ ${isGuest ? `
                       snapHtml.push(`<div class="absolute left-0 right-0 border-t border-dashed border-[#1D1D1F]/40" style="top:${Math.round(nextY * ch)}px;"></div>`);
                     }
                   }
-                  const snapJoined = snapHtml.join('');
+                  const snapJoined = curP === pageNum ? snapHtml.join('') : '';
                   if (snapLayer && snapJoined !== lastSnapHtml) { snapLayer.innerHTML = snapJoined; lastSnapHtml = snapJoined; }
                   tb.xRatio = nextX;
                   tb.yRatio = nextY;
                   if (liveWrap) {
-                    liveWrap.style.left = Math.round(tb.xRatio * cw) + 'px';
-                    liveWrap.style.top = Math.round(tb.yRatio * ch) + 'px';
+                    liveWrap.style.left = Math.round((pr.left + tb.xRatio * pr.width - home.left) / Math.max(1, home.width) * cw) + 'px';
+                    liveWrap.style.top = Math.round((pr.top + tb.yRatio * pr.height - home.top) / Math.max(1, home.height) * ch) + 'px';
                   }
-                  redrawPageCanvas(pageNum, true);
+                  redrawPageCanvas(curP, true);
                 };
                 const onMove = (ev) => {
                   if (ev.pointerId !== e.pointerId) return;
@@ -13566,6 +13628,8 @@ ${isGuest ? `
                   if (!rafId) rafId = requestAnimationFrame(applyMove);   // at most one redraw per screen frame
                 };
                 const endGesture = (ev, cancelled) => {
+                  ended = true;
+                  tbDragging = false;
                   hitEl.removeEventListener('pointermove', onMove);
                   hitEl.removeEventListener('pointerup', onUpEv);
                   hitEl.removeEventListener('pointercancel', onCancelEv);
@@ -13574,9 +13638,11 @@ ${isGuest ? `
                   hitEl._tbGestureActive = false;
                   clearSnapGuides();
                   if (moved) {
-                    redrawPageCanvas(pageNum);          // one full-quality redraw at the end
+                    if (homeStage) homeStage.style.zIndex = '';
+                    redrawPageCanvas(tb.page || 1);          // one full-quality redraw at the end
                     autoSaveActiveDocument(true);
                     renderTextboxHandlesForPage(pageNum);
+                    if ((tb.page || 1) !== pageNum) { redrawPageCanvas(pageNum); renderTextboxHandlesForPage(tb.page || 1); }
                   } else if (!cancelled && wasAlreadySelected) {
                     // caret index must be computed BEFORE the layer is rebuilt (old element is detached afterwards)
                     const idx = findNearestCaretIndex(tb, hitEl, e.clientX, e.clientY);
@@ -13696,6 +13762,7 @@ ${isGuest ? `
                 if (!rafId) rafId = requestAnimationFrame(apply);
               };
               const end = (ev, cancelled) => {
+                lastTbUiInteractionAt = Date.now();
                 handle.removeEventListener('pointermove', onMove);
                 handle.removeEventListener('pointerup', onUpEv);
                 handle.removeEventListener('pointercancel', onCancelEv);
@@ -13740,7 +13807,7 @@ ${isGuest ? `
               activeEditingTextboxId = null;
               cleanupEmptyTextboxes();
               syncRender();
-              return;
+              if (!isPlacingTextbox) return;
             }
             if (requirePlacingMode && !isPlacingTextbox) return;
 
@@ -13817,6 +13884,7 @@ ${isGuest ? `
               state.textboxes = [...(state.textboxes || []), tb];
               selectedTextboxId = tb.id;
               activeEditingTextboxId = tb.id;
+              if (requirePlacingMode) { const tEl = document.getElementById('toast'); if (tEl) tEl.classList.add('hidden'); }   // the hint has done its job
               autoSaveActiveDocument(true);
               redrawPageCanvas(pNum);
               renderTextboxHandlesForPage(pNum);
@@ -14033,7 +14101,64 @@ ${isGuest ? `
           window.addEventListener('pagehide', saveNow);
           document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
         }
+        // Only <mark class="pill-hl"> is a highlight. When highlighted text is deleted or replaced the browser keeps its look as a plain
+        // background style: yellow on the left, nothing on the paper. Styles are removed in place, so the caret does not move.
+        const cleanStrayHighlight = () => {
+          editorEl.querySelectorAll('[style*="background"]:not(.pill-hl)').forEach(el => {
+            el.style.removeProperty('background-color'); el.style.removeProperty('background');
+            if (!el.getAttribute('style')) el.removeAttribute('style');
+          });
+        };
+        cleanStrayHighlight();
+        // Before pasting: step out of a highlight, so the new text is not coloured (one line pasted in the middle of a highlight stays in it)
+        const leaveHighlightForPaste = (text) => {
+          const sel = window.getSelection();
+          if (!sel || !sel.rangeCount || !editorEl.contains(sel.anchorNode)) return;
+          const r = sel.getRangeAt(0);
+          const markOf = (n) => { const m = (n.nodeType === 1 ? n : n.parentElement)?.closest('mark.pill-hl'); return m && editorEl.contains(m) ? m : null; };
+          const mark = markOf(r.startContainer);
+          if (!mark) return;
+          const len = (a, b) => { const q = document.createRange(); q.setStart(...a); q.setEnd(...b); return q.toString().length; };
+          if (mark === markOf(r.endContainer) && !/\n/.test(text)
+            && len([mark, 0], [r.startContainer, r.startOffset]) > 0 && len([r.endContainer, r.endOffset], [mark, mark.childNodes.length]) > 0) return;
+          if (!r.collapsed) document.execCommand('delete');
+          const c = sel.rangeCount ? sel.getRangeAt(0) : r;
+          const m = markOf(c.startContainer);
+          const slot = document.createElement('span');
+          slot.setAttribute('data-ll-paste', '1');
+          slot.textContent = '\u200B\u200B';   // the caret sits between the two, so no line of the paste can slide into a highlight
+          if (m) {
+            const tail = document.createRange();
+            tail.setStart(c.startContainer, c.startOffset); tail.setEnd(m, m.childNodes.length);
+            const rest = tail.extractContents();
+            m.after(slot);
+            if (rest.textContent) { const m2 = m.cloneNode(false); m2.appendChild(rest); slot.after(m2); }
+            if (!m.textContent) m.remove();
+          } else c.insertNode(slot);
+          const at = document.createRange();
+          at.setStart(slot.firstChild, 1); at.collapse(true);
+          sel.removeAllRanges(); sel.addRange(at);
+        };
+        const finishPaste = () => {
+          const sel = window.getSelection();
+          const node = sel && sel.anchorNode;
+          const slots = editorEl.querySelectorAll('[data-ll-paste]');
+          if (!slots.length) return;
+          const walker = document.createTreeWalker(editorEl, NodeFilter.SHOW_TEXT, null);
+          let n;
+          while ((n = walker.nextNode())) { let i; while ((i = n.data.indexOf('\u200B')) >= 0) n.deleteData(i, 1); }
+          const off = sel ? sel.anchorOffset : 0;
+          slots.forEach(el => { while (el.firstChild) el.before(el.firstChild); el.remove(); });
+          // a filler <br> that is no longer needed would show as an extra line on the paper
+          editorEl.querySelectorAll('div > br:last-child, p > br:last-child, li > br:last-child').forEach(br => { const prev = br.previousSibling; if (prev && prev.nodeName !== 'BR' && prev.textContent) br.remove(); });
+          if (node && node.isConnected && node.nodeType === 3) {
+            const at = document.createRange();
+            at.setStart(node, Math.min(off, node.length)); at.collapse(true);
+            sel.removeAllRanges(); sel.addRange(at);
+          }
+        };
         const saveEditorHtml = () => {
+          cleanStrayHighlight();
           clearTimeout(__edRenderTimer); clearTimeout(__edRenderMaxTimer);
           __edRenderTimer = __edRenderMaxTimer = null; __edPending = false;
           state.previewHtml = editorEl.innerHTML;
@@ -14047,11 +14172,13 @@ ${isGuest ? `
           previewSize: state.previewSize,
           previewLineHeight: state.previewLineHeight || 1.8,
           previewAlign: state.previewAlign || 'left',
-          textboxes: JSON.parse(JSON.stringify(state.textboxes || []))
+          textboxes: JSON.parse(JSON.stringify((state.textboxes || []).filter(tb => !isTextboxEmpty(tb)).map(cleanTextboxForPersist)))
         });
         const updateUndoUi = () => {
           const uBtn = document.getElementById('studioUndoBtn');
           if (uBtn) uBtn.disabled = studioUndoStack.length <= 1;
+          const rBtn = document.getElementById('studioRedoBtn');
+          if (rBtn) rBtn.disabled = studioRedoStack.length === 0;
         };
         const pushHistorySnapshot = () => {
           const snap = makeSnapshot();
@@ -14074,17 +14201,29 @@ ${isGuest ? `
           if (Number.isFinite(Number(snap.previewLineHeight))) state.previewLineHeight = Number(snap.previewLineHeight);
           if (snap.previewAlign === 'left' || snap.previewAlign === 'center' || snap.previewAlign === 'right') state.previewAlign = snap.previewAlign;
           state.textboxes = JSON.parse(JSON.stringify(snap.textboxes || []));
+          savedEditorRange = null;
+          const has = (id) => state.textboxes.some(t => t.id === id);
+          if (selectedTextboxId && !has(selectedTextboxId)) selectedTextboxId = null;
+          if (activeEditingTextboxId && !has(activeEditingTextboxId)) { activeEditingTextboxId = null; if (imeInputEl) { imeInputEl.value = ''; imeInputEl.blur(); } }
+          const editing = activeEditingTextboxId ? state.textboxes.find(t => t.id === activeEditingTextboxId) : null;
+          if (editing && imeInputEl) { imeInputEl.value = editing.text || ''; }
           editorEl.innerHTML = snap.previewHtml;
           editorEl.style.textAlign = state.previewAlign || 'left';
           const szInp = document.getElementById('studioSizeInput');
           if (szInp) szInp.value = String(state.previewSize);
           if (typeof syncLineHeightUi === 'function') syncLineHeightUi();
           if (typeof syncAlignUi === 'function') syncAlignUi();
-          saveState(false);
           syncRender();
+          autoSaveActiveDocument(false);
+          clearTimeout(histDebounce);
+          lastHistorySnapKey = JSON.stringify(makeSnapshot());   // what is on screen now is this step, not a new one
           updateUndoUi();
         };
+        let histDebounce = null, tbDragging = false;
+        // a change made a moment ago must be its own step before going back
+        const flushHistory = () => { clearTimeout(histDebounce); pushHistorySnapshot(); };
         const performUndo = () => {
+          flushHistory();
           if (studioUndoStack.length <= 1) return;
           const current = studioUndoStack.pop();
           studioRedoStack.push(current);
@@ -14100,11 +14239,15 @@ ${isGuest ? `
           applySnapshotToStudio(next);
         };
 
-        let histDebounce = null;
         const scheduleHistoryPush = () => {
           clearTimeout(histDebounce);
-          histDebounce = setTimeout(pushHistorySnapshot, 350);
+          histDebounce = setTimeout(() => {
+            if (!editorEl.isConnected) return;
+            if (tbDragging) { scheduleHistoryPush(); return; }   // a half-finished drag is not a step
+            pushHistorySnapshot();
+          }, 350);
         };
+        window.__llHistSoon = scheduleHistoryPush;
 
         // Preserve editor text selection when clicking toolbar buttons/popovers
         const captureEditorSelection = () => {
@@ -14125,6 +14268,13 @@ ${isGuest ? `
           }
           return null;
         };
+        editorEl.addEventListener('focus', () => {
+          if (!selectedTextboxId && !activeEditingTextboxId) return;
+          selectedTextboxId = null; activeEditingTextboxId = null;
+          cleanupEmptyTextboxes();
+          renderTextboxHandles();
+          syncStudioSizeInputUi();
+        });
         editorEl.addEventListener('mouseup', captureEditorSelection);
         editorEl.addEventListener('keyup', captureEditorSelection);
 
@@ -14138,7 +14288,7 @@ ${isGuest ? `
           const text = ((e.clipboardData || window.clipboardData).getData('text/plain') || '').replace(/\r\n?/g, '\n');
           pushHistorySnapshot();
           __edSuppressInput = true;
-          try { document.execCommand('insertText', false, text); } finally { __edSuppressInput = false; }
+          try { leaveHighlightForPaste(text); document.execCommand('insertText', false, text); finishPaste(); } finally { __edSuppressInput = false; }
           saveEditorHtml();
           pushHistorySnapshot();
         });
@@ -14174,11 +14324,11 @@ ${isGuest ? `
                     const p = newMark.parentNode;
                     const txtInside = newMark.textContent || '';
                     if (txtInside.trim() === '') {
-                      const zw = document.createTextNode('');
-                      p.insertBefore(zw, newMark);
+                      const lineBr = document.createElement('br');
+                      p.insertBefore(lineBr, newMark);
                       p.removeChild(newMark);
                       const nr = document.createRange();
-                      nr.setStart(zw, 0);
+                      nr.setStartBefore(lineBr);
                       nr.collapse(true);
                       sel2.removeAllRanges();
                       sel2.addRange(nr);
@@ -14207,6 +14357,7 @@ ${isGuest ? `
 
         editorEl.addEventListener('input', () => {
           if (__edSuppressInput) return;   // paste inserts line by line; render once after it ends
+          cleanStrayHighlight();
           // Guest Landing Page Safety Shield (anti-impersonation, anti-forgery, PII, threats/harassment, length limit)
           if (isGuest) {
             const rawTxt = editorEl.innerText || '';
@@ -14290,10 +14441,11 @@ ${isGuest ? `
           const node = sel.anchorNode;
           if (!node || node.nodeType !== 3) return;
           const txt = node.nodeValue || '';
-          if (txt === '- ' || txt === '* ') {
+          const lead = txt.replace(/\u00A0/g, ' ');
+          if (lead === '- ' || lead === '* ') {
             pushHistorySnapshot();
             node.nodeValue = ''; document.execCommand('insertUnorderedList'); saveEditorHtml(); pushHistorySnapshot();
-          } else if (/^1\. $/.test(txt)) {
+          } else if (/^1\. $/.test(lead)) {
             pushHistorySnapshot();
             node.nodeValue = ''; document.execCommand('insertOrderedList'); saveEditorHtml(); pushHistorySnapshot();
           }
@@ -14476,7 +14628,7 @@ ${isGuest ? `
           szInput.addEventListener('click', (e) => { e.stopPropagation(); syncSizeDropActive(); if (szDrop) { szDrop.classList.remove('hidden'); if (!isGuest) placeFloating(document.getElementById('studioSizeWrap'), szDrop); } });
           szInput.addEventListener('focus', () => { syncSizeDropActive(); if (szDrop) { szDrop.classList.remove('hidden'); if (!isGuest) placeFloating(document.getElementById('studioSizeWrap'), szDrop); } });
           szInput.addEventListener('change', () => { applyStudioFontSize(szInput.value); syncSizeDropActive(); if (szDrop) szDrop.classList.add('hidden'); });
-          szInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { applyStudioFontSize(szInput.value); syncSizeDropActive(); if (szDrop) szDrop.classList.add('hidden'); szInput.blur(); } });
+          szInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyStudioFontSize(szInput.value); syncSizeDropActive(); if (szDrop) szDrop.classList.add('hidden'); szInput.blur(); } });
         }
         if (szDropTrigger) {
           szDropTrigger.addEventListener('mousedown', (e) => { e.preventDefault(); captureEditorSelection(); lastTbUiInteractionAt = Date.now(); });
@@ -14575,7 +14727,7 @@ ${isGuest ? `
         };
         const applyParagraphAlignInEditor = (align) => {
           if (!editorEl) return false;
-          const r = restoreEditorSelection();
+          const r = restoreEditorSelection() || getActiveEditorRange();
           if (!r || !editorEl.contains(r.commonAncestorContainer)) return false;
           const blocks = new Set();
           const findBlock = (node) => {
@@ -14664,6 +14816,10 @@ ${isGuest ? `
 
         const undoBtn = document.getElementById('studioUndoBtn');
         if (undoBtn) undoBtn.addEventListener('click', performUndo);
+        const redoBtn = document.getElementById('studioRedoBtn');
+        if (redoBtn) redoBtn.addEventListener('click', performRedo);
+        // keep the box being typed in (and its keyboard) while going back and forward
+        [undoBtn, redoBtn].forEach(b => { if (b) b.addEventListener('mousedown', (e) => { e.preventDefault(); lastTbUiInteractionAt = Date.now(); }); });
         document.getElementById('fmtBulletBtn').addEventListener('mousedown', (e) => e.preventDefault());
         document.getElementById('fmtNumberBtn').addEventListener('mousedown', (e) => e.preventDefault());
         document.getElementById('fmtBulletBtn').addEventListener('click', () => { pushHistorySnapshot(); editorEl.focus(); document.execCommand('insertUnorderedList'); saveEditorHtml(); pushHistorySnapshot(); });
@@ -14678,7 +14834,39 @@ ${isGuest ? `
         };
 
         // Per-Selection Text Color (changes ONLY selected text, never overwrites the whole document!)
-        const applyTextColorSelection = (hex) => {
+        // One range per line: styling a selection over several lines must not move the line breaks
+        const splitRangeByLine = (range) => {
+          const parts = [];
+          let cur = null, block = null;
+          const blockOf = (n) => { let e = n.parentElement; while (e && e !== editorEl && !['DIV', 'P', 'LI', 'UL', 'OL'].includes(e.tagName)) e = e.parentElement; return e || editorEl; };
+          const walker = document.createTreeWalker(editorEl, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, null);
+          let n;
+          while ((n = walker.nextNode())) {
+            if (n.nodeType === 1) { if (['BR', 'DIV', 'P', 'LI', 'UL', 'OL'].includes(n.tagName)) cur = null; continue; }
+            if (!n.nodeValue || !range.intersectsNode(n)) continue;
+            const s = n === range.startContainer ? range.startOffset : 0;
+            const e = n === range.endContainer ? range.endOffset : n.nodeValue.length;
+            if (s >= e) continue;
+            const b = blockOf(n);
+            if (!cur || b !== block) { cur = { a: n, s, b: n, e }; block = b; parts.push(cur); } else { cur.b = n; cur.e = e; }
+          }
+          return parts.map(q => { const r = document.createRange(); r.setStart(q.a, q.s); r.setEnd(q.b, q.e); return r; });
+        };
+        // keep the styled text selected (the next colour can be tried right away) and drop empty leftovers
+        const selectStyledNodes = (nodes) => {
+          editorEl.querySelectorAll('span[data-text-color], span[data-font-size], mark.pill-hl').forEach(el => { if (!el.textContent && !el.querySelector('br')) el.remove(); });
+          const live = nodes.filter(x => x && x.isConnected);
+          if (!live.length) { savedEditorRange = null; return; }
+          const a = live[0], b = live[live.length - 1], nr = document.createRange();
+          if (a.nodeType === 3) nr.setStart(a, 0); else nr.setStart(a, 0);
+          nr.setEnd(b, b.nodeType === 3 ? b.nodeValue.length : b.childNodes.length);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(nr);
+          savedEditorRange = nr.cloneRange();
+        };
+
+        const applyTextColorSelection = (hex, live = false) => {
           state.previewTextColor = hex;
           const ind = document.getElementById('toolbarTextColorIndicator');
           if (ind) { ind.style.color = hex; ind.style.borderBottomColor = hex; }
@@ -14691,27 +14879,28 @@ ${isGuest ? `
             showToast(state.lang === 'th' ? 'คลุมข้อความที่ต้องการเปลี่ยนสี' : 'Select text to color');
             return;
           }
-          pushHistorySnapshot();
-          const frag = range.extractContents();
-          // Strip nested data-text-color spans inside the extracted fragment so colors don't stack
-          frag.querySelectorAll('span[data-text-color]').forEach(unwrapNode);
-          const span = document.createElement('span');
-          span.setAttribute('data-text-color', hex);
-          span.style.color = hex;
-          span.appendChild(frag);
-          range.insertNode(span);
-          const sel = window.getSelection();
-          const nr = document.createRange();
-          nr.selectNodeContents(span);
-          sel.removeAllRanges();
-          sel.addRange(nr);
-          savedEditorRange = nr.cloneRange();
+          if (!live) pushHistorySnapshot();
+          const made = splitRangeByLine(range).map(r => {
+            const frag = r.extractContents();
+            // Strip nested data-text-color spans inside the extracted fragment so colors don't stack
+            frag.querySelectorAll('span[data-text-color]').forEach(unwrapNode);
+            const span = document.createElement('span');
+            span.setAttribute('data-text-color', hex);
+            span.style.color = hex;
+            span.appendChild(frag);
+            r.insertNode(span);
+            // the whole coloured piece was selected: replace its colour instead of nesting
+            const up = span.parentElement;
+            if (up && up !== editorEl && up.matches('span[data-text-color]') && up.textContent === span.textContent) { up.after(span); up.remove(); }
+            return span;
+          });
+          selectStyledNodes(made);
           saveEditorHtml();
-          pushHistorySnapshot();
+          if (!live) pushHistorySnapshot();
         };
 
         // Auto-Toggle Highlight (uses last-used color; clicking again on highlighted text removes highlight!)
-        const applyHighlightSelection = (color, forceColor = false) => {
+        const applyHighlightSelection = (color, forceColor = false, live = false) => {
           if (color) {
             state.previewHighlightColor = color;
             const dot = document.getElementById('toolbarHlColorDot');
@@ -14726,55 +14915,51 @@ ${isGuest ? `
             showToast(state.lang === 'th' ? 'คลุมข้อความก่อนกดไฮไลท์' : 'Select text first');
             return;
           }
-          pushHistorySnapshot();
-          const anc = range.commonAncestorContainer;
-          const existingMark = anc.nodeType === 1
-            ? anc.closest('mark.pill-hl')
-            : anc.parentElement?.closest('mark.pill-hl');
-
-          if (existingMark && editorEl.contains(existingMark)) {
-            const curCol = (existingMark.getAttribute('data-hl-color') || '').toLowerCase();
-            if (!forceColor || curCol === useColor.toLowerCase()) {
-              // Toggle OFF highlight automatically!
-              unwrapNode(existingMark);
-              savedEditorRange = null;
-              saveEditorHtml();
-              pushHistorySnapshot();
-              return;
+          if (!live) pushHistorySnapshot();
+          const markOf = (n) => { const m = (n.nodeType === 1 ? n : n.parentElement)?.closest('mark.pill-hl'); return m && editorEl.contains(m) ? m : null; };
+          const lines = splitRangeByLine(range);
+          let any = false, allSame = true;
+          lines.forEach(r => {
+            const outer = markOf(r.commonAncestorContainer);
+            const marks = outer ? [outer] : Array.from(r.cloneContents().querySelectorAll('mark.pill-hl'));
+            if (marks.length) any = true;
+            const covered = outer ? true : marks.map(m => m.textContent).join('') === r.toString();
+            if (!covered || !marks.length || marks.some(m => (m.getAttribute('data-hl-color') || '').toLowerCase() !== useColor.toLowerCase())) allSame = false;
+          });
+          const clear = !live && (forceColor ? allSame : any);   // same button / same colour again = remove
+          const made = [];
+          lines.forEach(r => {
+            const outer = markOf(r.commonAncestorContainer);
+            let frag;
+            if (outer) {
+              // cut the selected part out of the existing highlight; the rest of it stays
+              const tail = document.createRange();
+              tail.setStart(r.endContainer, r.endOffset); tail.setEnd(outer, outer.childNodes.length);
+              const rest = tail.extractContents();
+              const mid = document.createRange();
+              mid.setStart(r.startContainer, r.startOffset); mid.setEnd(outer, outer.childNodes.length);
+              frag = mid.extractContents();
+              if (rest.textContent) { const m2 = outer.cloneNode(false); m2.appendChild(rest); outer.after(m2); }
+              r = document.createRange(); r.setStartAfter(outer); r.collapse(true);
+            } else {
+              frag = r.extractContents();
             }
-            existingMark.setAttribute('data-hl-color', useColor);
-            existingMark.style.backgroundColor = useColor;
-            saveEditorHtml();
-            pushHistorySnapshot();
-            return;
-          }
-
-          // Check if selection contains highlighted marks -> toggle them off when not forcing a new color
-          const frag = range.extractContents();
-          const innerMarks = Array.from(frag.querySelectorAll('mark.pill-hl'));
-          if (innerMarks.length > 0 && !forceColor) {
-            innerMarks.forEach(unwrapNode);
-            range.insertNode(frag);
-            savedEditorRange = null;
-            saveEditorHtml();
-            pushHistorySnapshot();
-            return;
-          }
-          innerMarks.forEach(unwrapNode);
-          const mark = document.createElement('mark');
-          mark.className = 'pill-hl';
-          mark.setAttribute('data-hl-color', useColor);
-          mark.style.backgroundColor = useColor;
-          mark.appendChild(frag);
-          range.insertNode(mark);
-          const sel = window.getSelection();
-          const nr = document.createRange();
-          nr.selectNodeContents(mark);
-          sel.removeAllRanges();
-          sel.addRange(nr);
-          savedEditorRange = nr.cloneRange();
+            frag.querySelectorAll('mark.pill-hl').forEach(unwrapNode);
+            if (clear) { made.push(...frag.childNodes); r.insertNode(frag); }
+            else {
+              const mark = document.createElement('mark');
+              mark.className = 'pill-hl';
+              mark.setAttribute('data-hl-color', useColor);
+              mark.style.backgroundColor = useColor;
+              mark.appendChild(frag);
+              r.insertNode(mark);
+              made.push(mark);
+            }
+            if (outer && !outer.textContent) outer.remove();
+          });
+          selectStyledNodes(made);
           saveEditorHtml();
-          pushHistorySnapshot();
+          if (!live) pushHistorySnapshot();
         };
 
         // ===== Select text directly on the paper → change its color / highlight (works in Paper and Split view) =====
@@ -14916,14 +15101,14 @@ ${isGuest ? `
               const sz = Number(b.getAttribute('data-psel-sz'));
               applyOnPaper(() => applyStudioFontSize(sz, { forceSelectionOnly: true }), true);
             }));
-            bar.querySelectorAll('[data-psel-tc]').forEach(b => b.addEventListener('click', () => applyOnPaper(() => applyTextColorSelection(b.getAttribute('data-psel-tc')))));
-            bar.querySelectorAll('[data-psel-hl]').forEach(b => b.addEventListener('click', () => applyOnPaper(() => applyHighlightSelection(b.getAttribute('data-psel-hl'), true))));
+            bar.querySelectorAll('[data-psel-tc]').forEach(b => b.addEventListener('click', () => applyOnPaper(() => applyTextColorSelection(b.getAttribute('data-psel-tc')), true)));
+            bar.querySelectorAll('[data-psel-hl]').forEach(b => b.addEventListener('click', () => applyOnPaper(() => applyHighlightSelection(b.getAttribute('data-psel-hl'), true), true)));
             const clr = bar.querySelector('[data-psel-clear]');
             if (clr) clr.addEventListener('click', () => applyOnPaper((r) => {
               const anc = r.commonAncestorContainer;
               const inMark = (anc.nodeType === 1 ? anc : anc.parentElement)?.closest('mark.pill-hl');
               if (inMark || r.cloneContents().querySelector('mark.pill-hl')) applyHighlightSelection(null, false);
-            }));
+            }, true));
           };
           const startAt = (info, cx, cy) => {
             const p = toLayout(info.stage, cx, cy);
@@ -14959,7 +15144,7 @@ ${isGuest ? `
             const p = toLayout(info.stage, e.clientX, e.clientY);
             const i = nearestBox(info.page, p.x, p.y);
             if (i >= 0 && i !== selB) { selB = i; moved = true; drawSel(); }
-          });
+          }, { signal: llSignal });
           const endSel = () => {
             clearTimeout(pressTimer);
             const was = selecting;
@@ -14968,8 +15153,8 @@ ${isGuest ? `
             if (selA >= 0 && (moved || selA !== selB)) showBar();
             else if (selA >= 0) { showBar(); }   // a single character can be styled too
           };
-          window.addEventListener('pointerup', endSel);
-          window.addEventListener('pointercancel', () => { clearTimeout(pressTimer); if (selecting) endSel(); startPt = null; });
+          window.addEventListener('pointerup', endSel, { signal: llSignal });
+          window.addEventListener('pointercancel', () => { clearTimeout(pressTimer); if (selecting) endSel(); startPt = null; }, { signal: llSignal });
           // while selecting with a finger the paper must not scroll
           stack.addEventListener('touchmove', (e) => { if (selecting && e.touches.length === 1) e.preventDefault(); }, { passive: false });
           stack.addEventListener('touchstart', (e) => { if (e.touches.length > 1) { clearTimeout(pressTimer); startPt = null; } }, { passive: true });
@@ -14979,7 +15164,7 @@ ${isGuest ? `
             if (selA < 0) return;
             if (e.target && e.target.closest && (e.target.closest('#paperSelBar') || e.target.closest('#a4PagesStack'))) return;
             clearSel();
-          });
+          }, { signal: llSignal });
           // stop the browser's own text-selection / callout on long press over the paper
           stack.style.webkitUserSelect = 'none'; stack.style.userSelect = 'none'; stack.style.webkitTouchCallout = 'none';
         })();
@@ -14997,6 +15182,8 @@ ${isGuest ? `
         });
         document.getElementById('textColorPopBtn').addEventListener('click', (e) => {
           e.stopPropagation(); hlPop.classList.add('hidden'); tcPop.classList.toggle('hidden');
+          if (!tcPop.classList.contains('hidden')) placeFloating(document.getElementById('quickTextColorBtn'), tcPop);
+          { const sp = document.getElementById('selectionPopup'); if (sp) sp.classList.add('hidden'); }
         });
         document.getElementById('quickHighlightBtn').addEventListener('click', () => {
           tcPop.classList.add('hidden'); hlPop.classList.add('hidden');
@@ -15004,6 +15191,8 @@ ${isGuest ? `
         });
         document.getElementById('hlColorPopBtn').addEventListener('click', (e) => {
           e.stopPropagation(); tcPop.classList.add('hidden'); hlPop.classList.toggle('hidden');
+          if (!hlPop.classList.contains('hidden')) placeFloating(document.getElementById('quickHighlightBtn'), hlPop);
+          { const sp = document.getElementById('selectionPopup'); if (sp) sp.classList.add('hidden'); }
         });
 
         main.querySelectorAll('[data-text-color]').forEach(btn => {
@@ -15021,10 +15210,11 @@ ${isGuest ? `
           if (!panel) return;
           const willOpen = panel.classList.contains('hidden');
           panel.classList.toggle('hidden');
+          requestAnimationFrame(() => placeFloating(document.getElementById('quickTextColorBtn'), tcPop));
           if (willOpen) {
             mountSleekColorPicker(panel, state.previewTextColor || '#1D1D1F', (hex) => {
-              applyTextColorSelection(hex);
-            }, () => saveState(false));
+              applyTextColorSelection(hex, true);
+            }, () => { saveState(false); pushHistorySnapshot(); });
           }
         });
 
@@ -15043,10 +15233,11 @@ ${isGuest ? `
           if (!panel) return;
           const willOpen = panel.classList.contains('hidden');
           panel.classList.toggle('hidden');
+          requestAnimationFrame(() => placeFloating(document.getElementById('quickHighlightBtn'), hlPop));
           if (willOpen) {
             mountSleekColorPicker(panel, state.previewHighlightColor || '#FEF08A', (hex) => {
-              applyHighlightSelection(hex, true);
-            }, () => saveState(false));
+              applyHighlightSelection(hex, true, true);
+            }, () => { saveState(false); pushHistorySnapshot(); });
           }
         });
 
@@ -15055,7 +15246,7 @@ ${isGuest ? `
           if (tcPop && !tcPop.contains(e.target) && !e.target.closest('#textColorPopBtn')) tcPop.classList.add('hidden');
           if (hlPop && !hlPop.contains(e.target) && !e.target.closest('#hlColorPopBtn')) hlPop.classList.add('hidden');
           if (szDrop && !szDrop.contains(e.target) && !e.target.closest('#studioSizeWrap')) szDrop.classList.add('hidden');
-        });
+        }, { signal: llSignal });
 
         // Click-to-Place Textbox Mode (click '+ Textbox', then click anywhere on the paper/PDF to place & type)
         const addTbBtn = document.getElementById('addTextboxBtn');
@@ -15091,6 +15282,10 @@ ${isGuest ? `
         if (addTbBtn) {
           addTbBtn.addEventListener('click', () => {
             isPlacingTextbox = !isPlacingTextbox;
+            if (isPlacingTextbox) {
+              if (selectedTextboxId || activeEditingTextboxId) { selectedTextboxId = null; activeEditingTextboxId = null; cleanupEmptyTextboxes(); renderTextboxHandles(); }
+              showToast(state.lang === 'th' ? 'แตะบนกระดาษตรงที่อยากวางข้อความ' : 'Tap the paper where the text should go');
+            }
             updatePlacementUi();
           });
         }
@@ -15136,7 +15331,7 @@ ${isGuest ? `
 
         if (window.__lineluxStudioKeydown) document.removeEventListener('keydown', window.__lineluxStudioKeydown);
         window.__lineluxStudioKeydown = (e) => {
-          if (state.tab !== 'preview') return;
+          if (state.tab !== 'preview' || e.defaultPrevented) return;   // already handled by the box being typed in
           if (e.key === 'Escape' && isPlacingTextbox) {
             isPlacingTextbox = false;
             updatePlacementUi();
@@ -15175,7 +15370,14 @@ ${isGuest ? `
             selPop.classList.remove('hidden');
             const popW = selPop.offsetWidth || 220;
             const left = Math.max(12, Math.min(window.innerWidth - popW - 12, rect.left + rect.width / 2 - popW / 2));
-            const top = Math.max(12, rect.top - (selPop.offsetHeight || 44) - 10);
+            const popH = selPop.offsetHeight || 44;
+            let top = Math.max(12, rect.top - popH - 10);
+            if (isTouchDevice()) {
+              // iPad shows its own Copy / Paste menu above the text → ours goes below, clear of the selection handle and the keyboard
+              const vv = window.visualViewport, vBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+              const below = rect.bottom + 26;
+              top = below + popH + 8 <= vBottom ? below : Math.max(12, rect.top - popH - 58);
+            }
             selPop.style.left = Math.round(left) + 'px';
             selPop.style.top = Math.round(top) + 'px';
           };
@@ -15194,12 +15396,15 @@ ${isGuest ? `
           if (window.__lineluxSelChange) document.removeEventListener('selectionchange', window.__lineluxSelChange);
           window.__lineluxSelChange = () => {
             if (state.tab !== 'preview') { hideSelPop(); return; }
+            const sel = window.getSelection();
+            const inEditor = Boolean(sel && sel.rangeCount && editorEl.contains(sel.anchorNode));
+            // remember the newest selection; a plain caret forgets the old one (colour used to land on text selected earlier)
+            if (inEditor) savedEditorRange = sel.isCollapsed ? null : sel.getRangeAt(0).cloneRange();
             syncStudioSizeInputUi();
             syncAlignUi();
-            const sel = window.getSelection();
-            if (!sel || !sel.rangeCount || sel.isCollapsed || !editorEl.contains(sel.anchorNode)) {
-              hideSelPop();
-            }
+            clearTimeout(window.__llSelPopTimer);
+            if (!inEditor || sel.isCollapsed) hideSelPop();
+            else if (isTouchDevice()) window.__llSelPopTimer = setTimeout(() => { if (editorEl.isConnected) updateSelPopPosition(); }, 350);
           };
           document.addEventListener('selectionchange', window.__lineluxSelChange);
           if (window.__lineluxSelOutside) document.removeEventListener('mousedown', window.__lineluxSelOutside);
@@ -15231,9 +15436,9 @@ ${isGuest ? `
           document.getElementById('popBulletBtn').onclick = () => { pushHistorySnapshot(); document.execCommand('insertUnorderedList'); saveEditorHtml(); pushHistorySnapshot(); hideSelPop(); };
           document.getElementById('popNumberBtn').onclick = () => { pushHistorySnapshot(); document.execCommand('insertOrderedList'); saveEditorHtml(); pushHistorySnapshot(); hideSelPop(); };
           document.getElementById('popQuickTextColBtn').onclick = () => { applyTextColorSelection(state.previewTextColor); hideSelPop(); };
-          document.getElementById('popTextColToggle').onclick = () => { popHlRow.classList.add('hidden'); popTextRow.classList.toggle('hidden'); };
+          document.getElementById('popTextColToggle').onclick = () => { popHlRow.classList.add('hidden'); popTextRow.classList.toggle('hidden'); updateSelPopPosition(); };
           document.getElementById('popQuickHlBtn').onclick = () => { applyHighlightSelection(state.previewHighlightColor, false); hideSelPop(); };
-          document.getElementById('popHlColToggle').onclick = () => { popTextRow.classList.add('hidden'); popHlRow.classList.toggle('hidden'); };
+          document.getElementById('popHlColToggle').onclick = () => { popTextRow.classList.add('hidden'); popHlRow.classList.toggle('hidden'); updateSelPopPosition(); };
           popTextRow.querySelectorAll('[data-pop-tc]').forEach(b => b.onclick = () => {
             applyTextColorSelection(b.getAttribute('data-pop-tc'));
             hideSelPop();
@@ -16191,7 +16396,7 @@ ${isGuest ? `
         if (!anchor || !pop) return;
         // Portal onto document.body so no overflow/transform/stacking context on Studio can ever clip or cover it
         if (pop.parentElement !== document.body) document.body.appendChild(pop);
-        ['paperStylePopover', 'studioSizeDropdown', 'studioLineHeightPopover'].forEach(otherId => {
+        ['paperStylePopover', 'studioSizeDropdown', 'studioLineHeightPopover', 'textColorPopover', 'hlColorPopover'].forEach(otherId => {
           if (pop.id !== otherId) {
             const other = document.getElementById(otherId);
             if (other) other.classList.add('hidden');
