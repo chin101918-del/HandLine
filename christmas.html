@@ -342,11 +342,30 @@
     .xm-send{position:fixed;inset:0;z-index:9990;overflow:hidden;touch-action:none}.xm-send-bg{position:absolute;inset:0}
     .xm-env{position:absolute;width:300px;height:204px;transform-origin:0 0}.xm-env-fly{position:absolute;inset:0;will-change:transform}.xm-env-fly>*{position:absolute;left:0;top:0;width:300px;pointer-events:none}
     .xm-env-fly>canvas{left:88px;width:124px!important;height:186px!important;border-radius:3px;transform-origin:0 0;box-shadow:0 1px 5px rgba(29,29,31,.22)}
+    /* Santa's gift */
+    .xm-gift{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(29,29,31,.42);overflow:auto}
+    .xm-gift-card{width:min(360px,100%);margin:auto;border-radius:26px;background:#fff;text-align:center;box-shadow:0 24px 70px rgba(29,29,31,.28)}
+    .xm-gift-sky{position:relative;height:206px;border-radius:26px 26px 0 0;background:#C9E3F5 url(xmas/paper.webp) center/640px;background-blend-mode:multiply}
+    .xm-gift-sky>b{position:absolute;border-radius:50%;background:#fff}
+    .xm-gift-hill{position:absolute;left:0;right:0;bottom:0;height:46px;background:#F6F6F4 url(xmas/paper.webp) center/640px;background-blend-mode:multiply;border-top:3px solid #3F3D38;border-radius:52% 48% 0 0/30px 22px 0 0}
+    .xm-gift-box{position:absolute;left:50%;bottom:14px;width:124px;transform:translateX(-50%);transform-origin:50% 100%}
+    .xm-gift-deer{position:absolute;right:20px;bottom:12px;width:78px;clip-path:inset(-30px -20px 0 -20px)}
+    .xm-gift-pop{position:absolute;left:50%;top:52%;pointer-events:none}
+    .xm-gift-text{padding:20px 24px 14px;display:flex;flex-direction:column;align-items:center}
+    .xm-gift-text h2{font-size:23px;line-height:1.4;font-weight:700}.xm-gift-text p{font-size:16px;line-height:1.6;color:#424245}
+    .xm-gift-price{display:flex;align-items:baseline;gap:10px;margin-top:6px}.xm-gift-price s{font-size:17px;color:#6E6E73}.xm-gift-price strong{font-size:38px;line-height:1.2;font-weight:700;letter-spacing:-.02em}
+    .xm-gift-time{margin:4px 0 16px;font-size:14px;color:#424245}.xm-gift-time b{font-size:16px;color:#B4232A;font-variant-numeric:tabular-nums}
+    .xm-gift .xm-btn{width:100%}.xm-gift-no{width:100%;min-height:46px;font-size:14px;font-weight:500;color:#424245}
+    .xm-float{position:fixed;right:8px;top:0;z-index:45;width:62px;display:flex;flex-direction:column;align-items:center;transition:top .3s ease,opacity .35s}
+    .xm-float i{display:block;width:50px;animation:xmBob 2.6s ease-in-out infinite}@keyframes xmBob{50%{transform:translateY(-4px) rotate(3deg)}}
+    .xm-float b{margin-top:-5px;padding:2px 8px;border-radius:99px;background:#1D1D1F;color:#fff;font-size:12.5px;line-height:18px;font-weight:600;font-variant-numeric:tabular-nums;z-index:1}
+    .xm-float.xm-gone{opacity:0}
     /* home promo */
     .xm-promo{position:relative;border-radius:20px;background:#fff;border:1px solid #E5E5EA;padding:26px 24px 22px;display:flex;flex-wrap:wrap;align-items:center;gap:20px 28px}
     .xm-sit{position:absolute;right:22px;bottom:calc(100% - 7px);display:flex;align-items:flex-end;gap:2px;pointer-events:none}.xm-sit img{height:auto}
     .xm-promo h2{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.01em}
     .xm-promo-cards{flex:1 1 330px;display:flex;gap:12px;justify-content:center}
+    .xm-promo-cards i{position:relative;display:block}.xm-promo-cards canvas{position:absolute;inset:0;width:100%!important;height:100%!important;opacity:0;transition:opacity .25s;pointer-events:none}
     .xm-promo-cards button{flex:1 1 0;max-width:140px;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px #E5E5EA}
     /* friends in the empty part of the side panel (only when there is room) */
     .xm-friends{display:none}
@@ -370,7 +389,7 @@
     @media (max-width:760px){.xm-peek{display:none}.xm-by{right:-26px}.xm-by img{width:72px}.xm-lm{grid-template-columns:minmax(0,1fr);grid-template-areas:"h" "c" "f";gap:20px}.xm-lh{text-align:center}.xm-lh canvas{margin:0 auto}.xm-lc{justify-self:center;width:min(290px,100%)}.xm-lthumbs{justify-content:center}}
     @media (max-width:620px){.xm-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 30px}}
     @media (max-width:480px){.xm-rail,.xm-lthumbs{gap:10px;justify-content:center}.xm-lthumbs .xm-thumb{width:42px}}
-    @media (prefers-reduced-motion:reduce){.xm-tw,.xm-ring path{animation:none}}
+    @media (prefers-reduced-motion:reduce){.xm-tw,.xm-ring path,.xm-float i{animation:none}}
   </style>
 <style id="tw">/* Tailwind utilities, prebuilt from this file (was the Tailwind Play CDN) */
 /*! tailwindcss v4.3.3 | MIT License | https://tailwindcss.com */
@@ -3643,7 +3662,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-23.13-xmas';
+      const LINELUX_APP_BUILD = '2026-12-23.15-xmas';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -16997,7 +17016,7 @@ ${isGuest ? `
       // Everything here switches itself off when XM_END passes (menu, lights, promo, landing go back to normal).
       // Artwork: a drawn card has  img (1200×1800, paper already in it) and thumb.  Cards without img use the built-in drawing on the same paper.
       // =========================================================================
-      const XM_END = Date.parse('2026-12-26T23:59:59+07:00');
+      const XM_END = Date.parse('2026-12-28T23:59:59+07:00');
       const XM_CARDS = [
         {id: "tree", th: "ต้นไม้", en: "Tree", img: "xmas/card-1.webp", thumb: "xmas/card-1-s.webp", stage: "#EDF3EA", ink: "#1F4D39", wm: "#665D43", box: [44, 368, 332, 212]},
         {id: "lights", th: "คืนแสงไฟ", en: "Night lights", img: "xmas/card-2.webp", thumb: "xmas/card-2-s.webp", stage: "#E3E6F3", ink: "#FBF7EC", wm: "#E9EAF5", wmAt: [0.632, 0.989], box: [44, 216, 332, 290]},
@@ -17009,7 +17028,7 @@ ${isGuest ? `
       const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"display:block;width:100%;height:100%\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5.1 4.5C6.1 3.5 12.5 3.8 14.2 3.8C16 3.8 22 3.8 23 4.8C24 5.8 24.2 12 24.2 13.8C24.3 15.7 24.7 22.3 23.6 23.3C22.6 24.3 15.7 23.8 13.8 23.8C12 23.9 6 24.6 5 23.7C4 22.7 4.2 16.1 4.2 14.2C4.3 12.3 4.1 5.6 5.1 4.5Z\" stroke=\"#1D1D1F\" stroke-width=\"2\" fill=\"none\"/><path d=\"M6.3 5.4C7.2 4.3 12.8 4.1 14.5 4.1C16.2 4.1 22.2 4.4 23.3 5.4C24.4 6.4 25.4 12.5 25.5 14.4C25.6 16.4 25.4 23.5 24.4 24.6C23.4 25.6 17.2 25 15.3 25C13.4 25 6.7 25.4 5.7 24.4C4.6 23.4 4.9 17.2 4.9 15.3C5 13.4 5.3 6.5 6.3 5.4Z\" stroke=\"#1D1D1F\" stroke-width=\"1.1\" opacity=\".38\"/><\/svg>", "tick": "<svg class=\"xm-tick\" aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"position:absolute;inset:0;width:100%;height:100%;overflow:visible\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 14.4C8.4 14.9 11.2 20.4 12.6 19.5C13.9 18.7 23.1 5.3 24.1 4\" stroke=\"#1D1D1F\" stroke-width=\"3\" fill=\"none\"/><\/svg>", "ringCard": ["<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 276 378\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 2200; position:absolute;overflow:visible;pointer-events:none;left:-13px;top:-13px;width:calc(100% + 26px);height:calc(100% + 26px)\"><path d=\"M56.6 3.7C67.8 3.8 78.9 3.9 90.1 3.8C100.9 3.7 111.7 3.2 122.5 3.1C133.4 2.9 144.2 3 155.1 3C165.5 2.9 176 2.5 186.4 2.5C197.2 2.5 208 3.1 218.8 3C230.1 2.9 241.4 1.4 252.7 1.7C255.2 1.8 257.6 3 259.9 4C262.4 5.1 265.1 6 267.1 7.9C269.2 10 270.7 12.8 271.9 15.5C273.1 18.4 274.1 21.6 274.2 24.8C274.7 38.5 273.6 52.2 273.5 66C273.5 79.7 273.9 93.4 274.1 107.1C274.3 120.5 274.5 133.8 274.5 147.2C274.5 160.9 274.5 174.7 274.2 188.4C274 202.3 273.2 216.2 273.2 230.1C273.2 243.9 274.4 257.8 274.4 271.6C274.5 285.5 273.5 299.4 273.5 313.3C273.5 326.7 275 340.1 274.7 353.6C274.6 356.6 273.5 359.6 272.3 362.5C271.3 364.8 270 367.1 268.2 369C265.9 371.4 263.4 373.8 260.3 375.2C257.8 376.3 254.9 376.3 252.2 376.4C239.6 376.6 227 376 214.4 376C201.5 376 188.6 376.2 175.7 376.1C163.1 376.1 150.6 375.8 138 375.7C125.6 375.7 113.1 375.7 100.6 375.8C87.7 375.9 74.8 376.3 62 376.4C49.5 376.6 37 377.3 24.5 376.6C21.5 376.5 18.7 375.1 16 374C13.6 373 10.9 372 9 370.2C6.8 368.1 5.1 365.5 3.9 362.7C2.8 360 2.1 357 2 354C1.5 340.1 2.1 326.1 2.1 312.2C2.2 298.8 2.4 285.4 2.3 272.1C2.2 258.3 1.4 244.5 1.5 230.7C1.5 216.6 2.4 202.5 2.3 188.4C2.3 174.9 1.4 161.4 1.3 147.9C1.1 134 1.4 120.1 1.5 106.2C1.7 92.6 2.1 79.1 2.2 65.5C2.3 51.7 2.1 37.9 2.4 24.1C2.5 21 2.4 17.9 3.3 15C4.2 12.3 5.7 9.8 7.8 7.9C10 6 13 5 15.8 4C18.3 3 20.9 2.1 23.5 1.8C38.6 0.4 53.8 -0.3 68.9 -1C79.9 -1.6 90.8 -1.8 101.7 -2.1\" stroke-width=\"2.8\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 276 378\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 2200; position:absolute;overflow:visible;pointer-events:none;left:-13px;top:-13px;width:calc(100% + 26px);height:calc(100% + 26px)\"><path d=\"M57.3 3.3C68.4 3.6 79.4 4.2 90.4 4.2C101 4.2 111.5 3.8 122.1 3.5C132.8 3.2 143.4 2.5 154.1 2.4C165 2.4 175.9 2.8 186.7 2.9C197.5 3 208.3 3.3 219.1 3.1C229.8 2.8 240.5 1.2 251.3 1.5C254.2 1.6 256.9 2.9 259.6 4C262.3 5.2 265.2 6.4 267.3 8.4C269.5 10.5 270.9 13.2 272.1 16C273.1 18.4 273.8 20.9 273.8 23.5C274.3 37.3 274 51.1 273.9 64.9C273.8 79 273.3 93 273.4 107C273.4 120.7 274.1 134.4 274.3 148C274.5 161.6 274.7 175.2 274.6 188.8C274.5 202.6 273.9 216.4 273.8 230.1C273.7 244 273.9 257.9 273.8 271.8C273.7 285.4 273.2 299.1 273.2 312.7C273.2 326.4 274.5 340.1 274.1 353.7C274 356.8 272.9 359.8 271.6 362.6C270.4 365.2 268.9 367.7 266.8 369.7C264.8 371.5 262.2 372.7 259.7 373.6C257.1 374.6 254.3 375.1 251.5 375.3C238.8 376 226.1 376.2 213.4 376.3C201.1 376.4 188.7 375.8 176.4 375.8C163.7 375.7 151 375.8 138.2 376C125.5 376.1 112.7 376.5 100 376.6C87.2 376.7 74.5 376.7 61.7 376.6C49.2 376.5 36.7 377.1 24.3 376.3C21.1 376.1 17.9 375 15 373.7C12.3 372.6 9.7 371.3 7.7 369.3C6 367.6 5.1 365.2 4.3 362.8C3.3 359.8 2.7 356.6 2.5 353.4C2 340 2.3 326.6 2.3 313.2C2.3 299.5 2.7 285.7 2.5 272C2.3 257.9 1.4 243.8 1.4 229.7C1.4 216.3 2.3 202.8 2.5 189.4C2.7 175.5 2.6 161.6 2.6 147.7C2.7 133.7 2.6 119.8 2.6 105.9C2.6 92.6 2.9 79.2 2.7 65.9C2.6 51.7 1.5 37.5 1.7 23.3C1.8 20.8 2.7 18.4 3.7 16.1C4.9 13.1 6 10 8.2 7.7C10.1 5.8 12.9 5 15.4 4.1C18 3.3 20.7 3 23.3 2.7C38.2 1.2 53 -0.5 67.8 -1.4C78.8 -2 89.8 -1.5 100.7 -1.5\" stroke-width=\"2.8\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 276 378\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 2200; position:absolute;overflow:visible;pointer-events:none;left:-13px;top:-13px;width:calc(100% + 26px);height:calc(100% + 26px)\"><path d=\"M56.6 4C67.5 3.9 78.3 4 89.1 3.8C100.2 3.7 111.2 3.2 122.3 3C133.1 2.9 144 3.1 154.8 3C165.3 2.9 175.8 2.8 186.3 2.6C197.5 2.5 208.6 2.4 219.7 2.3C230.7 2.3 241.7 2.2 252.6 2.4C255.1 2.4 257.8 2.1 260 3.2C262.8 4.4 264.8 6.8 267 8.9C269.1 11.1 271.4 13.2 272.7 15.9C273.8 18.4 273.9 21.3 273.9 24C274.1 37.8 273.6 51.5 273.5 65.3C273.5 79.1 273.3 92.9 273.4 106.7C273.5 120.5 274.2 134.2 274.2 148C274.2 161.5 273.7 174.9 273.6 188.3C273.5 202.4 273.7 216.5 273.7 230.6C273.8 244.3 274 258.1 274 271.9C274 285.5 273.8 299 273.9 312.6C274 326.2 275.2 339.8 274.7 353.5C274.5 356.6 273.2 359.5 271.9 362.4C270.8 364.9 269.7 367.5 267.8 369.4C265.7 371.6 263 373.1 260.3 374.3C257.8 375.5 255.1 376.5 252.3 376.6C239.7 377.2 227.1 376.2 214.5 376.2C201.7 376.2 188.8 376.7 176 376.7C163.3 376.7 150.6 376.3 137.9 376.2C125.5 376.1 113 376.3 100.6 376.3C87.7 376.3 74.7 376.3 61.8 376.4C49.3 376.5 36.7 377.2 24.2 376.7C21.3 376.6 18.5 375.7 16 374.5C13.5 373.3 11.3 371.5 9.2 369.6C7 367.6 4.5 365.7 3.4 363C2.3 360 2.9 356.6 2.7 353.5C2.1 340.1 1.3 326.7 1.3 313.3C1.3 299.3 2.6 285.3 2.6 271.3C2.7 257.7 1.6 244.1 1.6 230.5C1.6 216.5 2.7 202.5 2.7 188.5C2.8 175 2.1 161.5 1.9 148C1.7 134.1 1.6 120.2 1.5 106.4C1.5 92.6 1.4 78.9 1.4 65.2C1.4 51.3 1 37.3 1.6 23.3C1.7 20.5 2.4 17.8 3.4 15.2C4.5 12.6 5.8 9.9 7.8 7.9C10 5.8 12.8 4.3 15.6 3.3C18.4 2.3 21.4 2.1 24.4 1.9C38.8 0.6 53.3 -0.7 67.8 -1.4C78.9 -1.9 90 -1.7 101 -1.9\" stroke-width=\"2.8\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 276 378\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 2200; position:absolute;overflow:visible;pointer-events:none;left:-13px;top:-13px;width:calc(100% + 26px);height:calc(100% + 26px)\"><path d=\"M58 3.7C68.7 3.8 79.3 4.1 90 3.9C100.6 3.7 111.1 2.8 121.7 2.5C132.7 2.2 143.7 2.2 154.8 2.3C165.5 2.4 176.2 3.3 186.9 3.2C198 3.1 209 2 220.1 1.7C230.5 1.4 240.9 1.3 251.3 1.6C254.5 1.6 257.8 1.7 260.8 2.8C263.3 3.8 265.4 5.8 267.1 7.8C269.1 10.2 270.7 12.9 271.8 15.8C272.8 18.3 273.3 21.1 273.5 23.9C274.2 37.8 274.3 51.7 274.4 65.6C274.4 79.4 273.9 93.2 273.9 107C273.8 120.7 274.2 134.5 274.1 148.3C274.1 161.8 273.6 175.3 273.6 188.8C273.6 202.9 274 216.9 274.1 231C274.2 244.5 274.3 258 274.2 271.5C274.1 285.1 273.7 298.7 273.6 312.4C273.5 326.5 273.7 340.7 273.5 354.8C273.5 357.5 274 360.4 273 362.9C271.9 365.6 269.8 367.9 267.6 369.9C265.4 371.8 262.7 373.3 259.9 374.4C257.2 375.4 254.3 375.8 251.4 375.9C238.8 376.1 226.2 375.4 213.6 375.4C201.3 375.3 189 375.2 176.7 375.3C164 375.5 151.2 376.2 138.5 376.3C125.4 376.4 112.4 375.9 99.3 376C87.2 376.1 75 376.7 62.8 376.8C49.9 376.9 37 377.2 24.1 376.4C21.3 376.3 18.7 375.2 16.1 374.1C13.4 372.9 10.7 371.7 8.5 369.7C6.4 367.8 4.6 365.4 3.4 362.8C2.3 360.2 2 357.2 1.9 354.4C1.3 340.5 1.4 326.6 1.3 312.7C1.2 299 1 285.4 1.3 271.7C1.5 257.9 2.5 244.1 2.6 230.3C2.7 216.6 2.3 202.9 2.1 189.2C1.9 175.3 1.6 161.4 1.6 147.6C1.6 134 2.1 120.3 2.1 106.7C2.2 92.9 1.9 79.1 1.8 65.2C1.7 51.5 1.2 37.8 1.7 24.1C1.8 21.1 2.6 18.2 3.9 15.5C5 13 6.8 10.8 8.7 9C10.8 7.1 13.2 5.5 15.8 4.4C18.3 3.3 21 3 23.7 2.7C38.3 1.1 53 -0 67.7 -1.1C79.1 -1.9 90.5 -2.4 101.9 -3.1\" stroke-width=\"2.8\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 276 378\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 2200; position:absolute;overflow:visible;pointer-events:none;left:-13px;top:-13px;width:calc(100% + 26px);height:calc(100% + 26px)\"><path d=\"M57.9 4.4C68.6 4 79.3 3.2 90 3.1C100.6 2.9 111.3 3.7 121.9 3.5C132.9 3.4 144 2.2 155.1 2.1C165.6 2.1 176 3.2 186.5 3.2C197.3 3.3 208.1 2.7 218.9 2.6C229.9 2.4 240.8 1.9 251.7 2.2C254.8 2.3 258 2.6 260.8 3.7C263.3 4.7 265.6 6.3 267.4 8.2C269.6 10.4 271.4 13.1 272.6 16C273.6 18.5 273.8 21.3 273.9 23.9C274.3 37.6 274.1 51.2 274.1 64.9C274 78.8 273.6 92.7 273.5 106.6C273.4 120.4 273.2 134.1 273.4 147.9C273.5 161.8 274.4 175.7 274.5 189.5C274.5 203.1 273.6 216.6 273.6 230.1C273.6 243.8 274.5 257.5 274.7 271.3C274.9 284.9 274.8 298.6 274.8 312.3C274.8 325.9 275.1 339.6 274.6 353.3C274.4 356.5 273.9 359.8 272.7 362.7C271.6 365.4 269.6 367.7 267.6 369.8C265.7 371.9 263.6 374.2 260.9 375.2C258 376.3 254.6 376 251.5 376C238.7 376.2 226 375.9 213.3 375.8C200.6 375.7 188 375.5 175.4 375.4C163 375.4 150.6 375.4 138.2 375.3C125.3 375.3 112.4 375.2 99.4 375.2C87.1 375.2 74.8 375.4 62.5 375.6C49.4 375.8 36.4 376.5 23.3 376.2C20.9 376.1 18.4 375.6 16.1 374.6C13.3 373.4 10.6 371.8 8.5 369.6C6.5 367.5 5 364.7 4 361.9C3 359.5 2.6 356.9 2.6 354.3C2.2 340.7 2.6 327 2.6 313.4C2.6 299.4 2.6 285.5 2.6 271.5C2.5 257.9 2.1 244.3 2 230.6C2 216.5 2 202.4 2.1 188.2C2.2 174.6 2.7 160.9 2.7 147.3C2.6 133.6 2.2 120 2 106.4C1.8 92.7 1.3 79.1 1.3 65.4C1.4 51.8 1.5 38.1 2.1 24.5C2.3 21.4 2.6 18.3 3.8 15.4C4.8 13 6.6 11 8.5 9.2C10.7 7.2 13.3 5.4 16 4.2C18.2 3.1 20.7 2.6 23.2 2.3C38 0.7 52.9 -0.4 67.8 -1.4C78.9 -2.2 90 -2.4 101.1 -2.8\" stroke-width=\"2.8\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 276 378\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 2200; position:absolute;overflow:visible;pointer-events:none;left:-13px;top:-13px;width:calc(100% + 26px);height:calc(100% + 26px)\"><path d=\"M57.8 3.6C68.6 3.8 79.4 4.2 90.1 4.2C100.7 4.2 111.3 3.9 121.8 3.6C132.7 3.3 143.5 2.5 154.3 2.4C165.2 2.3 176 3 186.8 3C197.5 3 208.3 2.8 219 2.6C229.9 2.3 240.8 1.2 251.8 1.5C254.6 1.5 257.5 2.2 260.1 3.4C262.9 4.8 265.2 7 267.5 9.1C269.6 11 271.9 12.8 273.1 15.3C274.4 18 274.7 21.2 274.8 24.2C275.2 38 274.9 51.9 274.7 65.8C274.6 79.2 274 92.6 274 106.1C274 120.3 274.7 134.4 274.7 148.6C274.7 161.8 274.2 175.1 274.2 188.4C274.2 202.5 274.5 216.6 274.5 230.7C274.6 244.5 274.6 258.4 274.6 272.3C274.7 285.9 274.9 299.5 274.8 313.1C274.6 326.8 274.5 340.4 273.8 354.1C273.7 357 273.4 359.9 272.4 362.7C271.4 365.4 269.8 368 267.8 370.1C265.7 372.1 262.9 373.4 260.3 374.5C257.9 375.6 255.3 376.4 252.8 376.5C240.1 377 227.4 376.4 214.7 376.3C201.6 376.2 188.5 376 175.4 375.9C162.8 375.8 150.2 375.7 137.7 375.6C124.9 375.5 112.2 375.2 99.4 375.4C86.9 375.5 74.4 376.2 62 376.5C49.5 376.7 37 377.5 24.6 376.8C21.5 376.6 18.7 374.9 15.9 373.6C13.1 372.3 10.1 371 7.9 368.8C6.1 367 5.1 364.4 4.2 361.9C3.2 359.4 2.5 356.7 2.4 353.9C1.8 340.4 2.2 326.9 2.1 313.3C2.1 299.2 2.2 285 2.3 270.8C2.3 257.2 2.1 243.6 2.2 230C2.3 216.2 2.9 202.4 2.8 188.6C2.7 175.2 1.7 161.8 1.6 148.4C1.4 134.2 1.7 120 1.9 105.8C2 92.5 2.5 79.2 2.5 65.9C2.5 51.8 1.5 37.6 2 23.5C2.1 20.7 3.2 18.1 4.2 15.5C5.2 12.8 6 9.8 8 7.7C10.3 5.5 13.4 4.3 16.4 3.2C18.6 2.3 21 1.9 23.4 1.8C38.4 0.8 53.5 0.7 68.6 -0.1C79.3 -0.6 90.1 -1.4 100.9 -2.1\" stroke-width=\"2.8\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>"], "ringThumb": ["<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 60 79\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 320; position:absolute;overflow:visible;pointer-events:none;left:-7px;top:-7px;width:calc(100% + 14px);height:calc(100% + 14px)\"><path d=\"M14 2.7C19.6 2.7 25.3 2.7 30.9 2.6C36.3 2.6 41.7 2.3 47.1 2.4C48.3 2.4 49.6 2.7 50.8 3.1C52.1 3.5 53.5 4 54.5 5C55.7 6.1 56.4 7.6 57 9.1C57.7 10.4 58.4 11.7 58.4 13.2C58.6 21.8 57.9 30.5 57.8 39.2C57.7 48 58 56.9 57.8 65.7C57.8 67.2 57.8 68.8 57.2 70.1C56.6 71.5 55.4 72.4 54.4 73.5C53.5 74.5 52.7 75.8 51.5 76.4C50 77.1 48.3 77.3 46.6 77.3C41.1 77.5 35.5 76.9 30 76.9C24.4 76.9 18.8 77.4 13.3 77.2C11.7 77.1 10.2 76.6 8.8 76.1C7.5 75.6 6.2 75.1 5.3 74.1C4.2 72.9 3.7 71.2 3 69.7C2.4 68.5 1.6 67.2 1.6 65.9C1.2 57.2 1.7 48.5 1.8 39.8C1.9 30.7 1.8 21.7 2.1 12.7C2.1 11.4 2.3 10.1 2.7 8.9C3.3 7.5 4.1 6.1 5.2 5C6.3 3.9 7.6 3.1 9.1 2.6C10.4 2.1 12 2.3 13.4 1.9C14.5 1.6 15.4 0.9 16.4 0.7C18.7 0.2 21.1 0.2 23.5 -0\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 60 79\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 320; position:absolute;overflow:visible;pointer-events:none;left:-7px;top:-7px;width:calc(100% + 14px);height:calc(100% + 14px)\"><path d=\"M13.6 3.1C19.2 3 24.8 3 30.4 2.9C36 2.7 41.5 2.1 47.1 2C48.6 2 50.1 2.1 51.5 2.6C52.9 3.1 54.1 4 55.1 5.2C56.1 6.3 56.8 7.8 57.4 9.3C57.8 10.5 58.2 11.8 58.3 13.1C58.5 21.7 58.3 30.4 58.3 39.1C58.2 48.2 58.2 57.2 57.9 66.3C57.9 67.6 58 68.9 57.4 70.1C56.8 71.5 55.7 72.6 54.5 73.6C53.5 74.6 52.3 75.2 51.1 75.9C49.9 76.4 48.7 77.1 47.4 77.1C41.6 77.4 35.8 76.7 30 76.7C24.3 76.7 18.6 77.1 12.8 76.9C11.4 76.9 9.9 76.6 8.6 76.1C7.3 75.6 6 75 5.1 74C4.1 72.8 3.8 71.1 3.2 69.7C2.7 68.6 1.7 67.5 1.7 66.3C1.2 57.3 1.5 48.3 1.6 39.3C1.6 30.5 1.8 21.8 2.1 13C2.1 11.7 2.1 10.3 2.5 9.1C3.2 7.5 4.2 6 5.4 4.8C6.4 3.8 7.7 3.2 9.1 2.7C10.3 2.2 11.7 2.4 13 2.1C14.2 1.7 15.3 1 16.5 0.7C18.8 0.1 21.1 -0.2 23.3 -0.7\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 60 79\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 320; position:absolute;overflow:visible;pointer-events:none;left:-7px;top:-7px;width:calc(100% + 14px);height:calc(100% + 14px)\"><path d=\"M14 3.1C19.4 3 24.9 3 30.3 2.9C36 2.7 41.6 2.2 47.2 2.2C48.5 2.2 49.9 2.6 51.1 3.1C52.5 3.7 53.9 4.3 55 5.3C55.9 6.2 56.3 7.6 56.8 8.8C57.5 10.2 58.4 11.6 58.4 13.1C58.7 21.9 58 30.8 57.9 39.6C57.8 48.4 57.8 57.1 57.7 65.8C57.7 67.3 57.9 68.8 57.5 70.1C56.9 71.7 55.9 73.1 54.7 74.2C53.7 75.1 52.4 75.7 51.1 76.2C49.7 76.7 48.2 77 46.6 77.1C41.1 77.3 35.5 76.8 30 76.8C24.5 76.8 18.9 77.2 13.4 77.1C11.9 77.1 10.3 77 8.9 76.5C7.5 76 6.1 75.3 5.1 74.2C4.1 73 3.6 71.5 3 70C2.5 68.9 2 67.7 2 66.4C1.7 57.3 2 48.2 2.1 39.1C2.2 30.3 2.2 21.6 2.3 12.9C2.3 11.6 2.2 10.1 2.6 8.9C3.1 7.5 3.9 6.3 5 5.4C6.1 4.3 7.5 3.4 9 2.8C10.2 2.2 11.7 2.2 13 1.9C14.2 1.5 15.3 1 16.6 0.7C18.8 0.2 21 0 23.2 -0.3\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 60 79\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 320; position:absolute;overflow:visible;pointer-events:none;left:-7px;top:-7px;width:calc(100% + 14px);height:calc(100% + 14px)\"><path d=\"M13.6 2.6C19.2 2.5 24.8 2.3 30.4 2.1C36.1 2 41.7 1.4 47.4 1.6C48.7 1.6 49.9 2.1 51.2 2.6C52.5 3.2 54 3.8 55.1 4.9C56.1 5.9 56.6 7.4 57.1 8.7C57.5 10 57.7 11.3 57.8 12.6C58 21.4 57.9 30.3 57.9 39.1C58 48 58.3 56.8 58.1 65.6C58 67.1 57.6 68.6 57 70.1C56.6 71.3 56 72.5 55.1 73.4C53.9 74.7 52.4 75.7 50.8 76.5C49.5 77.1 48 77.3 46.6 77.4C41.1 77.5 35.6 76.8 30.1 76.8C24.5 76.8 18.9 77.3 13.3 77.2C11.8 77.2 10.2 77 8.7 76.5C7.3 75.9 6 75 5 73.9C4 72.9 3.3 71.7 2.8 70.4C2.3 69 1.9 67.4 1.8 65.9C1.7 57.1 2.2 48.3 2.2 39.5C2.3 30.7 2 21.9 2.2 13.1C2.2 11.8 2.5 10.5 3 9.2C3.5 7.8 4.2 6.5 5.2 5.4C6.2 4.2 7.4 3 8.8 2.4C10.1 1.8 11.8 2 13.2 1.7C14.4 1.5 15.5 1 16.7 0.8C19 0.2 21.4 -0.2 23.7 -0.7\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 60 79\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 320; position:absolute;overflow:visible;pointer-events:none;left:-7px;top:-7px;width:calc(100% + 14px);height:calc(100% + 14px)\"><path d=\"M14.4 3C19.7 3 24.9 3 30.2 2.9C35.8 2.8 41.3 2.4 46.9 2.3C48.2 2.2 49.5 2 50.7 2.5C52.4 3.2 54 4.2 55.2 5.5C56.1 6.4 56.3 7.7 56.8 8.9C57.2 10.1 57.9 11.4 57.9 12.8C58.2 21.6 57.7 30.5 57.6 39.3C57.6 48.1 57.7 56.9 57.7 65.7C57.7 67.1 58 68.7 57.5 70C57 71.5 55.7 72.6 54.6 73.7C53.4 74.8 52.2 75.9 50.8 76.6C49.6 77.1 48.3 77.1 47 77.1C41.5 77.2 36 76.7 30.4 76.7C24.6 76.6 18.9 77.1 13.1 77C11.7 77 10.3 76.8 9.1 76.3C7.6 75.6 6.4 74.6 5.2 73.4C4.2 72.6 3.3 71.6 2.8 70.4C2.3 69 2.4 67.4 2.4 66C2.2 57.2 2.1 48.5 2 39.8C1.9 30.8 1.7 21.9 2 12.9C2 11.6 2.5 10.4 3 9.2C3.6 7.9 4.5 6.7 5.5 5.6C6.4 4.6 7.3 3.4 8.6 2.8C9.8 2.3 11.3 2.8 12.6 2.4C13.9 2 14.8 0.8 16.2 0.4C18.6 -0.2 21.2 -0.1 23.8 -0.4\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 60 79\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 320; position:absolute;overflow:visible;pointer-events:none;left:-7px;top:-7px;width:calc(100% + 14px);height:calc(100% + 14px)\"><path d=\"M14.4 2.8C19.8 2.6 25.3 2.5 30.8 2.3C36.3 2.2 41.7 1.7 47.2 1.9C48.6 1.9 50 2.3 51.2 2.9C52.4 3.5 53.4 4.4 54.3 5.4C55.3 6.5 56.2 7.6 56.9 8.9C57.6 10.2 58.2 11.6 58.3 13.1C58.7 21.8 58.3 30.6 58.2 39.3C58.2 48.1 58.3 56.9 58 65.7C57.9 67.1 57.7 68.5 57.2 69.8C56.7 71.1 56.1 72.5 55.2 73.6C54.1 74.7 52.7 75.6 51.2 76.2C49.9 76.8 48.4 77.3 46.9 77.4C41.3 77.6 35.7 77.4 30.1 77.2C24.3 77.1 18.5 76.9 12.7 76.7C11.3 76.6 9.8 77 8.5 76.5C7.1 75.9 6.3 74.5 5.3 73.4C4.4 72.4 3.3 71.4 2.8 70.1C2.2 68.9 2 67.5 2 66.1C1.9 57.2 2.4 48.3 2.4 39.4C2.4 30.7 1.9 22 2.1 13.2C2.2 11.7 2.5 10.2 3.1 8.8C3.6 7.6 4.3 6.4 5.3 5.4C6.3 4.4 7.7 3.7 9 3C10.3 2.4 11.7 2.2 13.1 1.8C14.2 1.4 15.3 0.7 16.5 0.4C18.9 -0.1 21.3 -0.2 23.8 -0.4\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>"], "ringPill": ["<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 100 46\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 420; position:absolute;overflow:visible;pointer-events:none;left:-0px;top:-0px;width:calc(100% + 0px);height:calc(100% + 0px)\"><path d=\"M30.3 4.3C37.1 3.4 43.8 1.9 50.7 1.8C57.7 1.8 64.8 2.4 71.7 4C77.3 5.3 82.8 7.5 87.7 10.5C91.3 12.6 94.9 15.3 96.8 18.9C98.3 21.6 98.5 25.4 97 28C94.9 31.7 90.9 34.1 87.2 36C81.9 38.7 76.1 40.5 70.3 41.8C63.4 43.2 56.4 44 49.4 44C42.4 44 35.5 43.4 28.7 41.9C22.9 40.6 17.2 38.3 11.9 35.4C8.3 33.5 4.3 31.2 2.6 27.5C1.2 24.6 1.8 20.5 3.5 17.7C5.5 14.1 9.2 11.6 12.9 9.7C18.2 6.9 24.1 4.9 30 3.9C36.9 2.8 44 2.9 51 3.4C57.6 3.8 64.1 5.4 70.7 6.5\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 100 46\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 420; position:absolute;overflow:visible;pointer-events:none;left:-0px;top:-0px;width:calc(100% + 0px);height:calc(100% + 0px)\"><path d=\"M30.2 4.2C37.3 3.5 44.3 2 51.3 2.1C58.1 2.2 64.8 3.2 71.4 4.7C77.3 6 83.2 7.4 88.5 10.3C92 12.2 95.3 15.1 97 18.8C98.3 21.7 98.1 25.6 96.5 28.3C94.5 32 90.8 34.6 87.1 36.6C81.8 39.3 75.9 41 70 42.1C63 43.5 55.9 43.8 48.7 43.8C41.8 43.8 34.8 43.5 28 42.1C22.3 40.8 16.7 38.7 11.6 35.7C8.1 33.6 4.6 30.9 2.9 27.2C1.6 24.5 1.7 20.8 3.2 18.1C5.3 14.5 9 11.7 12.8 9.8C18.3 6.9 24.4 5.2 30.5 4.1C37.1 2.8 43.9 2.4 50.7 2.7C57.7 3.1 64.5 5 71.4 6.1\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 100 46\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 420; position:absolute;overflow:visible;pointer-events:none;left:-0px;top:-0px;width:calc(100% + 0px);height:calc(100% + 0px)\"><path d=\"M30.5 3.8C37.2 3.3 43.9 2.3 50.6 2.4C57.8 2.5 65 2.9 71.9 4.4C77.7 5.6 83.4 7.4 88.5 10.3C91.9 12.4 94.9 15.4 96.6 19C97.9 21.8 98.2 25.6 96.7 28.4C94.6 32.2 90.6 34.9 86.7 36.8C81.6 39.5 75.8 40.9 70.2 41.9C63.2 43.2 56.1 43.6 49.1 43.6C42.1 43.6 35 43.4 28.2 42C22.4 40.7 16.8 38.6 11.7 35.6C8.4 33.7 5 31.1 3.4 27.6C2 24.7 2 20.7 3.6 17.9C5.6 14.2 9.7 12 13.4 10C18.5 7.2 23.9 4.7 29.7 3.6C36.5 2.2 43.6 2.4 50.5 2.8C57.5 3.2 64.2 4.9 71.1 6\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 100 46\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 420; position:absolute;overflow:visible;pointer-events:none;left:-0px;top:-0px;width:calc(100% + 0px);height:calc(100% + 0px)\"><path d=\"M30.5 3.5C37.2 3.1 44 2.2 50.7 2.3C57.9 2.5 65.1 2.8 72 4.3C77.7 5.6 83.2 7.6 88.2 10.5C91.8 12.6 95.6 15.3 97.4 19.1C98.8 21.8 98.4 25.5 96.9 28.1C94.6 31.8 90.6 34.5 86.8 36.6C81.7 39.3 76 41.2 70.3 42.3C63.5 43.8 56.4 44.3 49.4 44.3C42.3 44.2 35.2 43.4 28.3 41.9C22.6 40.6 17 38.8 12 35.9C8.3 33.8 4.7 30.8 2.8 27C1.5 24.4 1.8 20.8 3.3 18.2C5.4 14.5 9.1 11.5 12.9 9.5C18.3 6.6 24.4 4.8 30.5 3.8C37.2 2.7 44.2 2.8 51.1 3.2C57.7 3.6 64.3 5.2 70.8 6.2\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 100 46\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 420; position:absolute;overflow:visible;pointer-events:none;left:-0px;top:-0px;width:calc(100% + 0px);height:calc(100% + 0px)\"><path d=\"M29.8 4.3C36.8 3.6 43.8 2.4 50.8 2.3C57.8 2.2 64.8 2.3 71.6 3.8C77.4 5.1 83 7.5 88.1 10.5C91.6 12.6 95.1 15.2 96.9 18.9C98.2 21.5 98.1 25.1 96.7 27.7C94.6 31.4 91 34.4 87.2 36.4C81.9 39.1 76 40.5 70.3 41.7C63.3 43.1 56.1 44 49 44C42.1 44 35.2 43.2 28.5 41.7C22.8 40.4 17.1 38.4 12 35.6C8.4 33.6 4.6 31.1 2.8 27.5C1.4 24.7 1.8 20.9 3.3 18.1C5.3 14.4 9 11.7 12.7 9.6C18.1 6.7 24 4.5 30 3.5C36.9 2.3 44 2.9 50.9 3.3C57.8 3.7 64.6 4.9 71.4 5.7\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>"], "frame": "<svg aria-hidden=\"true\" viewBox=\"0 0 322 112\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 900; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none\"><path d=\"M66.1 2.6C77.5 2.3 88.8 1.9 100.2 1.8C112 1.7 123.8 1.9 135.6 1.9C146.9 2 158.3 1.9 169.7 2C181.3 2 192.9 2 204.6 2C216.1 2 227.7 1.9 239.3 1.8C250.9 1.7 262.4 1.4 274 1.4C285.5 1.4 297 1.5 308.5 1.8C310.1 1.8 311.7 1.8 313.2 2.4C314.6 3.1 315.7 4.2 316.7 5.3C317.8 6.5 318.7 7.8 319.3 9.2C319.9 10.6 320.2 12 320.2 13.5C320.7 27.7 320.7 41.8 320.6 56C320.6 70.1 320.5 84.2 320.1 98.3C320.1 99.8 320.1 101.4 319.6 102.8C319 104.3 317.8 105.5 316.7 106.7C315.7 107.8 314.6 109.1 313.2 109.7C311.7 110.3 310 110.1 308.5 110.2C294.5 110.5 280.5 110.8 266.5 110.9C252.5 110.9 238.4 110.5 224.4 110.5C210.3 110.4 196.3 110.6 182.2 110.6C168 110.6 153.9 110.6 139.7 110.5C125.7 110.5 111.8 110.3 97.9 110.3C83.7 110.2 69.6 110.4 55.5 110.4C41.5 110.4 27.4 110.5 13.4 110.4C12 110.3 10.6 110.4 9.3 109.9C7.7 109.2 6.3 108 5 106.7C4 105.8 3.3 104.5 2.7 103.2C2 101.8 1.2 100.3 1.2 98.7C0.7 84.6 1.1 70.4 1.1 56.3C1.2 42.1 1.2 28 1.6 13.8C1.6 12.1 1.8 10.3 2.5 8.7C3 7.4 4 6.3 5 5.3C6.2 4.2 7.5 3.1 8.9 2.5C10.3 1.8 11.9 1.7 13.4 1.6C35.1 0.9 56.9 0.4 78.7 0.1C91.5 -0.2 104.3 -0.1 117.1 -0.1\" stroke-width=\"1.7\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "under": ["<svg aria-hidden=\"true\" preserveAspectRatio=\"none\" viewBox=\"0 0 300 8\" style=\"position: absolute; left: 0; bottom: 0; width: 100%; height: 8px; pointer-events: none\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 4C15.5 3.8 50.9 2.8 80.1 2.9C109.2 3 132.6 4.5 170.3 4.7C208.1 4.8 275.8 4 298 3.9\" stroke=\"#1D1D1F\" stroke-width=\"1.8\" fill=\"none\"/><\/svg>", "<svg aria-hidden=\"true\" preserveAspectRatio=\"none\" viewBox=\"0 0 300 8\" style=\"position: absolute; left: 0; bottom: 0; width: 100%; height: 8px; pointer-events: none\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M1.6 4C15.2 3.9 50.8 3.2 80 3.5C109.2 3.7 132.5 5.3 170.3 5.3C208.1 5.3 276 3.6 298.2 3.3\" stroke=\"#1D1D1F\" stroke-width=\"1.8\" fill=\"none\"/><\/svg>", "<svg aria-hidden=\"true\" preserveAspectRatio=\"none\" viewBox=\"0 0 300 8\" style=\"position: absolute; left: 0; bottom: 0; width: 100%; height: 8px; pointer-events: none\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 4.4C15.4 4.1 50.5 2.7 79.6 2.9C108.6 3 131.7 5.1 169.5 5.1C207.4 5.2 275.5 3.7 297.7 3.4\" stroke=\"#1D1D1F\" stroke-width=\"1.8\" fill=\"none\"/><\/svg>", "<svg aria-hidden=\"true\" preserveAspectRatio=\"none\" viewBox=\"0 0 300 8\" style=\"position: absolute; left: 0; bottom: 0; width: 100%; height: 8px; pointer-events: none\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2.2 4.4C15.6 4.1 50.4 2.4 79.5 2.5C108.7 2.6 132.7 4.6 170.5 4.8C208.3 5 275.6 3.8 297.7 3.6\" stroke=\"#1D1D1F\" stroke-width=\"1.8\" fill=\"none\"/><\/svg>"], "card": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" style=\"\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4.2 5.7C4.8 5.1 10.5 4.8 11.8 4.8C13.2 4.8 19.4 5 20.1 5.6C20.8 6.2 20.4 10.8 20.4 11.9C20.4 13 20.7 18.3 20 18.8C19.3 19.4 13.4 18.9 12 18.9C10.7 18.8 4.7 19.2 4 18.7C3.3 18.1 3.9 13.3 3.9 12.2C3.9 11.1 3.5 6.3 4.2 5.7Z\" stroke=\"currentColor\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M5.5 6.3C6.2 5.7 11.6 5.4 12.8 5.4C14 5.3 19.6 4.9 20.3 5.5C20.9 6.1 21.1 11.2 21.2 12.4C21.2 13.7 21.4 19.4 20.7 20C20 20.7 14.3 19.9 12.9 19.8C11.6 19.7 5.2 19.4 4.5 18.7C3.8 18.1 4.4 13.2 4.5 12.2C4.5 11.2 4.8 6.8 5.5 6.3Z\" stroke=\"currentColor\" stroke-width=\"1\" opacity=\".38\"/><path d=\"M12 16.7C10.5 16.6 8.1 13.2 7.6 11.9C7 10.5 7.9 9.1 8.7 8.9C9.4 8.7 10.9 10.8 12.1 10.8C13.3 10.8 14.9 8.7 15.6 8.9C16.4 9.2 17.1 10.8 16.4 12.2C15.8 13.5 13.5 16.8 12 16.7Z\" stroke=\"currentColor\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M13.5 16.7C12.1 16.7 9.5 14.2 8.8 13C8 11.8 8.6 9.7 9.3 9.5C10.1 9.4 11.7 11.8 12.9 11.9C14.1 12 15.7 9.7 16.4 10C17.1 10.2 17.7 12.1 17.2 13.2C16.7 14.4 15 16.8 13.5 16.7Z\" stroke=\"currentColor\" stroke-width=\"1\" opacity=\".38\"/><\/svg>"};
 
       const XM_PAPER = 'xmas/paper.webp', XM_OUT_W = 1200;
-      const XM_KEY = 'linelux_xmas_card_v1', XM_OFFER_KEY = 'linelux_xmas_offer_v1';
+      const XM_KEY = 'linelux_xmas_card_v2', XM_GIFT_KEY = 'linelux_xmas_gift_v1';
       const XM_W = 794, XM_H = 1191, XM_U = XM_W / 420;
       const XM_TRACK = '<svg viewBox="0 0 160 8" preserveAspectRatio="none" aria-hidden="true"><path d="M2 4.6 Q 42 2.4, 82 4.4 T 158 3.9" fill="none" stroke="#1D1D1F" stroke-width="1.8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
       const XM_IDEAS = ['สุขสันต์วันคริสต์มาส', 'ขอให้มีความสุขมากๆ', 'Merry Christmas', 'ขอบคุณที่อยู่ด้วยกันเสมอ', 'ขอให้ปีหน้ามีแต่เรื่องดีๆ'];
@@ -17017,14 +17036,23 @@ ${isGuest ? `
       const xmCard = (id) => XM_CARDS.find(c => c.id === id) || XM_CARDS[0];
       let xmDemoFont = false;    // true only while a shelf sample is laid out with LineLux Demo; the user's own card never uses it
       let xmView = 'pick';
+      // "ถึง" and "จาก" live only while the page is open. They are never stored, and what older versions stored is wiped.
+      const XM_PRIVATE = ['to', 'from', 'wm'];
       const xmDraft = (() => {
+        try { ['linelux_xmas_card_v1', 'linelux_xmas_paid_v1', 'linelux_xmas_offer_v1'].forEach(k => localStorage.removeItem(k)); } catch (_) {}
         // wm (the foot line) is never remembered: it is back on every time the app opens
         const d = { card: XM_CARDS[0].id, to: '', from: '', msg: 'สุขสันต์วันคริสต์มาส', fmt: 'pdf', wm: true, rough: 50, gap: 0, seed: 0 };
-        try { const s = JSON.parse(localStorage.getItem(XM_KEY) || 'null'); if (s) for (const k of Object.keys(d)) if (k !== 'wm' && typeof s[k] === typeof d[k]) d[k] = s[k]; } catch (e) { noteErr(e, 'xmas-draft'); }
+        try { const s = JSON.parse(localStorage.getItem(XM_KEY) || 'null'); if (s) for (const k of Object.keys(d)) if (!XM_PRIVATE.includes(k) && typeof s[k] === typeof d[k]) d[k] = s[k]; } catch (e) { noteErr(e, 'xmas-draft'); }
         return d;
       })();
-      let xmSaveTimer = null;
-      const xmStore = () => { clearTimeout(xmSaveTimer); xmSaveTimer = setTimeout(() => { try { localStorage.setItem(XM_KEY, JSON.stringify(xmDraft)); } catch (_) {} }, 300); };
+      let xmSaveTimer = null, xmDraftOwner = null;
+      // another account on the same device starts with an empty card
+      function xmOwnDraft() {
+        const id = currentUser ? currentUser.id : null;
+        if (xmDraftOwner && id && xmDraftOwner !== id) { xmDraft.to = xmDraft.from = ''; xmDraft.msg = XM_IDEAS[0]; xmStore(); }
+        if (id) xmDraftOwner = id;
+      }
+      const xmStore = () => { clearTimeout(xmSaveTimer); xmSaveTimer = setTimeout(() => { try { localStorage.setItem(XM_KEY, JSON.stringify(xmDraft, (k, v) => XM_PRIVATE.includes(k) ? undefined : v)); } catch (_) {} }, 300); };
 
       // ---- countdown ----
       function xmLeft() {
@@ -17425,7 +17453,7 @@ ${isGuest ? `
           await xmSend(xmCard(d.card));
           if (paid) { paperUsedToast(1, bt('บันทึกการ์ดแล้ว', 'Card saved')); }
           else showToast(bt('บันทึกการ์ดแล้ว', 'Card saved'));
-          setTimeout(xmOffer, 900);
+          setTimeout(xmGiftAfterSave, 500);
         } catch (e) {
           noteErr(e, 'xmas-save');
           if (ticket) await billingRefund(ticket, true);
@@ -17433,30 +17461,138 @@ ${isGuest ? `
         } finally { btn.disabled = false; xmRefreshSave(); }
       }
 
-      // After a saved card (at most once a day): the endless notebook. The price always comes from the server.
-      async function xmOffer() {
-        if (!currentUser || state.tab !== 'cards') return;
-        try { if (Date.now() - Number(localStorage.getItem(XM_OFFER_KEY) || 0) < 864e5) return; } catch (_) {}
-        const w = await fetchWalletStatus();
-        if (!w || w.is_lifetime) return;
-        const ov = document.getElementById('modalOverlay');
-        if (ov && !ov.classList.contains('hidden')) return;
-        try { localStorage.setItem(XM_OFFER_KEY, String(Date.now())); } catch (_) {}
-        const price = effectiveLifetimePrice(w), full = effectiveLifetimeFullPrice(w);
-        const r = await billingDialog(`
-          <div class="flex flex-col gap-5 text-center pt-2">
-            <div class="flex flex-col items-center gap-2">${hlIcon('nb-infinite', 64, '#1D1D1F')}
-              <h2 class="text-lg font-bold">${bt('เขียนต่อแบบไม่จำกัดไหม', 'Write without limits?')}</h2>
-              <p class="text-sm text-[#424245] leading-relaxed">${bt('จ่ายครั้งเดียว ไม่มีลายน้ำ', 'Pay once, no watermark')}</p>
-              <div>${full > price ? `<span class="text-sm text-[#6E6E73] line-through mr-2">฿${full}</span>` : ''}<span class="text-2xl font-bold">฿${price}</span></div>
-            </div>
-            <div class="flex flex-col gap-2">
-              <button type="button" data-bd="ok" class="${BD_BTN_MAIN}">${bt('ดูสมุดไม่มีวันหมด', 'See the endless notebook')}</button>
-              <button type="button" data-bd="cancel" class="${BD_BTN_SUB}">${bt('ไว้ก่อน', 'Not now')}</button>
-            </div>
-          </div>`);
-        if (r === 'ok') openCheckoutConfirm('infinity', null, w); else closeModalOverlay();
+      // ---- Santa's gift: endless notebook ฿199, 30 minutes, once per account, after the first saved card ----
+      // The server decides who gets it, when it ends and what is charged (rpc holiday_gift). This part only shows it.
+      let xmGiftUntil = 0, xmGiftOpen = false, xmGiftSpot = 0, xmGiftAsked = '';
+      const xmGiftLeft = () => Math.max(0, Math.ceil((xmGiftUntil - Date.now()) / 1000));
+      const xmGiftClock = () => { const t = xmGiftLeft(); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+      const xmGiftOn = () => Boolean(currentUser && xmGiftLeft() > 0 && !(walletStatus && walletStatus.is_lifetime));
+      const xmGiftMem = (v) => { const k = XM_GIFT_KEY + '_' + (currentUser ? currentUser.id : ''); try { if (v === undefined) return Number(localStorage.getItem(k) || 0); localStorage.setItem(k, String(v)); } catch (_) {} return 0; };
+      async function xmGiftAsk(start) {
+        if (!supabaseClient || !currentUser) return null;
+        try {
+          const { data, error } = await supabaseClient.rpc('holiday_gift', { p_start: start });
+          if (error) throw error;
+          if (!data || !data.ok) return null;
+          if (data.state === 'active') { xmGiftUntil = Date.now() + data.left * 1000; xmGiftMem(xmGiftUntil); await fetchWalletStatus(true); }
+          else if (data.state === 'expired') xmGiftMem(1);
+          return data;
+        } catch (e) { noteErr(e, 'xmas-gift'); return null; }
       }
+      async function xmGiftAfterSave() {
+        if (!currentUser || (walletStatus && walletStatus.is_lifetime) || xmGiftOn() || xmGiftMem() > 0) return;
+        const g = await xmGiftAsk(true);
+        if (!g || g.state !== 'active') return;
+        const ov = document.getElementById('modalOverlay');
+        if (g.fresh && !(ov && !ov.classList.contains('hidden'))) xmGiftShow(true); else xmGiftFloat();
+      }
+      function xmGiftShow(drop) {
+        if (xmGiftOpen || !xmGiftOn()) return;
+        xmGiftOpen = true;
+        const fl = document.getElementById('xmFloat'); if (fl) fl.remove();
+        const still = !document.body.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const full = effectiveLifetimeFullPrice(walletStatus), back = document.activeElement;
+        const ov = document.createElement('div');
+        ov.className = 'xm-gift'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'xmGiftT');
+        ov.innerHTML = `<div class="xm-gift-card">
+            <div class="xm-gift-sky">${[...Array(14)].map((_, i) => `<b style="left:${(i * 37 + 9) % 97}%;top:${(i * 53) % 62}%;width:${3 + i % 3 * 2}px;height:${3 + i % 3 * 2}px"></b>`).join('')}<span class="xm-gift-hill"></span><span class="xm-gift-deer">${xmDeco('deer', 'display:block;width:100%')}${xmDeco('hat', 'position:absolute;left:33%;top:12%;width:40%')}</span><span class="xm-gift-box">${xmDeco('santa-gift', 'display:block;width:100%')}</span></div>
+            <div class="xm-gift-text">
+              <h2 id="xmGiftT">${bt('ของขวัญจากซานต้า', "Santa's gift")}</h2>
+              <p>${bt('สมุดไม่มีวันหมด', 'Endless notebook')}</p>
+              <div class="xm-gift-price"><s>฿${full}</s><strong>฿199</strong></div>
+              <div class="xm-gift-time">${bt('ราคานี้อีก', 'This price for')} <b data-xm-gift role="timer">${xmGiftClock()}</b> ${bt('ครั้งเดียว', 'once only')}</div>
+              <button type="button" class="xm-btn" data-xm-buy>${bt('ซื้อ ฿199', 'Buy for ฿199')}</button>
+              <button type="button" class="xm-gift-no" data-xm-no>${bt('ไว้ก่อน', 'Later')}</button>
+            </div></div>`;
+        document.body.appendChild(ov);
+        const box = ov.querySelector('.xm-gift-box'), text = ov.querySelector('.xm-gift-text');
+        ov.querySelector('[data-xm-buy]').focus({ preventScroll: true });
+        if (!still) {
+          const go = (el, f, delay, duration, easing = 'ease-out') => el.animate(f, { delay, duration, easing, fill: 'backwards' });
+          go(ov, [{ opacity: 0 }, { opacity: 1 }], 0, 220);
+          if (drop) {       // falls in from above, squashes, settles; then the deer looks up and stars pop
+            const h = box.getBoundingClientRect().bottom + 20;
+            box.animate([
+              { transform: `translate(-50%,${-h}px) rotate(-14deg)`, easing: 'cubic-bezier(.45,0,.9,.6)' },
+              { transform: 'translate(-50%,0) rotate(3deg)', offset: 0.5, easing: 'ease-out' }, { transform: 'translate(-50%,0) scale(1.14,.8)', offset: 0.58, easing: 'ease-out' },
+              { transform: 'translate(-50%,-26px) scale(.96,1.05) rotate(-4deg)', offset: 0.73, easing: 'ease-in' }, { transform: 'translate(-50%,0) scale(1.06,.92)', offset: 0.86 }, { transform: 'translate(-50%,0)' }
+            ], { duration: 1250, delay: 150, fill: 'backwards' });
+            go(ov.querySelector('.xm-gift-deer'), [{ transform: 'translateY(105%)' }, { transform: 'translateY(-6%)', offset: 0.75 }, { transform: 'none' }], 900, 480);
+            [['star', -92, -64, 24], ['spark-red', 88, -78, 26], ['star', 74, -10, 18], ['spark-blue', -64, -112, 20], ['spark-gold', 30, -128, 20], ['spark-red', -112, 0, 20]].forEach(([n, x, y, w], i) => {
+              const e = document.createElement('span'); e.className = 'xm-gift-pop'; e.innerHTML = xmDeco(n, `display:block;width:${w}px`); box.parentElement.appendChild(e);
+              e.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.2)' }, { opacity: 1, transform: `translate(calc(-50% + ${x}px),calc(-50% + ${y}px)) scale(1.15)`, offset: 0.45 }, { opacity: 1, transform: `translate(calc(-50% + ${x}px),calc(-50% + ${y}px)) scale(1)`, offset: 0.75 }, { opacity: 0, transform: `translate(calc(-50% + ${x * 1.1}px),calc(-50% + ${y + 16}px)) scale(.9)` }], { delay: 790 + i * 30, duration: 1300, fill: 'both', easing: 'ease-out' });
+            });
+            go(text, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 1050, 320);
+          }
+        }
+        let closed = false;
+        const close = async (buy) => {
+          if (closed) return; closed = true; document.removeEventListener('keydown', key, true);
+          const from = box.getBoundingClientRect(); ov.remove(); xmGiftOpen = false;
+          if (buy) { const w = await fetchWalletStatus(true); if (w && !w.is_lifetime) await openCheckoutConfirm('infinity', null, w); xmGiftFloat(); return; }
+          xmGiftFloat(still ? null : from);
+          if (back && back.isConnected && back.focus) back.focus({ preventScroll: true });
+        };
+        const key = (e) => {
+          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(false); }
+          else if (e.key === 'Tab') { const b = [...ov.querySelectorAll('button')], i = b.indexOf(document.activeElement); e.preventDefault(); b[(i + (e.shiftKey ? b.length - 1 : 1)) % b.length].focus(); }
+        };
+        document.addEventListener('keydown', key, true);
+        ov.addEventListener('click', (e) => { if (e.target === ov) close(false); });
+        ov.querySelector('[data-xm-buy]').addEventListener('click', () => close(true));
+        ov.querySelector('[data-xm-no]').addEventListener('click', () => close(false));
+        ov._close = () => close(false);
+      }
+      // Small gift at the right edge. It looks for a spot where no button or field is under it, and moves when the page changes.
+      function xmGiftFloat(from) {
+        if (!xmGiftOn() || xmGiftOpen) return;
+        let el = document.getElementById('xmFloat');
+        if (!el) {
+          el = document.createElement('button'); el.type = 'button'; el.id = 'xmFloat'; el.className = 'xm-float';
+          el.setAttribute('aria-label', bt('ของขวัญจากซานต้า สมุดไม่มีวันหมด ฿199', "Santa's gift: endless notebook ฿199"));
+          el.innerHTML = `<i>${xmDeco('santa-gift', 'display:block;width:100%')}</i><b data-xm-gift>${xmGiftClock()}</b>`;
+          el.addEventListener('click', () => xmGiftShow(false));
+          document.body.appendChild(el);
+        }
+        xmGiftPlace(true);
+        if (from) { const t = el.querySelector('i').getBoundingClientRect(); el.animate([{ transform: `translate(${from.left + from.width / 2 - t.left - t.width / 2}px,${from.top + from.height / 2 - t.top - t.height / 2}px) scale(${from.width / t.width})` }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.4,0,.2,1)' }); }
+      }
+      function xmGiftPlace(now) {
+        const el = document.getElementById('xmFloat'); if (!el) return;
+        const vh = window.innerHeight, vw = window.innerWidth, w = el.offsetWidth, h = el.offsetHeight, x0 = vw - w - 8, x1 = vw;
+        const hits = [];
+        document.querySelectorAll('button,a[href],input,select,textarea,label,[role="button"],[role="slider"],[data-nav],canvas,[contenteditable="true"]').forEach(e => {
+          if (e === el || el.contains(e)) return;
+          const q = e.getBoundingClientRect();
+          if (q.right <= x0 || q.left >= x1 || q.width < 2 || q.height < 2 || q.bottom <= 0 || q.top >= vh) return;
+          const soft = e.tagName === 'CANVAS' || e.isContentEditable;
+          if (!soft && getComputedStyle(e).visibility === 'hidden') return;
+          hits.push([q, soft ? 0.12 : 1]);
+        });
+        const cost = (y) => hits.reduce((s, [q, k]) => s + k * Math.max(0, Math.min(q.right, x1) - Math.max(q.left, x0)) * Math.max(0, Math.min(q.bottom, y + h + 5) - Math.max(q.top, y - 5)), 0);
+        let best = xmGiftSpot, low = xmGiftSpot ? cost(xmGiftSpot) : Infinity;
+        if (low > 0 || xmGiftSpot > vh - h - 12) for (let y = vh - h - 18, i = 0; y > 64; y -= 10, i++) { const c = cost(y) + i * 0.5; if (c < low - 1) { low = c; best = y; } }
+        xmGiftSpot = Math.max(64, Math.min(best, vh - h - 12));
+        el.style.transition = now ? 'none' : ''; el.style.top = xmGiftSpot + 'px';
+      }
+      let xmGiftMoveT = 0;
+      const xmGiftMove = () => { if (!document.getElementById('xmFloat')) return; clearTimeout(xmGiftMoveT); xmGiftMoveT = setTimeout(() => xmGiftPlace(false), 160); };
+      ['resize', 'scroll'].forEach(t => window.addEventListener(t, xmGiftMove, { passive: true, capture: true }));
+      new MutationObserver(xmGiftMove).observe(document.body, { childList: true, subtree: true });
+      setInterval(() => {
+        if (document.hidden) return;
+        if (currentUser && xmGiftAsked !== currentUser.id) {      // page opened again while the 30 minutes are running
+          xmGiftAsked = currentUser.id; xmGiftUntil = 0;
+          if (xmGiftMem() > Date.now()) xmGiftAsk(false).then(() => xmGiftFloat());
+        }
+        if (!currentUser) xmGiftAsked = '';
+        const fl = document.getElementById('xmFloat'), ov = document.querySelector('.xm-gift');
+        if (!fl && !ov) return;
+        if (xmGiftOn()) { const c = xmGiftClock(); document.querySelectorAll('[data-xm-gift]').forEach(e => { if (e.textContent !== c) e.textContent = c; }); return; }
+        if (ov && ov._close) ov._close();
+        const f2 = document.getElementById('xmFloat'); if (f2) { f2.classList.add('xm-gone'); setTimeout(() => f2.remove(), 400); }
+        if (xmGiftUntil) { xmGiftUntil = 0; xmGiftMem(1); fetchWalletStatus(true).then(() => refreshPlanBadges()); }
+      }, 500);
 
       // ---- screens ----
       const xmThumbs = (sel) => XM_CARDS.map((c, i) => `<button type="button" class="xm-thumb" data-xm-pick="${c.id}" aria-pressed="${c.id === sel}" aria-label="${bt('การ์ด', 'Card: ')}${bt(c.th, c.en)}"><i>${xmImg(c)}</i>${XM_ART.ringThumb[i]}</button>`).join('');
@@ -17681,6 +17817,7 @@ ${isGuest ? `
         };
       }
       function renderXmasWriter(main) {
+        xmOwnDraft();
         const d = xmDraft;
         xmDemoFont = false;
         try { const hdr = document.querySelector('header'); document.documentElement.style.setProperty('--ll-hdr', (hdr ? hdr.offsetHeight : 0) + 'px'); } catch (_) {}
@@ -17779,10 +17916,11 @@ ${isGuest ? `
                 <button type="button" id="xmHomeGo" class="xm-btn">${bt('เลือกการ์ด', 'Choose a card')}</button>
                 ${xmCdLine()}
               </div>
-              <div class="xm-promo-cards">${['tree', 'gifts', 'deer'].map(id => `<button type="button" data-xm-home="${id}" aria-label="${bt('การ์ด', 'Card: ')}${bt(xmCard(id).th, xmCard(id).en)}">${xmImg(xmCard(id))}</button>`).join('')}</div>
+              <div class="xm-promo-cards">${['tree', 'gifts', 'deer'].map(id => `<button type="button" data-xm-home="${id}" aria-label="${bt('การ์ด', 'Card: ')}${bt(xmCard(id).th, xmCard(id).en)}"><i>${xmImg(xmCard(id))}<canvas data-xm-mini="${id}" aria-hidden="true"></canvas></i></button>`).join('')}</div>
             </section>`;
       }
       function xmWireHome(main) {
+        if (xmasOn()) setTimeout(() => { if (main.querySelector('[data-xm-mini]')) xmMinis(main); }, 350);      // after the page itself is up
         const go = main.querySelector('#xmHomeGo');
         if (go) go.addEventListener('click', () => { state.tab = 'cards'; xmView = 'pick'; renderAll(); });
         main.querySelectorAll('[data-xm-home]').forEach(b => b.addEventListener('click', () => { xmDraft.card = b.getAttribute('data-xm-home'); xmStore(); state.tab = 'cards'; xmView = 'write'; renderAll(); }));
@@ -17795,7 +17933,10 @@ ${isGuest ? `
 
       // Landing page before sign-in: try writing straight onto a card
       function renderXmasLanding(main) {
-        const d = { card: xmDraft.card, to: '', from: '', msg: xmDraft.msg || XM_IDEAS[0] };
+        const d = { card: xmDraft.card, to: '', from: '', msg: '' };
+        let typed = '';      // until the visitor types, each card shows its own greeting
+        const words = () => { d.msg = typed.trim() ? typed : (XM_SHELF[d.card] || XM_IDEAS)[0]; };
+        words();
         const logo = document.querySelector('#sidebarHeaderRow img');
         main.innerHTML = `
           <div class="xm-land">
@@ -17805,7 +17946,7 @@ ${isGuest ? `
               <h1 class="xm-lh"><p>${bt('การ์ดคริสต์มาส', 'Christmas cards')}</p><canvas id="xmTitle" role="img" aria-label="${bt('ในลายมือคุณ', 'in your handwriting')}"></canvas></h1>
               <div class="xm-lc"><span class="xm-peek">${xmDeco('deer', 'display:block;width:100%')}</span><div class="xm-card"><canvas id="xmCanvas" role="img" aria-label="${bt('ตัวอย่างการ์ด', 'Card preview')}" oncontextmenu="return false"></canvas></div><span class="xm-by">${xmDeco('gift-2', '')}</span></div>
               <div class="xm-lf">
-                <label class="xm-lab" style="position:relative;font-size:14px">${bt('ลองพิมพ์', 'Try typing')}<input id="xmTry" class="xm-inp" style="font-size:20px;min-height:50px" maxlength="60" autocomplete="off" value="${escHtml(d.msg)}">${XM_ART.under[3]}</label>
+                <label class="xm-lab" style="position:relative;font-size:14px">${bt('ลองพิมพ์', 'Try typing')}<input id="xmTry" class="xm-inp" style="font-size:20px;min-height:50px" maxlength="60" autocomplete="off" placeholder="${bt('พิมพ์คำอวยพร', 'Type a greeting')}">${XM_ART.under[3]}</label>
                 <div class="xm-lthumbs">${xmThumbs(d.card)}</div>
                 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px"><button type="button" class="xm-btn" data-xm-login>${bt('ใช้ลายมือของฉัน', 'Use my handwriting')}</button>${xmCdLine()}</div>
               </div>
@@ -17816,9 +17957,9 @@ ${isGuest ? `
         const cv = document.getElementById('xmCanvas'), inp = document.getElementById('xmTry');
         let raf = 0;
         const draw = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; xmPreview(cv, d, true); }); };
-        inp.addEventListener('input', () => { d.msg = xmDraft.msg = inp.value; xmStore(); draw(); });
+        inp.addEventListener('input', () => { typed = inp.value; if (typed.trim()) { xmDraft.msg = typed; xmStore(); } words(); draw(); });
         inp.addEventListener('paste', (e) => { e.preventDefault(); showToast(bt('ลองพิมพ์ด้วยตัวเองได้เลย', 'Pasting is off here — try typing')); });
-        main.querySelectorAll('.xm-thumb').forEach(b => b.addEventListener('click', () => { d.card = xmDraft.card = b.getAttribute('data-xm-pick'); xmStore(); xmSetPressed(main, 'data-xm-pick', d.card); draw(); }));
+        main.querySelectorAll('.xm-thumb').forEach(b => b.addEventListener('click', () => { d.card = xmDraft.card = b.getAttribute('data-xm-pick'); xmStore(); words(); xmSetPressed(main, 'data-xm-pick', d.card); draw(); }));
         try { xmDrawTitle(document.getElementById('xmTitle'), bt('ในลายมือคุณ', 'in your hand')); } catch (e) { noteErr(e, 'xmas-title'); }
         draw();
       }
