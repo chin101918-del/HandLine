@@ -309,6 +309,7 @@
     .xm-fit{position:relative;flex:1;min-width:0;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center}
     .xm-card{width:min(100cqw,calc(100cqh*.6667));aspect-ratio:2/3;border-radius:8px;overflow:hidden;background:#fff;box-shadow:0 1px 2px rgba(29,29,31,.1),0 18px 44px rgba(29,29,31,.14)}
     .xm-card canvas{display:block;width:100%!important;height:100%!important;-webkit-user-select:none;user-select:none}
+    .xm-side,.xm-dots{display:none}
     .xm-panel{flex:none;width:372px;box-sizing:border-box;border-left:1px solid #E5E5EA;display:flex;flex-direction:column}
     .xm-fields{flex:1;min-height:0;overflow-y:auto;padding:20px 24px 14px;display:flex;flex-direction:column;gap:16px}
     .xm-save{flex:none;padding:12px 24px calc(14px + env(safe-area-inset-bottom));border-top:1px solid #E5E5EA;display:flex;flex-direction:column;gap:8px}
@@ -351,10 +352,12 @@
     .xm-lc{grid-area:c;align-self:center;width:calc(clamp(380px,68vh,640px)*.6667);max-width:100%}
     .xm-lc .xm-card{width:100%;box-shadow:0 0 0 1px #ECECF0,0 18px 44px rgba(29,29,31,.1)}
     .xm-lthumbs{display:flex;flex-wrap:wrap;gap:18px;padding:8px 7px}.xm-lthumbs .xm-thumb{width:46px}
-    @media (max-width:900px){.xm-w{height:auto;min-height:calc(100dvh - var(--ll-hdr,0px))}.xm-body{flex-direction:column}.xm-stage{flex:none;height:56vh;min-height:440px;flex-direction:column-reverse;padding:48px 20px 20px}.xm-rail{flex-direction:row;gap:18px}.xm-panel{width:auto;flex:1;border-left:0;border-top:1px solid #E5E5EA}}
+    @media (max-width:900px),(orientation:portrait){.xm-w{height:auto;min-height:calc(100dvh - var(--ll-hdr,0px))}.xm-body{flex-direction:column}.xm-stage{flex:none;height:54vh;min-height:360px;display:block;padding:0}.xm-stage>.xm-lights{z-index:2;pointer-events:none;transition:opacity .2s}.xm-rail{display:none}.xm-fit{position:absolute;inset:0;display:block;touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.xm-fit:active{cursor:grabbing}.xm-fit .xm-card{position:absolute;left:0;top:0;display:block;transform-origin:0 0;will-change:transform}
+      .xm-dots{display:flex;flex:none;justify-content:center;background:#fff}.xm-dots button{width:30px;height:44px;display:flex;align-items:center;justify-content:center}.xm-dots i{display:block;box-sizing:border-box;width:9px;height:9px;border-radius:50%;border:1.6px solid #1D1D1F;transition:background .2s,transform .2s}.xm-dots [aria-pressed="true"] i{background:#1D1D1F;transform:scale(1.2)}
+      .xm-panel{width:auto;flex:1;border-left:0}.xm-fields{padding-top:6px}}
     @media (max-width:760px){.xm-lm{grid-template-columns:minmax(0,1fr);grid-template-areas:"h" "c" "f";gap:20px}.xm-lh{text-align:center}.xm-lh canvas{margin:0 auto}.xm-lc{justify-self:center;width:min(290px,100%)}.xm-lthumbs{justify-content:center}}
     @media (max-width:620px){.xm-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 30px}.xm-pickhead{justify-content:center;text-align:center}}
-    @media (max-width:480px){.xm-rail,.xm-lthumbs{gap:10px;justify-content:center}.xm-stage{padding-left:14px;padding-right:14px}.xm-lthumbs .xm-thumb{width:42px}}
+    @media (max-width:480px){.xm-rail,.xm-lthumbs{gap:10px;justify-content:center}.xm-lthumbs .xm-thumb{width:42px}}
     @media (prefers-reduced-motion:reduce){.xm-tw,.xm-ring path{animation:none}}
   </style>
 <style id="tw">/* Tailwind utilities, prebuilt from this file (was the Tailwind Play CDN) */
@@ -3628,7 +3631,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-23.8-xmas';
+      const LINELUX_APP_BUILD = '2026-12-23.9-xmas';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -17446,6 +17449,163 @@ const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"
         if (n) n.textContent = xmWmText(xmDraft);
       }
 
+      // Upright screens: the card opens zoomed to the writing. Pinch = zoom, drag = move, swipe = next card.
+      // Wide screens keep the whole card and the row of thumbnails; there this only hands out the canvas.
+      const XM_TALL = window.matchMedia('(max-width:900px),(orientation:portrait)');
+      function xmCardView(fit, d, onCard) {
+        let sl = [...fit.children], W = 0, H = 0, top = 0, base = 1, z = 1, x = 0, y = 0, off = 0, busy = false, g = null, tap = 0, sideT = 0, sideSeq = 0;
+        const PAD = 16, tall = () => XM_TALL.matches, lim = (v, a, b) => Math.max(a, Math.min(b, v));
+        const at = (o) => XM_CARDS[XM_CARDS.findIndex(c => c.id === d.card) + o];
+        const zMin = () => Math.min(1, (H - top - PAD) / (base * 1.5)), zMax = () => Math.max(2, 1000 / base);
+        const span = (size, a, b) => size <= b - a ? [(a + b - size) / 2, (a + b - size) / 2] : [b - size, a];
+        const spanX = (s) => span(base * s, PAD, W - PAD), spanY = (s) => span(base * s * 1.5, top, H - PAD);
+        const homeOf = (c, s) => {
+          const u = base * s / 420, b = c.box;
+          return [lim(W / 2 - (b[0] + b[2] / 2) * u, ...spanX(s)), lim((top + H - PAD) / 2 - (b[1] + b[3] / 2) * u, ...spanY(s))];
+        };
+        const put = (el, px, py, s, anim) => {
+          el.style.transition = anim ? 'transform .26s cubic-bezier(.2,.7,.3,1)' : 'none';
+          el.style.width = base + 'px';
+          el.style.transform = `translate(${px}px,${py}px) scale(${s})`;
+        };
+        const place = (anim) => {
+          const deco = fit.parentElement.querySelector('.xm-lights');
+          if (!tall()) { sl.forEach(el => el.removeAttribute('style')); if (deco) deco.style.opacity = ''; return; }
+          if (deco) deco.style.opacity = y < top - 4 ? '0' : '';      // the string of lights never covers the drawing
+          put(sl[1], x + off, y, z, anim);
+          [-1, 1].forEach(o => {
+            const el = sl[1 + o], c = at(o), s = Math.min(1, z);
+            el.style.visibility = c && z <= 1.01 ? '' : 'hidden';
+            if (c) { const h = homeOf(c, s); put(el, h[0] + off + o * W, h[1], s, anim); }
+          });
+        };
+        const home = (anim) => { [x, y] = homeOf(at(0), z); place(anim); };
+        const measure = () => {
+          if (!tall()) { place(); return; }
+          W = fit.clientWidth; H = fit.clientHeight; if (!W || !H) return;
+          top = Math.min(W * 0.055, 52) + 8;
+          base = Math.min(W - PAD * 2, (H - top - PAD) / 236 * 420);
+          z = lim(z, zMin(), zMax()); off = 0; home();
+        };
+        // neighbours are painted with the same greeting, a moment after the card itself
+        const sides = () => {
+          clearTimeout(sideT); if (!tall()) return;
+          sideT = setTimeout(async () => {
+            const seq = ++sideSeq;
+            for (const o of [1, -1]) {
+              const c = at(o), el = sl[1 + o], cv = el.firstElementChild;
+              if (!c) continue;
+              if (el._card !== c.id) el.style.opacity = '0';
+              try {
+                await Promise.all([xmArtCanvas(c, 800), xmPaper(800)]);
+                if (seq !== sideSeq || !el.isConnected || g || busy) return;
+                const lay = xmLayout(c, d, { wm: d.wm });
+                await xmPaint(cv, c, lay, lay.items.concat(lay.wm), 800);
+                if (seq !== sideSeq) return;
+                el._card = c.id; el.style.opacity = '';
+              } catch (e) { noteErr(e, 'xmas-side'); return; }
+            }
+          }, 260);
+        };
+        const roles = () => sl.forEach((el, i) => {
+          el.classList.toggle('xm-side', i !== 1);
+          const cv = el.firstElementChild;
+          if (i === 1) { cv.removeAttribute('aria-hidden'); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', bt('การ์ดของคุณ', 'Your card')); }
+          else { cv.setAttribute('aria-hidden', 'true'); cv.removeAttribute('role'); cv.removeAttribute('aria-label'); }
+        });
+        const step = (o) => {      // slide to the neighbour; its canvas becomes the card
+          if (busy || !at(o)) { off = 0; place(true); return; }
+          busy = true; sideSeq++; off = -o * W; z = Math.min(1, z); place(true);
+          setTimeout(() => {
+            busy = false; if (!fit.isConnected) return;
+            d.card = at(o).id;
+            sl = o > 0 ? [sl[1], sl[2], sl[0]] : [sl[2], sl[0], sl[1]];
+            roles(); off = 0;
+            if (tall()) home(); else place();
+            onCard();
+          }, 270);
+        };
+        const go = (id) => {
+          if (busy || id === d.card) return;
+          const o = XM_CARDS.findIndex(c => c.id === id) - XM_CARDS.findIndex(c => c.id === d.card);
+          if (tall() && Math.abs(o) === 1) return step(o);
+          sideSeq++; d.card = id; z = Math.min(1, z); if (tall()) home(); onCard();
+        };
+        const pos = (p) => { const r = fit.getBoundingClientRect(); return p.map(t => [t.clientX - r.left, t.clientY - r.top]); };
+        const mid = (p) => p.length > 1 ? [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2] : p[0];
+        const gap = (p) => p.length > 1 ? Math.max(20, Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1])) : 0;
+        const zoomAt = (nz, m0, m1, from) => { z = nz; x = m1[0] - (m0[0] - from.x) * z / from.z; y = m1[1] - (m0[1] - from.y) * z / from.z; };
+        const settle = () => { z = lim(z, zMin(), zMax()); off = 0; x = lim(x, ...spanX(z)); y = lim(y, ...spanY(z)); place(true); };
+        const begin = (p) => { g = { n: p.length, m: mid(p), gap: gap(p), x, y, z, t: Date.now(), mode: p.length > 1 ? 'zoom' : (g && g.mode === 'zoom' ? 'move' : '') }; };
+        const pageAt0 = () => { for (let e = fit; e; e = e.parentElement) if (e.scrollTop > 2) return false; return window.scrollY <= 2; };
+        const move = (p, mouse) => {       // false = leave this gesture to the page (scrolling)
+          if (!g || g.mode === 'page') return false;
+          const m = mid(p), dx = m[0] - g.m[0], dy = m[1] - g.m[1];
+          if (g.mode === 'zoom') {
+            const a = zMin(), b = zMax(), nz = g.z * gap(p) / g.gap;
+            zoomAt(nz < a ? a * Math.pow(nz / a, 0.35) : nz > b ? b * Math.pow(nz / b, 0.35) : nz, g.m, m, g); place(); return true;
+          }
+          if (!g.mode) {
+            if (Math.hypot(dx, dy) < 5) return z > 1.01 || null;
+            if (z > 1.01) g.mode = 'move';
+            else if (Math.abs(dx) > Math.abs(dy)) g.mode = 'swipe';
+            else { const r = spanY(z), room = dy > 0 ? r[1] - y : y - r[0]; g.mode = mouse || (room > 4 && pageAt0()) ? 'move' : 'page'; }
+            if (g.mode === 'page') return false;
+          }
+          if (g.mode === 'swipe') off = at(dx < 0 ? 1 : -1) ? dx : dx * 0.25;
+          else {
+            const rx = spanX(z), ry = spanY(z), soft = (v, r) => v < r[0] ? r[0] + (v - r[0]) * 0.3 : v > r[1] ? r[1] + (v - r[1]) * 0.3 : v;
+            x = soft(g.x + dx, rx); y = soft(g.y + dy, ry);
+          }
+          place(); return true;
+        };
+        const end = () => {
+          const q = g; g = null; if (!q) return;
+          if (q.mode === 'swipe') {
+            const fast = Math.abs(off) / Math.max(1, Date.now() - q.t) > 0.35 && Math.abs(off) > 24;
+            if (Math.abs(off) > W * 0.22 || fast) step(off < 0 ? 1 : -1); else { off = 0; place(true); }
+          } else if (q.mode) settle();
+          else if (q.n === 1) {            // double tap: back to the writing
+            const now = Date.now();
+            if (now - tap < 320) { z = 1; home(true); tap = 0; } else tap = now;
+          }
+          sides();
+        };
+        const on = (t, f) => fit.addEventListener(t, f, { passive: false });
+        on('touchstart', (e) => { if (!tall() || busy) return; const p = pos([...e.touches].slice(0, 2)); if (p.length > 1) { off = 0; e.preventDefault(); } begin(p); });
+        on('touchmove', (e) => { if (!tall() || !g) return; const p = pos([...e.touches].slice(0, 2)); if (p.length !== g.n) begin(p); if (move(p) && e.cancelable) e.preventDefault(); });
+        on('touchend', (e) => { if (!tall() || !g) return; if (e.touches.length) { begin(pos([...e.touches].slice(0, 2))); g.mode = 'move'; } else end(); });
+        on('touchcancel', () => { if (g) { g = null; if (tall()) settle(); } });
+        ['gesturestart', 'gesturechange'].forEach(t => on(t, (e) => { if (tall()) e.preventDefault(); }));
+        // Mac: drag with the mouse, pinch or swipe on the trackpad
+        on('pointerdown', (e) => { if (e.pointerType !== 'mouse' || e.button || !tall() || busy) return; fit.setPointerCapture(e.pointerId); begin(pos([e])); });
+        on('pointermove', (e) => { if (e.pointerType === 'mouse' && g) move(pos([e]), true); });
+        on('pointerup', (e) => { if (e.pointerType === 'mouse' && g) end(); });
+        on('pointercancel', (e) => { if (e.pointerType === 'mouse' && g) { g = null; settle(); } });
+        let whT = 0, whX = 0, whLock = 0;
+        on('wheel', (e) => {
+          if (!tall() || busy) return;
+          if (e.ctrlKey) {
+            e.preventDefault(); const m = pos([e])[0];
+            zoomAt(lim(z * Math.exp(-e.deltaY * 0.012), zMin(), zMax()), m, m, { x, y, z });
+            x = lim(x, ...spanX(z)); y = lim(y, ...spanY(z)); place(); clearTimeout(whT); whT = setTimeout(sides, 200);
+          } else if (z > 1.01) { e.preventDefault(); x = lim(x - e.deltaX, ...spanX(z)); y = lim(y - e.deltaY, ...spanY(z)); place(); }
+          else if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+            e.preventDefault(); const now = Date.now();
+            if (now - whLock < 160) { whLock = now; return; }        // the tail of the last swipe
+            whX += e.deltaX; clearTimeout(whT); whT = setTimeout(() => { whX = 0; }, 160);
+            if (Math.abs(whX) > 60) { const o = whX > 0 ? 1 : -1; whX = 0; whLock = now + 260; step(o); }
+          }
+        });
+        let wasTall = null;
+        new ResizeObserver(() => { const t = tall(); if (t !== wasTall) { z = 1; wasTall = t; } measure(); sides(); }).observe(fit);
+        measure();
+        return {
+          go, canvas: () => sl[1].firstElementChild,
+          home: () => { if (tall() && z <= 1.01 && !g && !busy) home(); },
+          shown: (cv) => { cv.parentElement._card = d.card; cv.parentElement.style.opacity = ''; sides(); }
+        };
+      }
       function renderXmasWriter(main) {
         const d = xmDraft;
         xmDemoFont = d.demo;
@@ -17458,8 +17618,9 @@ const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"
               <section class="xm-stage" id="xmStage" aria-label="${bt('ตัวอย่างการ์ด', 'Card preview')}" style="background:${xmCard(d.card).stage}">
                 <div class="xm-lights">${XM_ART.lights}</div>
                 <div class="xm-rail">${xmThumbs(d.card)}</div>
-                <div class="xm-fit"><div class="xm-card"><canvas id="xmCanvas" role="img" aria-label="${bt('การ์ดของคุณ', 'Your card')}"></canvas></div></div>
+                <div class="xm-fit" id="xmFit">${[0, 1, 2].map(i => `<div class="xm-card${i === 1 ? '' : ' xm-side'}"><canvas ${i === 1 ? `role="img" aria-label="${bt('การ์ดของคุณ', 'Your card')}"` : 'aria-hidden="true"'}></canvas></div>`).join('')}</div>
               </section>
+              <div class="xm-dots">${XM_CARDS.map(c => `<button type="button" data-xm-go="${c.id}" aria-pressed="${c.id === d.card}" aria-label="${bt('การ์ด', 'Card: ')}${bt(c.th, c.en)}"><i></i></button>`).join('')}</div>
               <section class="xm-panel" aria-label="${bt('เขียนการ์ด', 'Write your card')}">
                 <div class="xm-fields">
                   <div style="display:flex;align-items:center;justify-content:space-between"><h1 class="text-2xl font-bold tracking-tight">${bt('เขียนการ์ด', 'Write your card')}</h1><button type="button" id="xmShuffle" class="xm-shuf">${hlIcon('refresh', 18, '#1D1D1F') || ''}${bt('สุ่มลายมือ', 'Shuffle')}</button></div>
@@ -17489,7 +17650,8 @@ const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"
               </section>
             </div>
           </div>`;
-        const $ = (id) => document.getElementById(id), cv = $('xmCanvas');
+        const $ = (id) => document.getElementById(id);
+        let view = null;
         const showNote = (lay) => {
           const n = $('xmNote'); if (!n || !lay) return;
           const canDemo = !d.demo;
@@ -17515,8 +17677,8 @@ const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"
         // the box grows with the text, so no line is ever cut by the pen frame
         const grow = () => { const t = $('xmMsg'); if (t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; } };
         let raf = 0;
-        const draw = () => { if (raf) return; raf = requestAnimationFrame(async () => { raf = 0; showNote(await xmPreview(cv, d, d.wm)); }); };
-        const field = (id, k) => $(id).addEventListener('input', (e) => { d[k] = e.target.value; xmStore(); draw(); if (k === 'to') xmRefreshSave(); if (k === 'msg') grow(); });
+        const draw = () => { if (raf) return; raf = requestAnimationFrame(async () => { raf = 0; const cv = view.canvas(), lay = await xmPreview(cv, d, d.wm); if (lay) view.shown(cv); showNote(lay); }); };
+        const field = (id, k) => $(id).addEventListener('input', (e) => { d[k] = e.target.value; xmStore(); view.home(); draw(); if (k === 'to') xmRefreshSave(); if (k === 'msg') grow(); });
         field('xmTo', 'to'); field('xmFrom', 'from'); field('xmMsg', 'msg');
         for (const [id, k] of [['xmRough', 'rough'], ['xmGap', 'gap']]) $(id).addEventListener('input', (e) => { d[k] = Number(e.target.value); xmStore(); draw(); });
         $('xmShuffle').addEventListener('click', () => { d.seed = Math.floor(Math.random() * 9e7) + 1e7; xmStore(); draw(); });
@@ -17524,11 +17686,15 @@ const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"
         $('xmIdea').addEventListener('click', () => {
           d.msg = XM_IDEAS[(XM_IDEAS.indexOf(d.msg) + 1) % XM_IDEAS.length]; $('xmMsg').value = d.msg; grow(); xmStore(); draw();
         });
-        main.querySelectorAll('.xm-thumb').forEach(b => b.addEventListener('click', () => {
-          d.card = b.getAttribute('data-xm-pick'); xmStore();
-          main.querySelectorAll('.xm-thumb').forEach(t => t.setAttribute('aria-pressed', String(t === b)));
+        const cardChanged = () => {
+          xmStore();
+          main.querySelectorAll('.xm-thumb').forEach(t => t.setAttribute('aria-pressed', String(t.getAttribute('data-xm-pick') === d.card)));
+          xmSetPressed(main, 'data-xm-go', d.card);
           $('xmStage').style.background = xmCard(d.card).stage; draw(); xmRefreshSave();
-        }));
+        };
+        view = xmCardView($('xmFit'), d, cardChanged);
+        main.querySelectorAll('.xm-thumb').forEach(b => b.addEventListener('click', () => view.go(b.getAttribute('data-xm-pick'))));
+        main.querySelectorAll('[data-xm-go]').forEach(b => b.addEventListener('click', () => view.go(b.getAttribute('data-xm-go'))));
         main.querySelectorAll('[data-xm-ink]').forEach(b => b.addEventListener('click', () => { d.ink = b.getAttribute('data-xm-ink'); xmSetPressed(main, 'data-xm-ink', d.ink); xmStore(); draw(); }));
         main.querySelectorAll('[data-xm-size]').forEach(b => b.addEventListener('click', () => { d.size = Math.max(0.6, Math.min(1.5, +(d.size + Number(b.getAttribute('data-xm-size'))).toFixed(1))); xmStore(); draw(); }));
         main.querySelectorAll('[data-xm-fmt]').forEach(b => b.addEventListener('click', () => { d.fmt = b.getAttribute('data-xm-fmt'); xmSetPressed(main, 'data-xm-fmt', d.fmt); xmStore(); xmRefreshSave(); }));
