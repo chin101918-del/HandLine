@@ -269,6 +269,127 @@
       font-size: clamp(1rem, 1.9vw, 1.55rem);
       line-height: 1.55;
     }
+      /* ---- Christmas cards ---- */
+    .xm-tw{animation:xmTw 2.6s ease-in-out infinite}.xm-tw1{animation-delay:.6s}.xm-tw2{animation-delay:1.2s}.xm-tw3{animation-delay:1.8s}
+    @keyframes xmTw{50%{opacity:.42}}
+    .xm-ring path{animation:xmPen .5s cubic-bezier(.55,.05,.3,1)}
+    @keyframes xmPen{from{stroke-dasharray:var(--len);stroke-dashoffset:var(--len)}to{stroke-dasharray:var(--len);stroke-dashoffset:0}}
+    [data-xm-pick] .xm-ring{display:none}
+    [data-xm-pick][aria-pressed="true"] .xm-ring{display:block}
+    .xm-hat{position:absolute;left:17px;top:-12px;width:31px;transform:rotate(8deg);transform-origin:37% 80%;pointer-events:none}
+    .xm-logo{position:relative}
+    .xm-str{position:relative;width:100%;aspect-ratio:1800/182;min-height:48px;overflow:hidden;pointer-events:none}.xm-str img{position:absolute;left:0;top:0;height:100%;width:auto;max-width:none}
+    .xm-img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;-webkit-user-select:none;user-select:none;pointer-events:none}
+    .xm-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:14px;background:#1D1D1F;color:#fff;font-size:15px;font-weight:600}
+    .xm-btn:hover{background:#000}.xm-btn:disabled{opacity:.45}
+    .xm-cdline{display:inline-flex;align-items:center;gap:8px;font-size:14px;line-height:1.5;font-weight:500}
+    /* sky, cloud and snowman above the cards */
+    .xm-hero{position:relative;display:flex;flex-direction:column;align-items:center;overflow:hidden;border-radius:22px;background:#C9E3F5 url(xmas/paper.webp) center/640px;background-blend-mode:multiply}
+    .xm-hero>.xm-lights{position:absolute;left:0;right:0;top:-6px}
+    .xm-hero>img{display:block;width:100%;margin:-15% 0 -15%}
+    .xm-cloud{position:relative;z-index:1;width:clamp(236px,41%,330px);margin-top:clamp(40px,8.5%,70px);color:#1D1D1F}
+    .xm-cloud>div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding-bottom:3%}
+    .xm-cloud h1{font-size:clamp(20px,2.9vw,25px);line-height:1.35;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+    .xm-cd4{display:flex;gap:15px;font-size:13px;line-height:1.4;text-align:center;color:#3A3A3E}
+    .xm-cd4 b{display:block;font-size:22px;line-height:1.2;font-weight:700;color:#1D1D1F;font-variant-numeric:tabular-nums;min-width:27px}
+    .xm-pickhint{padding:22px 14px 0;text-align:center;font-size:17px;font-weight:600}
+    /* picker */
+    .xm-pick{width:100%;max-width:900px;margin:0 auto;padding-bottom:32px}
+    .xm-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 44px;padding:20px 16px 0}
+    .xm-grid button{display:flex;flex-direction:column;align-items:center;gap:18px;font-size:15px;font-weight:600}
+    .xm-pickbox{position:relative;display:block;width:100%}
+    .xm-pickbox>i{display:block;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px #E5E5EA,0 6px 18px rgba(29,29,31,.06)}
+    .xm-pickbox>i{position:relative}.xm-pickbox canvas{position:absolute;inset:0;width:100%!important;height:100%!important;opacity:0;transition:opacity .25s;pointer-events:none}
+    body.xm-landing>header{display:none}
+    /* writer */
+    .xm-w{height:calc(100dvh - var(--ll-hdr,0px));min-height:480px;display:flex;flex-direction:column;background:#fff}
+    .xm-top{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 16px;padding:8px 24px;border-bottom:1px solid #E5E5EA}
+    .xm-top button{min-height:44px;display:inline-flex;align-items:center;gap:10px;font-size:16px;font-weight:600}
+    .xm-body{flex:1;min-height:0;display:flex}
+    .xm-stage{position:relative;flex:1 1 0;min-width:0;display:flex;gap:24px;box-sizing:border-box;padding:70px 32px 24px 28px;transition:background .3s;overflow:hidden}
+    .xm-stage>.xm-lights{position:absolute;left:0;right:0;top:-8px}
+    .xm-rail{position:relative;display:flex;flex-direction:column;justify-content:center;gap:clamp(15px,2.4vh,22px)}
+    .xm-thumb{position:relative;flex:none;width:clamp(34px,6.2vh,48px)}
+    .xm-thumb>i{display:block;border-radius:5px;overflow:hidden;box-shadow:0 0 0 1px rgba(29,29,31,.14)}
+    .xm-fit{position:relative;flex:1;min-width:0;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center}
+    .xm-card{width:min(100cqw,calc(100cqh*.6667));aspect-ratio:2/3;border-radius:8px;overflow:hidden;background:#fff;box-shadow:0 1px 2px rgba(29,29,31,.1),0 18px 44px rgba(29,29,31,.14)}
+    .xm-card canvas{display:block;width:100%!important;height:100%!important;-webkit-user-select:none;user-select:none}
+    .xm-side,.xm-dots{display:none}
+    .xm-panel{flex:none;width:372px;box-sizing:border-box;border-left:1px solid #E5E5EA;display:flex;flex-direction:column}
+    .xm-fields{flex:1;min-height:0;overflow-y:auto;padding:20px 24px 14px;display:flex;flex-direction:column;gap:16px}
+    .xm-save{flex:none;padding:12px 24px calc(14px + env(safe-area-inset-bottom));border-top:1px solid #E5E5EA;display:flex;flex-direction:column;gap:8px}
+    .xm-lab{display:block;font-size:13px;font-weight:500;color:#5F5F65}
+    .xm-inp{display:block;width:100%;box-sizing:border-box;min-height:44px;padding:4px 2px 8px;border:0;background:transparent;font-size:17px;line-height:1.5;color:#1D1D1F;border-radius:0}
+    .xm-ta{display:block;position:relative;width:100%;box-sizing:border-box;padding:14px 16px;border:0;background:transparent;resize:none;overflow:hidden;font-size:17px;line-height:1.6;color:#1D1D1F}
+    .xm-inp:focus,.xm-ta:focus{outline:none!important;box-shadow:none!important}
+    .xm-inp~svg path,.xm-box>svg path{transition:stroke-width .15s}
+    .xm-inp:focus~svg path,.xm-box:focus-within>svg path{stroke-width:2.8}
+    .xm-fmts{display:flex;justify-content:space-between;max-width:420px;width:100%;margin:0 auto}
+    .xm-pill{min-height:46px;font-size:15px;font-weight:600;white-space:nowrap}
+    .xm-pill>span{position:relative;display:inline-flex;align-items:center;height:42px;padding:0 20px}
+    .xm-check{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;font-size:15px;font-weight:500;cursor:pointer}
+    .xm-check input{position:absolute;opacity:0;width:1px;height:1px}
+    .xm-check i{position:relative;display:block;width:24px;height:24px;flex:none}
+    .xm-check .xm-tick{display:none}.xm-check input:checked+i .xm-tick{display:block}
+    .xm-check input:focus-visible+i{outline:2px solid #1D1D1F;outline-offset:3px;border-radius:6px}
+    .xm-note{padding:10px 12px;border-radius:12px;background:#FFF4D6;font-size:13px;line-height:1.55;color:#1D1D1F}
+    .xm-note button{min-height:36px;padding:0 12px 0 0;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+    .xm-rng,.xm-rng input{height:40px!important}.xm-rng input::-webkit-slider-runnable-track{height:40px}
+    .xm-rng input::-webkit-slider-thumb{width:22px;height:22px;margin-top:9px}.xm-rng input::-moz-range-thumb{width:20px;height:20px}
+    .xm-shuf{display:inline-flex;align-items:center;gap:7px;min-height:44px;font-size:14px;font-weight:600}
+    .xm-shuf svg{transition:transform .35s}.xm-shuf:active svg{transform:rotate(180deg)}
+    /* card into the envelope */
+    .xm-send{position:fixed;inset:0;z-index:9990;overflow:hidden;touch-action:none}.xm-send-bg{position:absolute;inset:0}
+    .xm-env{position:absolute;width:300px;height:204px;transform-origin:0 0}.xm-env-fly{position:absolute;inset:0;will-change:transform}.xm-env-fly>*{position:absolute;left:0;top:0;width:300px;pointer-events:none}
+    .xm-env-fly>canvas{left:88px;width:124px!important;height:186px!important;border-radius:3px;transform-origin:0 0;box-shadow:0 1px 5px rgba(29,29,31,.22)}
+    /* Santa's gift */
+    .xm-gift{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(29,29,31,.42);overflow:auto}
+    .xm-gift-card{width:min(360px,100%);margin:auto;border-radius:26px;background:#fff;text-align:center;box-shadow:0 24px 70px rgba(29,29,31,.28)}
+    .xm-gift-sky{position:relative;height:206px;border-radius:26px 26px 0 0;background:#C9E3F5 url(xmas/paper.webp) center/640px;background-blend-mode:multiply}
+    .xm-gift-sky>b{position:absolute;border-radius:50%;background:#fff}
+    .xm-gift-hill{position:absolute;left:0;right:0;bottom:0;height:46px;background:#F6F6F4 url(xmas/paper.webp) center/640px;background-blend-mode:multiply;border-top:3px solid #3F3D38;border-radius:52% 48% 0 0/30px 22px 0 0}
+    .xm-gift-box{position:absolute;left:50%;bottom:14px;width:124px;transform:translateX(-50%);transform-origin:50% 100%}
+    .xm-gift-deer{position:absolute;right:20px;bottom:12px;width:78px;clip-path:inset(-30px -20px 0 -20px)}
+    .xm-gift-pop{position:absolute;left:50%;top:52%;pointer-events:none}
+    .xm-gift-text{padding:20px 24px 14px;display:flex;flex-direction:column;align-items:center}
+    .xm-gift-text h2{font-size:23px;line-height:1.4;font-weight:700}.xm-gift-text p{font-size:16px;line-height:1.6;color:#424245}
+    .xm-gift-price{display:flex;align-items:baseline;gap:10px;margin-top:6px}.xm-gift-price s{font-size:17px;color:#6E6E73}.xm-gift-price strong{font-size:38px;line-height:1.2;font-weight:700;letter-spacing:-.02em}
+    .xm-gift-time{margin:4px 0 16px;font-size:14px;color:#424245}.xm-gift-time b{font-size:16px;color:#B4232A;font-variant-numeric:tabular-nums}
+    .xm-gift .xm-btn{width:100%}.xm-gift-no{width:100%;min-height:46px;font-size:14px;font-weight:500;color:#424245}
+    .xm-float{position:fixed;right:8px;top:0;z-index:45;width:62px;display:flex;flex-direction:column;align-items:center;transition:top .3s ease,opacity .35s}
+    .xm-float i{display:block;width:50px;animation:xmBob 2.6s ease-in-out infinite}@keyframes xmBob{50%{transform:translateY(-4px) rotate(3deg)}}
+    .xm-float b{margin-top:-5px;padding:2px 8px;border-radius:99px;background:#1D1D1F;color:#fff;font-size:12.5px;line-height:18px;font-weight:600;font-variant-numeric:tabular-nums;z-index:1}
+    .xm-float.xm-gone{opacity:0}
+    /* home promo */
+    .xm-promo{position:relative;border-radius:20px;background:#fff;border:1px solid #E5E5EA;padding:26px 24px 22px;display:flex;flex-wrap:wrap;align-items:center;gap:20px 28px}
+    .xm-sit{position:absolute;right:22px;bottom:calc(100% - 7px);display:flex;align-items:flex-end;gap:2px;pointer-events:none}.xm-sit img{height:auto}
+    .xm-promo h2{font-size:24px;line-height:1.35;font-weight:700;letter-spacing:-.01em}
+    .xm-promo-cards{flex:1 1 330px;display:flex;gap:12px;justify-content:center}
+    .xm-promo-cards i{position:relative;display:block}.xm-promo-cards canvas{position:absolute;inset:0;width:100%!important;height:100%!important;opacity:0;transition:opacity .25s;pointer-events:none}
+    .xm-promo-cards button{flex:1 1 0;max-width:140px;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px #E5E5EA}
+    /* friends in the empty part of the side panel (only when there is room) */
+    .xm-friends{display:none}
+    @media (min-width:901px) and (min-height:760px) and (orientation:landscape){.xm-friends{display:flex;flex:1 0 84px;align-items:flex-end;justify-content:center;gap:10px;margin-bottom:-15px;pointer-events:none}.xm-friends img{width:auto;height:52px}.xm-friends img:last-child{height:78px}}
+    /* landing before sign-in */
+    .xm-land{min-height:100dvh;background:#fff;display:flex;flex-direction:column;overflow:hidden}
+    .xm-landhead{padding-top:8px!important;display:flex;align-items:center;justify-content:space-between;padding:0 5%}
+    .xm-landhead a,.xm-landhead button{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #D9D9DE;background:#fff;font-size:14px;font-weight:500}
+    .xm-lm{position:relative;flex:1;display:grid;grid-template-columns:minmax(0,460px) auto;grid-template-areas:"h c" "f c";grid-template-rows:auto auto;align-content:center;justify-content:center;gap:24px clamp(40px,9vw,130px);padding:20px 5% 32px}
+    .xm-lh{grid-area:h;align-self:end}.xm-lf{grid-area:f;display:flex;flex-direction:column;gap:22px;align-self:start}
+    .xm-lh p{font-size:28px;line-height:1.35;font-weight:600;letter-spacing:-.02em}
+    .xm-lh canvas{display:block;height:auto!important;max-width:100%;margin-left:-4px}
+    .xm-lc{grid-area:c;align-self:center;width:calc(clamp(380px,68vh,640px)*.6667);max-width:100%}
+    .xm-lc{position:relative}.xm-peek{position:absolute;left:9%;bottom:calc(100% - 46px);width:104px;transform:rotate(-7deg);pointer-events:none}.xm-by{position:absolute;right:-30px;bottom:-14px;pointer-events:none}.xm-by img{display:block;width:86px;height:auto}
+    .xm-lc .xm-card{position:relative;width:100%;box-shadow:0 0 0 1px #ECECF0,0 18px 44px rgba(29,29,31,.1)}
+    .xm-lthumbs{display:flex;flex-wrap:wrap;gap:18px;padding:8px 7px}.xm-lthumbs .xm-thumb{width:46px}
+    @media (max-width:900px),(orientation:portrait){.xm-w{height:auto;min-height:calc(100dvh - var(--ll-hdr,0px))}.xm-body{flex-direction:column}.xm-stage{flex:none;height:54vh;min-height:360px;display:block;padding:0}.xm-stage>.xm-lights{z-index:2;pointer-events:none;transition:opacity .2s}.xm-rail{display:none}.xm-fit{position:absolute;inset:0;display:block;touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.xm-fit:active{cursor:grabbing}.xm-fit .xm-card{position:absolute;left:0;top:0;display:block;transform-origin:0 0;will-change:transform}
+      .xm-dots{display:flex;flex:none;justify-content:center;background:#fff}.xm-dots button{width:30px;height:44px;display:flex;align-items:center;justify-content:center}.xm-dots i{display:block;box-sizing:border-box;width:9px;height:9px;border-radius:50%;border:1.6px solid #1D1D1F;transition:background .2s,transform .2s}.xm-dots [aria-pressed="true"] i{background:#1D1D1F;transform:scale(1.2)}
+      .xm-panel{width:auto;flex:1;border-left:0}.xm-fields{padding-top:6px}}
+    @media (min-width:901px) and (orientation:landscape){.xm-hero>img{margin:-16.5% 0 -24%}.xm-cloud{width:clamp(236px,33%,290px)}}
+    @media (max-width:760px){.xm-peek{display:none}.xm-by{right:-26px}.xm-by img{width:72px}.xm-lm{grid-template-columns:minmax(0,1fr);grid-template-areas:"h" "c" "f";gap:20px}.xm-lh{text-align:center}.xm-lh canvas{margin:0 auto}.xm-lc{justify-self:center;width:min(290px,100%)}.xm-lthumbs{justify-content:center}}
+    @media (max-width:620px){.xm-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 30px}}
+    @media (max-width:480px){.xm-rail,.xm-lthumbs{gap:10px;justify-content:center}.xm-lthumbs .xm-thumb{width:42px}}
+    @media (prefers-reduced-motion:reduce){.xm-tw,.xm-ring path,.xm-float i{animation:none}}
   </style>
 <style id="tw">/* Tailwind utilities, prebuilt from this file (was the Tailwind Play CDN) */
 /*! tailwindcss v4.3.3 | MIT License | https://tailwindcss.com */
@@ -3541,7 +3662,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-23.2';
+      const LINELUX_APP_BUILD = '2026-12-23.16';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -5962,13 +6083,13 @@
           documents: ((state.trash && state.trash.documents) || []).map(d => ({ ...d, pdfBytes: null }))
         };
         try {
-          localStorage.setItem(STORAGE_KEY_V2, JSON.stringify({ ...state, documents: safeDocs, trash: safeTrash }));
+          localStorage.setItem(STORAGE_KEY_V2, JSON.stringify({ ...state, tab: state.tab === 'cards' ? 'dashboard' : state.tab, documents: safeDocs, trash: safeTrash }));
         } catch (_) {
           // Fallback if thumbnails exceed 5MB localStorage cap (IndexedDB keeps full HD thumbs & PDF bytes)
           try {
             const leanDocs = safeDocs.map(d => ({ ...d, thumbDataUrl: '' }));
             const leanTrash = { projects: safeTrash.projects, documents: safeTrash.documents.map(d => ({ ...d, thumbDataUrl: '' })) };
-            localStorage.setItem(STORAGE_KEY_V2, JSON.stringify({ ...state, documents: leanDocs, trash: leanTrash }));
+            localStorage.setItem(STORAGE_KEY_V2, JSON.stringify({ ...state, tab: state.tab === 'cards' ? 'dashboard' : state.tab, documents: leanDocs, trash: leanTrash }));
           } catch (__) { noteErr(__); }
         }
         if (!skipCloudPush && currentUser && supabaseClient) scheduleAutoCloudSync(false);
@@ -6110,7 +6231,7 @@
       }
       function getPreviewSourceProjects(_primaryProj) {
         // Guests (not logged in) use ONLY the 5 embedded LineLux Demo Fonts; logged-in users use the sets chosen for this document
-        if (!currentUser) return DEMO_PROJECTS.slice();
+        if (!currentUser || xmDemoFont) return DEMO_PROJECTS.slice();
         return getDocFontProjects();
       }
 
@@ -7105,6 +7226,7 @@
           ctx.fillRect(0, 0, width, height);
           ctx.drawImage(pageBg, 0, 0, width, height);
         } else {
+          if (!canvas._noPaper) {
           const bgStyle = isA4 ? (state.paperStyle || 'blank') : 'blank';
           const bgMetrics = (result && result.metrics) || getPaperLayoutMetrics(bgStyle, width, fontSize, lineHeight, isA4);
           drawPaperTemplate(ctx, width, height, bgStyle, bgMetrics.lineStep, bgMetrics.topStartY, bgMetrics);
@@ -7122,6 +7244,7 @@
             }
             ctx.stroke();
             ctx.restore();
+          }
           }
         }
 
@@ -8353,7 +8476,7 @@
         if (!supabaseClient || !currentUser) { state.tab = 'login'; closeModalOverlay(); renderAll(); return; }
         if (btn) { btn.disabled = true; btn.classList.add('opacity-60'); }
         try {
-          const { data, error } = await supabaseClient.functions.invoke('create-checkout', { body: { package_id: packageId, return_path: window.location.pathname || '/' } });
+          const { data, error } = await supabaseClient.functions.invoke('create-checkout', { body: { package_id: packageId, return_path: window.location.pathname === '/christmas.html' ? '/' : (window.location.pathname || '/') } });
           if (error) throw error;
           if (data && data.url && /^https:\/\/checkout\.stripe\.com\//.test(data.url)) {
             window.location.href = data.url;
@@ -8820,18 +8943,20 @@
 
       function renderSidebar() {
         const nav = document.getElementById('navList');
-        nav.innerHTML = NAV_ITEMS.map(item => `
+        const navItems = xmasOn() ? [...NAV_ITEMS.slice(0, 3), { id: 'cards', svg: XM_ART.card, th: 'การ์ด', en: 'Cards', badge: xmDeco('star', 'width:19px;height:auto;display:block') }, ...NAV_ITEMS.slice(3)] : NAV_ITEMS;
+        nav.innerHTML = navItems.map(item => `
           <button type="button" data-nav="${item.id}" title="${item[state.lang]}" aria-label="${item[state.lang]}" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-colors ${
             state.tab === item.id ? 'ink-nav' : 'text-[#6E6E73] hover:text-[#1D1D1F]'
           }">
-            <i data-lucide="${item.icon}" class="w-5 h-5 shrink-0"></i>
-            <span class="sb-nav-label">${item[state.lang]}</span>
+            ${item.svg ? `<span class="w-5 h-5 shrink-0 block">${item.svg}</span>` : `<i data-lucide="${item.icon}" class="w-5 h-5 shrink-0"></i>`}
+            <span class="sb-nav-label">${item[state.lang]}</span>${item.badge ? `<span class="sb-nav-label" style="margin-left:auto">${item.badge}</span>` : ''}
           </button>
         `).join('');
         nav.querySelectorAll('[data-nav]').forEach(btn => {
           btn.addEventListener('click', () => {
             state.tab = btn.getAttribute('data-nav');
             if (state.tab === 'my-fonts') state.librarySubView = 'list';
+            if (state.tab === 'cards') xmView = 'pick';
             closeMobileSidebar();
             renderAll();
           });
@@ -8851,6 +8976,7 @@
           asub.textContent = state.lang === 'th' ? 'บันทึกในเครื่อง (Local)' : 'Local storage';
         }
         refreshPlanBadges();
+        xmDressLogo();
 
       }
 
@@ -9132,6 +9258,8 @@
               </div>
             </div>
 
+            ${xmHomeHtml()}
+
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <div class="lg:col-span-2 min-w-0 rounded-[20px] bg-white border border-[#E5E5EA] px-5 py-4 flex flex-col gap-3">
                 <div class="flex items-center justify-between gap-2">
@@ -9186,6 +9314,8 @@
             </div>
           </div>
         `;
+
+        xmWireHome(main);
 
         // Quick write preview (uses the same engine as the Studio, on a plain sheet)
         const ta = document.getElementById('homeQuickText');
@@ -16881,6 +17011,972 @@ ${isGuest ? `
       const UI_INK_SVGS = {"doodle_home_bang": "<svg aria-hidden=\"true\" fill=\"none\" height=\"40\" viewBox=\"0 0 14 40\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"3.1\" style=\"position:absolute;pointer-events:none;overflow:visible;left:calc(100% + 2px);top:-13px\" width=\"14\"><path d=\"M7.5 2.2Q7.2 4.2 7.2 5.2Q7.2 6.1 7.4 7.1Q7.6 8.1 7.7 9.1Q7.8 10.1 7.8 11Q7.9 12 7.9 13Q7.9 14 7.8 14.9Q7.6 15.9 7.8 16.8Q7.9 17.8 8 18.7Q8.1 19.6 7.8 20.6Q7.6 21.5 7.5 22.4Q7.5 23.4 7.3 24.3Q7.2 25.2 7.3 26.2Q7.5 27.1 7.3 28.1Q7.1 29 7.1 29\"></path><path d=\"M6.9 37.2Q6 36.5 6.9 35.7Q8 35.3 8.3 36.3Q8.3 37.5 6.9 37.2\"></path></svg>", "doodle_library": "<svg aria-hidden=\"true\" fill=\"none\" height=\"28\" viewBox=\"0 0 28 28\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2.5\" style=\"position:absolute;pointer-events:none;overflow:visible;left:calc(100% + 7px);top:-1px\" width=\"28\"><path d=\"M1.8 6.8Q3.4 6.9 4.2 6.6Q5.1 6.3 5.9 6.1Q6.7 5.9 7.5 6.1Q8.3 6.3 9.1 6.3Q9.9 6.4 10.8 6.4Q11.6 6.4 12.4 6.2Q13.2 6 14 6.1Q14.8 6.1 15.6 6.1Q16.4 6.1 17.3 6Q18.1 6 18.9 5.8Q19.7 5.6 20.5 5.6Q21.3 5.6 22.1 5.6Q22.9 5.5 23.8 5.6Q24.6 5.7 25.2 5.7Q25.8 5.6 25.7 6.6Q25.7 7.5 25.8 8.4Q25.9 9.3 26.2 10.3Q26.4 11.2 25.6 11.3Q24.8 11.5 23.9 11.6Q23.1 11.8 22.3 11.9Q21.5 12 20.6 11.9Q19.8 11.8 19 11.8Q18.1 11.8 17.3 11.8Q16.5 11.8 15.7 11.6Q14.8 11.4 14 11.4Q13.2 11.4 12.3 11.4Q11.5 11.5 10.7 11.6Q9.9 11.8 9 11.9Q8.2 12.1 7.4 12.1Q6.6 12.1 5.7 12.2Q4.9 12.3 4.1 12.2Q3.3 12.1 2.6 12Q2 11.8 2.1 10.8Q2.2 9.8 2.1 8.8Q2 7.8 2.1 6.8Q2.2 5.8 2.2 5.8\"></path><path d=\"M4 12.2Q3.9 13.9 4 14.7Q4.1 15.6 4 16.4Q4 17.3 3.9 18.2Q3.9 19 4.1 19.8Q4.3 20.7 4.5 21.5Q4.7 22.4 4.4 23.2Q4.2 24.1 4.2 24.9Q4.2 25.6 5 25.6Q5.9 25.5 6.7 25.8Q7.5 26.1 8.4 26Q9.2 26 10 26.1Q10.9 26.3 11.7 26.2Q12.5 26.1 13.4 26.2Q14.2 26.2 15 26.1Q15.9 25.9 16.7 26Q17.5 26.1 18.4 26.2Q19.2 26.4 20 26.4Q20.9 26.3 21.7 26.4Q22.5 26.5 23.4 26.3Q24.3 26.2 24.1 25.3Q24 24.4 24.1 23.5Q24.3 22.7 24.3 21.8Q24.4 20.9 24.3 20Q24.2 19.1 24 18.2Q23.9 17.3 24.1 16.4Q24.4 15.6 24.4 14.7Q24.4 13.8 24.4 12.9Q24.4 12 24.4 12\"></path><path d=\"M10.8 18.3Q12.4 18.1 13.3 18.1Q14.1 18.1 14.9 18Q15.7 17.9 16.6 18Q17.4 18.1 17.4 18.1\"></path></svg>", "doodle_studio": "<svg aria-hidden=\"true\" fill=\"none\" height=\"40\" viewBox=\"0 0 28 40\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"3.4\" style=\"position: absolute; pointer-events: none; overflow: visible; top: -15px; left: calc(100% + 2px)\" width=\"28\"><path d=\"M1 14.6Q1.2 12.7 1.3 11.8Q1.3 10.8 1.3 9.9Q1.3 8.9 1.2 8Q1.2 7.1 1.3 6.1Q1.4 5.2 1.5 4.2Q1.6 3.3 1.5 2.3Q1.4 1.4 2 2Q2.6 2.7 3.3 3.2Q4 3.8 4.7 4.3Q5.4 4.9 6 5.5Q6.6 6.2 7.2 6.9Q7.7 7.6 8.4 8.1Q9.1 8.7 9.7 9.4Q10.2 10.1 10.7 10.7Q11.3 11.3 11.9 10.7Q12.5 10.1 13.1 9.5Q13.8 8.8 14.6 8.5Q15.4 8.1 16.1 7.6Q16.8 7.1 17.5 6.6Q18.2 6.1 18.8 5.5Q19.5 4.9 20.1 4.3Q20.8 3.7 20.4 4.5Q19.9 5.3 19.4 6Q18.9 6.8 18.6 7.6Q18.2 8.4 17.6 9.1Q16.9 9.8 16.5 10.6Q16.1 11.4 15.8 12.2Q15.4 13 14.8 13.7Q14.3 14.4 13.9 15.3Q13.6 16.1 13 16.8Q12.4 17.5 12 18.3Q11.6 19.1 11.1 19.8Q10.6 20.6 10.2 21.4Q9.8 22.1 10.7 22Q11.5 21.8 12.4 21.6Q13.2 21.4 14.1 21.1Q14.9 20.9 15.8 20.9Q16.7 20.9 17.6 20.7Q18.4 20.5 19.3 20.4Q20.2 20.4 21.1 20.1Q21.9 19.9 22.8 19.9Q23.7 19.9 24.5 19.6Q25.2 19.2 24.5 19.8Q23.8 20.3 23.1 20.9Q22.4 21.5 21.7 22.1Q21 22.7 20.3 23.3Q19.6 23.8 19 24.6Q18.4 25.3 17.6 25.9Q16.9 26.4 16.2 26.9Q15.4 27.4 14.7 28.1Q14.1 28.8 13.3 29.3Q12.5 29.7 11.8 30.3Q11 30.8 10.4 31.5Q9.7 32.1 9.1 32.7Q8.4 33.3 9.3 33.5Q10.1 33.7 10.9 33.9Q11.8 34.1 12.6 34.5Q13.4 34.8 14.2 34.9Q15.1 35.1 16 35.1Q16.9 35.2 17.7 35.3Q18.6 35.4 19.4 35.8Q20.2 36.1 21 36.5Q21.8 36.8 22.6 37Q23.5 37.1 24.3 37.3Q25.2 37.4 25.2 37.4\"></path></svg>", "doodle_settings": "<svg aria-hidden=\"true\" fill=\"none\" height=\"30\" viewBox=\"0 0 30 30\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2.4\" style=\"position: absolute; pointer-events: none; overflow: visible; top: -7px; transform: rotate(33deg); left: calc(100% - 7px)\" width=\"30\"><path d=\"M3.7 22.7Q1.6 22.4 0.6 21.9Q-0.4 21.5 -0.1 20.6Q0.2 19.8 1.1 19.6Q2 19.4 3.1 19.2Q4.1 19 4.2 18Q4.3 17.1 3.9 16.5Q3.4 15.9 3 15.1Q2.6 14.4 2.1 13.9Q1.5 13.4 2.3 12.5Q3.1 11.6 3.8 12.1Q4.5 12.5 5.3 12.7Q6.1 12.9 6.6 13Q7.2 13.1 8.4 12.2Q9.5 11.3 9.2 10.4Q8.9 9.5 9 8.4Q9 7.2 10 7.4Q11 7.5 11.9 7.5Q12.8 7.5 12.9 8.3Q13 9.1 13.3 10.1Q13.6 11 14.7 11.3Q15.8 11.7 16.1 10.9Q16.4 10.2 16.8 9.5Q17.2 8.8 17.8 8.4Q18.4 8.1 19.2 8.3Q20 8.4 20.8 8.9Q21.6 9.3 21.5 10.2Q21.3 11 21.1 11.8Q20.9 12.7 20.4 13.2Q19.9 13.7 20.7 14.4Q21.4 15.2 22.4 14.8Q23.3 14.4 24.5 14.3Q25.6 14.3 25.6 15.4Q25.6 16.6 26.1 17.7Q26.5 18.9 25.6 19.3Q24.7 19.7 23.9 20.2Q23 20.8 23 21.9Q23 23.1 24 23.7Q24.9 24.2 25.8 24.7Q26.7 25.1 26.2 26Q25.7 27 25.2 28.1Q24.7 29.2 23.7 28.9Q22.7 28.6 21.6 28.1Q20.5 27.6 21.1 26.5Q21.6 25.3 21.6 25.3\"></path><path d=\"M9 22.2Q9.2 20.6 9.4 19.7Q9.5 18.9 9.8 18Q10 17.1 10.8 16.6Q11.5 16.2 12.4 16.1Q13.3 16.1 14.1 16.5Q15 16.9 15.9 17.1Q16.8 17.3 17.2 18.1Q17.6 19 17.7 19.7Q17.7 20.5 17.7 21.4Q17.8 22.3 17.8 22.3\"></path></svg>", "hand_select_frame": "<svg aria-hidden=\"true\" class=\"absolute pointer-events-none\" fill=\"none\" preserveAspectRatio=\"none\" viewBox=\"0 0 100 100\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"left:-4px;top:-4px;width:calc(100% + 8px);height:calc(100% + 8px);overflow:visible\"><path d=\"M10 3.2C40 1.4 70 2.2 92 4Q98 5 98.2 12C99.2 40 98.6 70 97.2 90Q96.4 97.2 89 97.4C60 99 32 98.6 9 97Q3 96.2 3 89C1.6 62 2.2 35 3.4 11Q4.2 3.4 14 2.6L23 2.4\" stroke-width=\"1.8\" vector-effect=\"non-scaling-stroke\"></path><path d=\"M11 4.4C41 2.6 69 3.4 91 5.2Q97 6.4 97 13C98 41 97.6 69 96.4 89Q95.4 96 88 96.2C59 97.8 33 97.6 10 96Q4.2 95 4.2 88C3 61 3.4 36 4.6 12Q5.6 4.8 13 3.8\" opacity=\"0.35\" stroke-width=\"1.1\" vector-effect=\"non-scaling-stroke\"></path></svg>"};
 
       // --- 7. Settings (Clean & Minimal) ---
+      // =========================================================================
+      // Christmas cards ('การ์ด'): pick one of 6 → write it in your own handwriting → PDF / PNG / Goodnotes
+      // Everything here switches itself off when XM_END passes (menu, lights, promo, landing go back to normal).
+      // Artwork: a drawn card has  img (1200×1800, paper already in it) and thumb.  Cards without img use the built-in drawing on the same paper.
+      // =========================================================================
+      const XM_END = Date.parse('2026-12-28T23:59:59+07:00');
+      const XM_CARDS = [
+        {id: "tree", th: "ต้นไม้", en: "Tree", img: "xmas/card-1.webp", thumb: "xmas/card-1-s.webp", stage: "#EDF3EA", ink: "#1F4D39", wm: "#665D43", box: [44, 368, 332, 212]},
+        {id: "lights", th: "คืนแสงไฟ", en: "Night lights", img: "xmas/card-2.webp", thumb: "xmas/card-2-s.webp", stage: "#E3E6F3", ink: "#FBF7EC", wm: "#E9EAF5", wmAt: [0.632, 0.989], box: [44, 216, 332, 290]},
+        {id: "gifts", th: "แมวในกล่อง", en: "Cat in a box", img: "xmas/card-4.webp", thumb: "xmas/card-4-s.webp", stage: "#E3EFF7", ink: "#8A1F2B", wm: "#FFFFFF", wmAt: [0.648, 0.982], box: [44, 48, 332, 250]},
+        {id: "snowman", th: "มนุษย์หิมะ", en: "Snowman", img: "xmas/card-3.webp", thumb: "xmas/card-3-s.webp", stage: "#E4F0F8", ink: "#1E3A5F", wm: "#3F5468", box: [44, 56, 332, 296]},
+        {id: "wreath", th: "พวงหรีด", en: "Wreath", img: "xmas/card-6.webp", thumb: "xmas/card-6-s.webp", stage: "#FBF0DC", ink: "#1F5A43", wm: "#6B4A1E", box: [60, 64, 302, 186]},
+        {id: "deer", th: "กวางจมูกแดง", en: "Red-nosed deer", img: "xmas/card-5.webp", thumb: "xmas/card-5-s.webp", stage: "#EFF8E4", ink: "#7A3B1E", wm: "#4E6B33", wmAt: [0.235, 0.978], box: [58, 56, 300, 306]}
+      ];
+      const XM_ART = {"box": "<svg aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"display:block;width:100%;height:100%\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5.1 4.5C6.1 3.5 12.5 3.8 14.2 3.8C16 3.8 22 3.8 23 4.8C24 5.8 24.2 12 24.2 13.8C24.3 15.7 24.7 22.3 23.6 23.3C22.6 24.3 15.7 23.8 13.8 23.8C12 23.9 6 24.6 5 23.7C4 22.7 4.2 16.1 4.2 14.2C4.3 12.3 4.1 5.6 5.1 4.5Z\" stroke=\"#1D1D1F\" stroke-width=\"2\" fill=\"none\"/><path d=\"M6.3 5.4C7.2 4.3 12.8 4.1 14.5 4.1C16.2 4.1 22.2 4.4 23.3 5.4C24.4 6.4 25.4 12.5 25.5 14.4C25.6 16.4 25.4 23.5 24.4 24.6C23.4 25.6 17.2 25 15.3 25C13.4 25 6.7 25.4 5.7 24.4C4.6 23.4 4.9 17.2 4.9 15.3C5 13.4 5.3 6.5 6.3 5.4Z\" stroke=\"#1D1D1F\" stroke-width=\"1.1\" opacity=\".38\"/><\/svg>", "tick": "<svg class=\"xm-tick\" aria-hidden=\"true\" viewBox=\"0 0 28 28\" style=\"position:absolute;inset:0;width:100%;height:100%;overflow:visible\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 14.4C8.4 14.9 11.2 20.4 12.6 19.5C13.9 18.7 23.1 5.3 24.1 4\" stroke=\"#1D1D1F\" stroke-width=\"3\" fill=\"none\"/><\/svg>", "ringCard": ["<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 276 378\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 2200; position:absolute;overflow:visible;pointer-events:none;left:-13px;top:-13px;width:calc(100% + 26px);height:calc(100% + 26px)\"><path d=\"M56.6 3.7C67.8 3.8 78.9 3.9 90.1 3.8C100.9 3.7 111.7 3.2 122.5 3.1C133.4 2.9 144.2 3 155.1 3C165.5 2.9 176 2.5 186.4 2.5C197.2 2.5 208 3.1 218.8 3C230.1 2.9 241.4 1.4 252.7 1.7C255.2 1.8 257.6 3 259.9 4C262.4 5.1 265.1 6 267.1 7.9C269.2 10 270.7 12.8 271.9 15.5C273.1 18.4 274.1 21.6 274.2 24.8C274.7 38.5 273.6 52.2 273.5 66C273.5 79.7 273.9 93.4 274.1 107.1C274.3 120.5 274.5 133.8 274.5 147.2C274.5 160.9 274.5 174.7 274.2 188.4C274 202.3 273.2 216.2 273.2 230.1C273.2 243.9 274.4 257.8 274.4 271.6C274.5 285.5 273.5 299.4 273.5 313.3C273.5 326.7 275 340.1 274.7 353.6C274.6 356.6 273.5 359.6 272.3 362.5C271.3 364.8 270 367.1 268.2 369C265.9 371.4 263.4 373.8 260.3 375.2C257.8 376.3 254.9 376.3 252.2 376.4C239.6 376.6 227 376 214.4 376C201.5 376 188.6 376.2 175.7 376.1C163.1 376.1 150.6 375.8 138 375.7C125.6 375.7 113.1 375.7 100.6 375.8C87.7 375.9 74.8 376.3 62 376.4C49.5 376.6 37 377.3 24.5 376.6C21.5 376.5 18.7 375.1 16 374C13.6 373 10.9 372 9 370.2C6.8 368.1 5.1 365.5 3.9 362.7C2.8 360 2.1 357 2 354C1.5 340.1 2.1 326.1 2.1 312.2C2.2 298.8 2.4 285.4 2.3 272.1C2.2 258.3 1.4 244.5 1.5 230.7C1.5 216.6 2.4 202.5 2.3 188.4C2.3 174.9 1.4 161.4 1.3 147.9C1.1 134 1.4 120.1 1.5 106.2C1.7 92.6 2.1 79.1 2.2 65.5C2.3 51.7 2.1 37.9 2.4 24.1C2.5 21 2.4 17.9 3.3 15C4.2 12.3 5.7 9.8 7.8 7.9C10 6 13 5 15.8 4C18.3 3 20.9 2.1 23.5 1.8C38.6 0.4 53.8 -0.3 68.9 -1C79.9 -1.6 90.8 -1.8 101.7 -2.1\" stroke-width=\"2.8\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 276 378\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 2200; position:absolute;overflow:visible;pointer-events:none;left:-13px;top:-13px;width:calc(100% + 26px);height:calc(100% + 26px)\"><path d=\"M57.3 3.3C68.4 3.6 79.4 4.2 90.4 4.2C101 4.2 111.5 3.8 122.1 3.5C132.8 3.2 143.4 2.5 154.1 2.4C165 2.4 175.9 2.8 186.7 2.9C197.5 3 208.3 3.3 219.1 3.1C229.8 2.8 240.5 1.2 251.3 1.5C254.2 1.6 256.9 2.9 259.6 4C262.3 5.2 265.2 6.4 267.3 8.4C269.5 10.5 270.9 13.2 272.1 16C273.1 18.4 273.8 20.9 273.8 23.5C274.3 37.3 274 51.1 273.9 64.9C273.8 79 273.3 93 273.4 107C273.4 120.7 274.1 134.4 274.3 148C274.5 161.6 274.7 175.2 274.6 188.8C274.5 202.6 273.9 216.4 273.8 230.1C273.7 244 273.9 257.9 273.8 271.8C273.7 285.4 273.2 299.1 273.2 312.7C273.2 326.4 274.5 340.1 274.1 353.7C274 356.8 272.9 359.8 271.6 362.6C270.4 365.2 268.9 367.7 266.8 369.7C264.8 371.5 262.2 372.7 259.7 373.6C257.1 374.6 254.3 375.1 251.5 375.3C238.8 376 226.1 376.2 213.4 376.3C201.1 376.4 188.7 375.8 176.4 375.8C163.7 375.7 151 375.8 138.2 376C125.5 376.1 112.7 376.5 100 376.6C87.2 376.7 74.5 376.7 61.7 376.6C49.2 376.5 36.7 377.1 24.3 376.3C21.1 376.1 17.9 375 15 373.7C12.3 372.6 9.7 371.3 7.7 369.3C6 367.6 5.1 365.2 4.3 362.8C3.3 359.8 2.7 356.6 2.5 353.4C2 340 2.3 326.6 2.3 313.2C2.3 299.5 2.7 285.7 2.5 272C2.3 257.9 1.4 243.8 1.4 229.7C1.4 216.3 2.3 202.8 2.5 189.4C2.7 175.5 2.6 161.6 2.6 147.7C2.7 133.7 2.6 119.8 2.6 105.9C2.6 92.6 2.9 79.2 2.7 65.9C2.6 51.7 1.5 37.5 1.7 23.3C1.8 20.8 2.7 18.4 3.7 16.1C4.9 13.1 6 10 8.2 7.7C10.1 5.8 12.9 5 15.4 4.1C18 3.3 20.7 3 23.3 2.7C38.2 1.2 53 -0.5 67.8 -1.4C78.8 -2 89.8 -1.5 100.7 -1.5\" stroke-width=\"2.8\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 276 378\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 2200; position:absolute;overflow:visible;pointer-events:none;left:-13px;top:-13px;width:calc(100% + 26px);height:calc(100% + 26px)\"><path d=\"M56.6 4C67.5 3.9 78.3 4 89.1 3.8C100.2 3.7 111.2 3.2 122.3 3C133.1 2.9 144 3.1 154.8 3C165.3 2.9 175.8 2.8 186.3 2.6C197.5 2.5 208.6 2.4 219.7 2.3C230.7 2.3 241.7 2.2 252.6 2.4C255.1 2.4 257.8 2.1 260 3.2C262.8 4.4 264.8 6.8 267 8.9C269.1 11.1 271.4 13.2 272.7 15.9C273.8 18.4 273.9 21.3 273.9 24C274.1 37.8 273.6 51.5 273.5 65.3C273.5 79.1 273.3 92.9 273.4 106.7C273.5 120.5 274.2 134.2 274.2 148C274.2 161.5 273.7 174.9 273.6 188.3C273.5 202.4 273.7 216.5 273.7 230.6C273.8 244.3 274 258.1 274 271.9C274 285.5 273.8 299 273.9 312.6C274 326.2 275.2 339.8 274.7 353.5C274.5 356.6 273.2 359.5 271.9 362.4C270.8 364.9 269.7 367.5 267.8 369.4C265.7 371.6 263 373.1 260.3 374.3C257.8 375.5 255.1 376.5 252.3 376.6C239.7 377.2 227.1 376.2 214.5 376.2C201.7 376.2 188.8 376.7 176 376.7C163.3 376.7 150.6 376.3 137.9 376.2C125.5 376.1 113 376.3 100.6 376.3C87.7 376.3 74.7 376.3 61.8 376.4C49.3 376.5 36.7 377.2 24.2 376.7C21.3 376.6 18.5 375.7 16 374.5C13.5 373.3 11.3 371.5 9.2 369.6C7 367.6 4.5 365.7 3.4 363C2.3 360 2.9 356.6 2.7 353.5C2.1 340.1 1.3 326.7 1.3 313.3C1.3 299.3 2.6 285.3 2.6 271.3C2.7 257.7 1.6 244.1 1.6 230.5C1.6 216.5 2.7 202.5 2.7 188.5C2.8 175 2.1 161.5 1.9 148C1.7 134.1 1.6 120.2 1.5 106.4C1.5 92.6 1.4 78.9 1.4 65.2C1.4 51.3 1 37.3 1.6 23.3C1.7 20.5 2.4 17.8 3.4 15.2C4.5 12.6 5.8 9.9 7.8 7.9C10 5.8 12.8 4.3 15.6 3.3C18.4 2.3 21.4 2.1 24.4 1.9C38.8 0.6 53.3 -0.7 67.8 -1.4C78.9 -1.9 90 -1.7 101 -1.9\" stroke-width=\"2.8\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 276 378\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 2200; position:absolute;overflow:visible;pointer-events:none;left:-13px;top:-13px;width:calc(100% + 26px);height:calc(100% + 26px)\"><path d=\"M58 3.7C68.7 3.8 79.3 4.1 90 3.9C100.6 3.7 111.1 2.8 121.7 2.5C132.7 2.2 143.7 2.2 154.8 2.3C165.5 2.4 176.2 3.3 186.9 3.2C198 3.1 209 2 220.1 1.7C230.5 1.4 240.9 1.3 251.3 1.6C254.5 1.6 257.8 1.7 260.8 2.8C263.3 3.8 265.4 5.8 267.1 7.8C269.1 10.2 270.7 12.9 271.8 15.8C272.8 18.3 273.3 21.1 273.5 23.9C274.2 37.8 274.3 51.7 274.4 65.6C274.4 79.4 273.9 93.2 273.9 107C273.8 120.7 274.2 134.5 274.1 148.3C274.1 161.8 273.6 175.3 273.6 188.8C273.6 202.9 274 216.9 274.1 231C274.2 244.5 274.3 258 274.2 271.5C274.1 285.1 273.7 298.7 273.6 312.4C273.5 326.5 273.7 340.7 273.5 354.8C273.5 357.5 274 360.4 273 362.9C271.9 365.6 269.8 367.9 267.6 369.9C265.4 371.8 262.7 373.3 259.9 374.4C257.2 375.4 254.3 375.8 251.4 375.9C238.8 376.1 226.2 375.4 213.6 375.4C201.3 375.3 189 375.2 176.7 375.3C164 375.5 151.2 376.2 138.5 376.3C125.4 376.4 112.4 375.9 99.3 376C87.2 376.1 75 376.7 62.8 376.8C49.9 376.9 37 377.2 24.1 376.4C21.3 376.3 18.7 375.2 16.1 374.1C13.4 372.9 10.7 371.7 8.5 369.7C6.4 367.8 4.6 365.4 3.4 362.8C2.3 360.2 2 357.2 1.9 354.4C1.3 340.5 1.4 326.6 1.3 312.7C1.2 299 1 285.4 1.3 271.7C1.5 257.9 2.5 244.1 2.6 230.3C2.7 216.6 2.3 202.9 2.1 189.2C1.9 175.3 1.6 161.4 1.6 147.6C1.6 134 2.1 120.3 2.1 106.7C2.2 92.9 1.9 79.1 1.8 65.2C1.7 51.5 1.2 37.8 1.7 24.1C1.8 21.1 2.6 18.2 3.9 15.5C5 13 6.8 10.8 8.7 9C10.8 7.1 13.2 5.5 15.8 4.4C18.3 3.3 21 3 23.7 2.7C38.3 1.1 53 -0 67.7 -1.1C79.1 -1.9 90.5 -2.4 101.9 -3.1\" stroke-width=\"2.8\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 276 378\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 2200; position:absolute;overflow:visible;pointer-events:none;left:-13px;top:-13px;width:calc(100% + 26px);height:calc(100% + 26px)\"><path d=\"M57.9 4.4C68.6 4 79.3 3.2 90 3.1C100.6 2.9 111.3 3.7 121.9 3.5C132.9 3.4 144 2.2 155.1 2.1C165.6 2.1 176 3.2 186.5 3.2C197.3 3.3 208.1 2.7 218.9 2.6C229.9 2.4 240.8 1.9 251.7 2.2C254.8 2.3 258 2.6 260.8 3.7C263.3 4.7 265.6 6.3 267.4 8.2C269.6 10.4 271.4 13.1 272.6 16C273.6 18.5 273.8 21.3 273.9 23.9C274.3 37.6 274.1 51.2 274.1 64.9C274 78.8 273.6 92.7 273.5 106.6C273.4 120.4 273.2 134.1 273.4 147.9C273.5 161.8 274.4 175.7 274.5 189.5C274.5 203.1 273.6 216.6 273.6 230.1C273.6 243.8 274.5 257.5 274.7 271.3C274.9 284.9 274.8 298.6 274.8 312.3C274.8 325.9 275.1 339.6 274.6 353.3C274.4 356.5 273.9 359.8 272.7 362.7C271.6 365.4 269.6 367.7 267.6 369.8C265.7 371.9 263.6 374.2 260.9 375.2C258 376.3 254.6 376 251.5 376C238.7 376.2 226 375.9 213.3 375.8C200.6 375.7 188 375.5 175.4 375.4C163 375.4 150.6 375.4 138.2 375.3C125.3 375.3 112.4 375.2 99.4 375.2C87.1 375.2 74.8 375.4 62.5 375.6C49.4 375.8 36.4 376.5 23.3 376.2C20.9 376.1 18.4 375.6 16.1 374.6C13.3 373.4 10.6 371.8 8.5 369.6C6.5 367.5 5 364.7 4 361.9C3 359.5 2.6 356.9 2.6 354.3C2.2 340.7 2.6 327 2.6 313.4C2.6 299.4 2.6 285.5 2.6 271.5C2.5 257.9 2.1 244.3 2 230.6C2 216.5 2 202.4 2.1 188.2C2.2 174.6 2.7 160.9 2.7 147.3C2.6 133.6 2.2 120 2 106.4C1.8 92.7 1.3 79.1 1.3 65.4C1.4 51.8 1.5 38.1 2.1 24.5C2.3 21.4 2.6 18.3 3.8 15.4C4.8 13 6.6 11 8.5 9.2C10.7 7.2 13.3 5.4 16 4.2C18.2 3.1 20.7 2.6 23.2 2.3C38 0.7 52.9 -0.4 67.8 -1.4C78.9 -2.2 90 -2.4 101.1 -2.8\" stroke-width=\"2.8\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 276 378\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 2200; position:absolute;overflow:visible;pointer-events:none;left:-13px;top:-13px;width:calc(100% + 26px);height:calc(100% + 26px)\"><path d=\"M57.8 3.6C68.6 3.8 79.4 4.2 90.1 4.2C100.7 4.2 111.3 3.9 121.8 3.6C132.7 3.3 143.5 2.5 154.3 2.4C165.2 2.3 176 3 186.8 3C197.5 3 208.3 2.8 219 2.6C229.9 2.3 240.8 1.2 251.8 1.5C254.6 1.5 257.5 2.2 260.1 3.4C262.9 4.8 265.2 7 267.5 9.1C269.6 11 271.9 12.8 273.1 15.3C274.4 18 274.7 21.2 274.8 24.2C275.2 38 274.9 51.9 274.7 65.8C274.6 79.2 274 92.6 274 106.1C274 120.3 274.7 134.4 274.7 148.6C274.7 161.8 274.2 175.1 274.2 188.4C274.2 202.5 274.5 216.6 274.5 230.7C274.6 244.5 274.6 258.4 274.6 272.3C274.7 285.9 274.9 299.5 274.8 313.1C274.6 326.8 274.5 340.4 273.8 354.1C273.7 357 273.4 359.9 272.4 362.7C271.4 365.4 269.8 368 267.8 370.1C265.7 372.1 262.9 373.4 260.3 374.5C257.9 375.6 255.3 376.4 252.8 376.5C240.1 377 227.4 376.4 214.7 376.3C201.6 376.2 188.5 376 175.4 375.9C162.8 375.8 150.2 375.7 137.7 375.6C124.9 375.5 112.2 375.2 99.4 375.4C86.9 375.5 74.4 376.2 62 376.5C49.5 376.7 37 377.5 24.6 376.8C21.5 376.6 18.7 374.9 15.9 373.6C13.1 372.3 10.1 371 7.9 368.8C6.1 367 5.1 364.4 4.2 361.9C3.2 359.4 2.5 356.7 2.4 353.9C1.8 340.4 2.2 326.9 2.1 313.3C2.1 299.2 2.2 285 2.3 270.8C2.3 257.2 2.1 243.6 2.2 230C2.3 216.2 2.9 202.4 2.8 188.6C2.7 175.2 1.7 161.8 1.6 148.4C1.4 134.2 1.7 120 1.9 105.8C2 92.5 2.5 79.2 2.5 65.9C2.5 51.8 1.5 37.6 2 23.5C2.1 20.7 3.2 18.1 4.2 15.5C5.2 12.8 6 9.8 8 7.7C10.3 5.5 13.4 4.3 16.4 3.2C18.6 2.3 21 1.9 23.4 1.8C38.4 0.8 53.5 0.7 68.6 -0.1C79.3 -0.6 90.1 -1.4 100.9 -2.1\" stroke-width=\"2.8\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>"], "ringThumb": ["<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 60 79\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 320; position:absolute;overflow:visible;pointer-events:none;left:-7px;top:-7px;width:calc(100% + 14px);height:calc(100% + 14px)\"><path d=\"M14 2.7C19.6 2.7 25.3 2.7 30.9 2.6C36.3 2.6 41.7 2.3 47.1 2.4C48.3 2.4 49.6 2.7 50.8 3.1C52.1 3.5 53.5 4 54.5 5C55.7 6.1 56.4 7.6 57 9.1C57.7 10.4 58.4 11.7 58.4 13.2C58.6 21.8 57.9 30.5 57.8 39.2C57.7 48 58 56.9 57.8 65.7C57.8 67.2 57.8 68.8 57.2 70.1C56.6 71.5 55.4 72.4 54.4 73.5C53.5 74.5 52.7 75.8 51.5 76.4C50 77.1 48.3 77.3 46.6 77.3C41.1 77.5 35.5 76.9 30 76.9C24.4 76.9 18.8 77.4 13.3 77.2C11.7 77.1 10.2 76.6 8.8 76.1C7.5 75.6 6.2 75.1 5.3 74.1C4.2 72.9 3.7 71.2 3 69.7C2.4 68.5 1.6 67.2 1.6 65.9C1.2 57.2 1.7 48.5 1.8 39.8C1.9 30.7 1.8 21.7 2.1 12.7C2.1 11.4 2.3 10.1 2.7 8.9C3.3 7.5 4.1 6.1 5.2 5C6.3 3.9 7.6 3.1 9.1 2.6C10.4 2.1 12 2.3 13.4 1.9C14.5 1.6 15.4 0.9 16.4 0.7C18.7 0.2 21.1 0.2 23.5 -0\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 60 79\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 320; position:absolute;overflow:visible;pointer-events:none;left:-7px;top:-7px;width:calc(100% + 14px);height:calc(100% + 14px)\"><path d=\"M13.6 3.1C19.2 3 24.8 3 30.4 2.9C36 2.7 41.5 2.1 47.1 2C48.6 2 50.1 2.1 51.5 2.6C52.9 3.1 54.1 4 55.1 5.2C56.1 6.3 56.8 7.8 57.4 9.3C57.8 10.5 58.2 11.8 58.3 13.1C58.5 21.7 58.3 30.4 58.3 39.1C58.2 48.2 58.2 57.2 57.9 66.3C57.9 67.6 58 68.9 57.4 70.1C56.8 71.5 55.7 72.6 54.5 73.6C53.5 74.6 52.3 75.2 51.1 75.9C49.9 76.4 48.7 77.1 47.4 77.1C41.6 77.4 35.8 76.7 30 76.7C24.3 76.7 18.6 77.1 12.8 76.9C11.4 76.9 9.9 76.6 8.6 76.1C7.3 75.6 6 75 5.1 74C4.1 72.8 3.8 71.1 3.2 69.7C2.7 68.6 1.7 67.5 1.7 66.3C1.2 57.3 1.5 48.3 1.6 39.3C1.6 30.5 1.8 21.8 2.1 13C2.1 11.7 2.1 10.3 2.5 9.1C3.2 7.5 4.2 6 5.4 4.8C6.4 3.8 7.7 3.2 9.1 2.7C10.3 2.2 11.7 2.4 13 2.1C14.2 1.7 15.3 1 16.5 0.7C18.8 0.1 21.1 -0.2 23.3 -0.7\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 60 79\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 320; position:absolute;overflow:visible;pointer-events:none;left:-7px;top:-7px;width:calc(100% + 14px);height:calc(100% + 14px)\"><path d=\"M14 3.1C19.4 3 24.9 3 30.3 2.9C36 2.7 41.6 2.2 47.2 2.2C48.5 2.2 49.9 2.6 51.1 3.1C52.5 3.7 53.9 4.3 55 5.3C55.9 6.2 56.3 7.6 56.8 8.8C57.5 10.2 58.4 11.6 58.4 13.1C58.7 21.9 58 30.8 57.9 39.6C57.8 48.4 57.8 57.1 57.7 65.8C57.7 67.3 57.9 68.8 57.5 70.1C56.9 71.7 55.9 73.1 54.7 74.2C53.7 75.1 52.4 75.7 51.1 76.2C49.7 76.7 48.2 77 46.6 77.1C41.1 77.3 35.5 76.8 30 76.8C24.5 76.8 18.9 77.2 13.4 77.1C11.9 77.1 10.3 77 8.9 76.5C7.5 76 6.1 75.3 5.1 74.2C4.1 73 3.6 71.5 3 70C2.5 68.9 2 67.7 2 66.4C1.7 57.3 2 48.2 2.1 39.1C2.2 30.3 2.2 21.6 2.3 12.9C2.3 11.6 2.2 10.1 2.6 8.9C3.1 7.5 3.9 6.3 5 5.4C6.1 4.3 7.5 3.4 9 2.8C10.2 2.2 11.7 2.2 13 1.9C14.2 1.5 15.3 1 16.6 0.7C18.8 0.2 21 0 23.2 -0.3\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 60 79\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 320; position:absolute;overflow:visible;pointer-events:none;left:-7px;top:-7px;width:calc(100% + 14px);height:calc(100% + 14px)\"><path d=\"M13.6 2.6C19.2 2.5 24.8 2.3 30.4 2.1C36.1 2 41.7 1.4 47.4 1.6C48.7 1.6 49.9 2.1 51.2 2.6C52.5 3.2 54 3.8 55.1 4.9C56.1 5.9 56.6 7.4 57.1 8.7C57.5 10 57.7 11.3 57.8 12.6C58 21.4 57.9 30.3 57.9 39.1C58 48 58.3 56.8 58.1 65.6C58 67.1 57.6 68.6 57 70.1C56.6 71.3 56 72.5 55.1 73.4C53.9 74.7 52.4 75.7 50.8 76.5C49.5 77.1 48 77.3 46.6 77.4C41.1 77.5 35.6 76.8 30.1 76.8C24.5 76.8 18.9 77.3 13.3 77.2C11.8 77.2 10.2 77 8.7 76.5C7.3 75.9 6 75 5 73.9C4 72.9 3.3 71.7 2.8 70.4C2.3 69 1.9 67.4 1.8 65.9C1.7 57.1 2.2 48.3 2.2 39.5C2.3 30.7 2 21.9 2.2 13.1C2.2 11.8 2.5 10.5 3 9.2C3.5 7.8 4.2 6.5 5.2 5.4C6.2 4.2 7.4 3 8.8 2.4C10.1 1.8 11.8 2 13.2 1.7C14.4 1.5 15.5 1 16.7 0.8C19 0.2 21.4 -0.2 23.7 -0.7\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 60 79\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 320; position:absolute;overflow:visible;pointer-events:none;left:-7px;top:-7px;width:calc(100% + 14px);height:calc(100% + 14px)\"><path d=\"M14.4 3C19.7 3 24.9 3 30.2 2.9C35.8 2.8 41.3 2.4 46.9 2.3C48.2 2.2 49.5 2 50.7 2.5C52.4 3.2 54 4.2 55.2 5.5C56.1 6.4 56.3 7.7 56.8 8.9C57.2 10.1 57.9 11.4 57.9 12.8C58.2 21.6 57.7 30.5 57.6 39.3C57.6 48.1 57.7 56.9 57.7 65.7C57.7 67.1 58 68.7 57.5 70C57 71.5 55.7 72.6 54.6 73.7C53.4 74.8 52.2 75.9 50.8 76.6C49.6 77.1 48.3 77.1 47 77.1C41.5 77.2 36 76.7 30.4 76.7C24.6 76.6 18.9 77.1 13.1 77C11.7 77 10.3 76.8 9.1 76.3C7.6 75.6 6.4 74.6 5.2 73.4C4.2 72.6 3.3 71.6 2.8 70.4C2.3 69 2.4 67.4 2.4 66C2.2 57.2 2.1 48.5 2 39.8C1.9 30.8 1.7 21.9 2 12.9C2 11.6 2.5 10.4 3 9.2C3.6 7.9 4.5 6.7 5.5 5.6C6.4 4.6 7.3 3.4 8.6 2.8C9.8 2.3 11.3 2.8 12.6 2.4C13.9 2 14.8 0.8 16.2 0.4C18.6 -0.2 21.2 -0.1 23.8 -0.4\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 60 79\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 320; position:absolute;overflow:visible;pointer-events:none;left:-7px;top:-7px;width:calc(100% + 14px);height:calc(100% + 14px)\"><path d=\"M14.4 2.8C19.8 2.6 25.3 2.5 30.8 2.3C36.3 2.2 41.7 1.7 47.2 1.9C48.6 1.9 50 2.3 51.2 2.9C52.4 3.5 53.4 4.4 54.3 5.4C55.3 6.5 56.2 7.6 56.9 8.9C57.6 10.2 58.2 11.6 58.3 13.1C58.7 21.8 58.3 30.6 58.2 39.3C58.2 48.1 58.3 56.9 58 65.7C57.9 67.1 57.7 68.5 57.2 69.8C56.7 71.1 56.1 72.5 55.2 73.6C54.1 74.7 52.7 75.6 51.2 76.2C49.9 76.8 48.4 77.3 46.9 77.4C41.3 77.6 35.7 77.4 30.1 77.2C24.3 77.1 18.5 76.9 12.7 76.7C11.3 76.6 9.8 77 8.5 76.5C7.1 75.9 6.3 74.5 5.3 73.4C4.4 72.4 3.3 71.4 2.8 70.1C2.2 68.9 2 67.5 2 66.1C1.9 57.2 2.4 48.3 2.4 39.4C2.4 30.7 1.9 22 2.1 13.2C2.2 11.7 2.5 10.2 3.1 8.8C3.6 7.6 4.3 6.4 5.3 5.4C6.3 4.4 7.7 3.7 9 3C10.3 2.4 11.7 2.2 13.1 1.8C14.2 1.4 15.3 0.7 16.5 0.4C18.9 -0.1 21.3 -0.2 23.8 -0.4\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>"], "ringPill": ["<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 100 46\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 420; position:absolute;overflow:visible;pointer-events:none;left:-0px;top:-0px;width:calc(100% + 0px);height:calc(100% + 0px)\"><path d=\"M30.3 4.3C37.1 3.4 43.8 1.9 50.7 1.8C57.7 1.8 64.8 2.4 71.7 4C77.3 5.3 82.8 7.5 87.7 10.5C91.3 12.6 94.9 15.3 96.8 18.9C98.3 21.6 98.5 25.4 97 28C94.9 31.7 90.9 34.1 87.2 36C81.9 38.7 76.1 40.5 70.3 41.8C63.4 43.2 56.4 44 49.4 44C42.4 44 35.5 43.4 28.7 41.9C22.9 40.6 17.2 38.3 11.9 35.4C8.3 33.5 4.3 31.2 2.6 27.5C1.2 24.6 1.8 20.5 3.5 17.7C5.5 14.1 9.2 11.6 12.9 9.7C18.2 6.9 24.1 4.9 30 3.9C36.9 2.8 44 2.9 51 3.4C57.6 3.8 64.1 5.4 70.7 6.5\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 100 46\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 420; position:absolute;overflow:visible;pointer-events:none;left:-0px;top:-0px;width:calc(100% + 0px);height:calc(100% + 0px)\"><path d=\"M30.2 4.2C37.3 3.5 44.3 2 51.3 2.1C58.1 2.2 64.8 3.2 71.4 4.7C77.3 6 83.2 7.4 88.5 10.3C92 12.2 95.3 15.1 97 18.8C98.3 21.7 98.1 25.6 96.5 28.3C94.5 32 90.8 34.6 87.1 36.6C81.8 39.3 75.9 41 70 42.1C63 43.5 55.9 43.8 48.7 43.8C41.8 43.8 34.8 43.5 28 42.1C22.3 40.8 16.7 38.7 11.6 35.7C8.1 33.6 4.6 30.9 2.9 27.2C1.6 24.5 1.7 20.8 3.2 18.1C5.3 14.5 9 11.7 12.8 9.8C18.3 6.9 24.4 5.2 30.5 4.1C37.1 2.8 43.9 2.4 50.7 2.7C57.7 3.1 64.5 5 71.4 6.1\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 100 46\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 420; position:absolute;overflow:visible;pointer-events:none;left:-0px;top:-0px;width:calc(100% + 0px);height:calc(100% + 0px)\"><path d=\"M30.5 3.8C37.2 3.3 43.9 2.3 50.6 2.4C57.8 2.5 65 2.9 71.9 4.4C77.7 5.6 83.4 7.4 88.5 10.3C91.9 12.4 94.9 15.4 96.6 19C97.9 21.8 98.2 25.6 96.7 28.4C94.6 32.2 90.6 34.9 86.7 36.8C81.6 39.5 75.8 40.9 70.2 41.9C63.2 43.2 56.1 43.6 49.1 43.6C42.1 43.6 35 43.4 28.2 42C22.4 40.7 16.8 38.6 11.7 35.6C8.4 33.7 5 31.1 3.4 27.6C2 24.7 2 20.7 3.6 17.9C5.6 14.2 9.7 12 13.4 10C18.5 7.2 23.9 4.7 29.7 3.6C36.5 2.2 43.6 2.4 50.5 2.8C57.5 3.2 64.2 4.9 71.1 6\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 100 46\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 420; position:absolute;overflow:visible;pointer-events:none;left:-0px;top:-0px;width:calc(100% + 0px);height:calc(100% + 0px)\"><path d=\"M30.5 3.5C37.2 3.1 44 2.2 50.7 2.3C57.9 2.5 65.1 2.8 72 4.3C77.7 5.6 83.2 7.6 88.2 10.5C91.8 12.6 95.6 15.3 97.4 19.1C98.8 21.8 98.4 25.5 96.9 28.1C94.6 31.8 90.6 34.5 86.8 36.6C81.7 39.3 76 41.2 70.3 42.3C63.5 43.8 56.4 44.3 49.4 44.3C42.3 44.2 35.2 43.4 28.3 41.9C22.6 40.6 17 38.8 12 35.9C8.3 33.8 4.7 30.8 2.8 27C1.5 24.4 1.8 20.8 3.3 18.2C5.4 14.5 9.1 11.5 12.9 9.5C18.3 6.6 24.4 4.8 30.5 3.8C37.2 2.7 44.2 2.8 51.1 3.2C57.7 3.6 64.3 5.2 70.8 6.2\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "<svg aria-hidden=\"true\" class=\"xm-ring\" viewBox=\"0 0 100 46\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 420; position:absolute;overflow:visible;pointer-events:none;left:-0px;top:-0px;width:calc(100% + 0px);height:calc(100% + 0px)\"><path d=\"M29.8 4.3C36.8 3.6 43.8 2.4 50.8 2.3C57.8 2.2 64.8 2.3 71.6 3.8C77.4 5.1 83 7.5 88.1 10.5C91.6 12.6 95.1 15.2 96.9 18.9C98.2 21.5 98.1 25.1 96.7 27.7C94.6 31.4 91 34.4 87.2 36.4C81.9 39.1 76 40.5 70.3 41.7C63.3 43.1 56.1 44 49 44C42.1 44 35.2 43.2 28.5 41.7C22.8 40.4 17.1 38.4 12 35.6C8.4 33.6 4.6 31.1 2.8 27.5C1.4 24.7 1.8 20.9 3.3 18.1C5.3 14.4 9 11.7 12.7 9.6C18.1 6.7 24 4.5 30 3.5C36.9 2.3 44 2.9 50.9 3.3C57.8 3.7 64.6 4.9 71.4 5.7\" stroke-width=\"2.2\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>"], "frame": "<svg aria-hidden=\"true\" viewBox=\"0 0 322 112\" preserveAspectRatio=\"none\" fill=\"none\" stroke=\"#1D1D1F\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"--len: 900; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none\"><path d=\"M66.1 2.6C77.5 2.3 88.8 1.9 100.2 1.8C112 1.7 123.8 1.9 135.6 1.9C146.9 2 158.3 1.9 169.7 2C181.3 2 192.9 2 204.6 2C216.1 2 227.7 1.9 239.3 1.8C250.9 1.7 262.4 1.4 274 1.4C285.5 1.4 297 1.5 308.5 1.8C310.1 1.8 311.7 1.8 313.2 2.4C314.6 3.1 315.7 4.2 316.7 5.3C317.8 6.5 318.7 7.8 319.3 9.2C319.9 10.6 320.2 12 320.2 13.5C320.7 27.7 320.7 41.8 320.6 56C320.6 70.1 320.5 84.2 320.1 98.3C320.1 99.8 320.1 101.4 319.6 102.8C319 104.3 317.8 105.5 316.7 106.7C315.7 107.8 314.6 109.1 313.2 109.7C311.7 110.3 310 110.1 308.5 110.2C294.5 110.5 280.5 110.8 266.5 110.9C252.5 110.9 238.4 110.5 224.4 110.5C210.3 110.4 196.3 110.6 182.2 110.6C168 110.6 153.9 110.6 139.7 110.5C125.7 110.5 111.8 110.3 97.9 110.3C83.7 110.2 69.6 110.4 55.5 110.4C41.5 110.4 27.4 110.5 13.4 110.4C12 110.3 10.6 110.4 9.3 109.9C7.7 109.2 6.3 108 5 106.7C4 105.8 3.3 104.5 2.7 103.2C2 101.8 1.2 100.3 1.2 98.7C0.7 84.6 1.1 70.4 1.1 56.3C1.2 42.1 1.2 28 1.6 13.8C1.6 12.1 1.8 10.3 2.5 8.7C3 7.4 4 6.3 5 5.3C6.2 4.2 7.5 3.1 8.9 2.5C10.3 1.8 11.9 1.7 13.4 1.6C35.1 0.9 56.9 0.4 78.7 0.1C91.5 -0.2 104.3 -0.1 117.1 -0.1\" stroke-width=\"1.7\" vector-effect=\"non-scaling-stroke\"><\/path><\/svg>", "under": ["<svg aria-hidden=\"true\" preserveAspectRatio=\"none\" viewBox=\"0 0 300 8\" style=\"position: absolute; left: 0; bottom: 0; width: 100%; height: 8px; pointer-events: none\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 4C15.5 3.8 50.9 2.8 80.1 2.9C109.2 3 132.6 4.5 170.3 4.7C208.1 4.8 275.8 4 298 3.9\" stroke=\"#1D1D1F\" stroke-width=\"1.8\" fill=\"none\"/><\/svg>", "<svg aria-hidden=\"true\" preserveAspectRatio=\"none\" viewBox=\"0 0 300 8\" style=\"position: absolute; left: 0; bottom: 0; width: 100%; height: 8px; pointer-events: none\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M1.6 4C15.2 3.9 50.8 3.2 80 3.5C109.2 3.7 132.5 5.3 170.3 5.3C208.1 5.3 276 3.6 298.2 3.3\" stroke=\"#1D1D1F\" stroke-width=\"1.8\" fill=\"none\"/><\/svg>", "<svg aria-hidden=\"true\" preserveAspectRatio=\"none\" viewBox=\"0 0 300 8\" style=\"position: absolute; left: 0; bottom: 0; width: 100%; height: 8px; pointer-events: none\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 4.4C15.4 4.1 50.5 2.7 79.6 2.9C108.6 3 131.7 5.1 169.5 5.1C207.4 5.2 275.5 3.7 297.7 3.4\" stroke=\"#1D1D1F\" stroke-width=\"1.8\" fill=\"none\"/><\/svg>", "<svg aria-hidden=\"true\" preserveAspectRatio=\"none\" viewBox=\"0 0 300 8\" style=\"position: absolute; left: 0; bottom: 0; width: 100%; height: 8px; pointer-events: none\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2.2 4.4C15.6 4.1 50.4 2.4 79.5 2.5C108.7 2.6 132.7 4.6 170.5 4.8C208.3 5 275.6 3.8 297.7 3.6\" stroke=\"#1D1D1F\" stroke-width=\"1.8\" fill=\"none\"/><\/svg>"], "card": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" style=\"\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4.2 5.7C4.8 5.1 10.5 4.8 11.8 4.8C13.2 4.8 19.4 5 20.1 5.6C20.8 6.2 20.4 10.8 20.4 11.9C20.4 13 20.7 18.3 20 18.8C19.3 19.4 13.4 18.9 12 18.9C10.7 18.8 4.7 19.2 4 18.7C3.3 18.1 3.9 13.3 3.9 12.2C3.9 11.1 3.5 6.3 4.2 5.7Z\" stroke=\"currentColor\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M5.5 6.3C6.2 5.7 11.6 5.4 12.8 5.4C14 5.3 19.6 4.9 20.3 5.5C20.9 6.1 21.1 11.2 21.2 12.4C21.2 13.7 21.4 19.4 20.7 20C20 20.7 14.3 19.9 12.9 19.8C11.6 19.7 5.2 19.4 4.5 18.7C3.8 18.1 4.4 13.2 4.5 12.2C4.5 11.2 4.8 6.8 5.5 6.3Z\" stroke=\"currentColor\" stroke-width=\"1\" opacity=\".38\"/><path d=\"M12 16.7C10.5 16.6 8.1 13.2 7.6 11.9C7 10.5 7.9 9.1 8.7 8.9C9.4 8.7 10.9 10.8 12.1 10.8C13.3 10.8 14.9 8.7 15.6 8.9C16.4 9.2 17.1 10.8 16.4 12.2C15.8 13.5 13.5 16.8 12 16.7Z\" stroke=\"currentColor\" stroke-width=\"1.8\" fill=\"none\"/><path d=\"M13.5 16.7C12.1 16.7 9.5 14.2 8.8 13C8 11.8 8.6 9.7 9.3 9.5C10.1 9.4 11.7 11.8 12.9 11.9C14.1 12 15.7 9.7 16.4 10C17.1 10.2 17.7 12.1 17.2 13.2C16.7 14.4 15 16.8 13.5 16.7Z\" stroke=\"currentColor\" stroke-width=\"1\" opacity=\".38\"/><\/svg>"};
+
+      const XM_PAPER = 'xmas/paper.webp', XM_OUT_W = 1200;
+      const XM_KEY = 'linelux_xmas_card_v2', XM_GIFT_KEY = 'linelux_xmas_gift_v1';
+      const XM_W = 794, XM_H = 1191, XM_U = XM_W / 420;
+      const XM_TRACK = '<svg viewBox="0 0 160 8" preserveAspectRatio="none" aria-hidden="true"><path d="M2 4.6 Q 42 2.4, 82 4.4 T 158 3.9" fill="none" stroke="#1D1D1F" stroke-width="1.8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
+      const XM_IDEAS = ['สุขสันต์วันคริสต์มาส', 'ขอให้มีความสุขมากๆ', 'Merry Christmas', 'ขอบคุณที่อยู่ด้วยกันเสมอ', 'ขอให้ปีหน้ามีแต่เรื่องดีๆ'];
+      const xmasOn = () => Date.now() < XM_END;
+      const xmCard = (id) => XM_CARDS.find(c => c.id === id) || XM_CARDS[0];
+      let xmDemoFont = false;    // true only while a shelf sample is laid out with LineLux Demo; the user's own card never uses it
+      let xmView = 'pick';
+      // "ถึง" and "จาก" live only while the page is open. They are never stored, and what older versions stored is wiped.
+      const XM_PRIVATE = ['to', 'from', 'wm'];
+      const xmDraft = (() => {
+        try { ['linelux_xmas_card_v1', 'linelux_xmas_paid_v1', 'linelux_xmas_offer_v1'].forEach(k => localStorage.removeItem(k)); } catch (_) {}
+        // wm (the foot line) is never remembered: it is back on every time the app opens
+        const d = { card: XM_CARDS[0].id, to: '', from: '', msg: 'สุขสันต์วันคริสต์มาส', fmt: 'pdf', wm: true, rough: 50, gap: 0, seed: 0 };
+        try { const s = JSON.parse(localStorage.getItem(XM_KEY) || 'null'); if (s) for (const k of Object.keys(d)) if (!XM_PRIVATE.includes(k) && typeof s[k] === typeof d[k]) d[k] = s[k]; } catch (e) { noteErr(e, 'xmas-draft'); }
+        return d;
+      })();
+      let xmSaveTimer = null, xmDraftOwner = null;
+      // another account on the same device starts with an empty card
+      function xmOwnDraft() {
+        const id = currentUser ? currentUser.id : null;
+        if (xmDraftOwner && id && xmDraftOwner !== id) { xmDraft.to = xmDraft.from = ''; xmDraft.msg = XM_IDEAS[0]; xmStore(); }
+        if (id) xmDraftOwner = id;
+      }
+      const xmStore = () => { clearTimeout(xmSaveTimer); xmSaveTimer = setTimeout(() => { try { localStorage.setItem(XM_KEY, JSON.stringify(xmDraft, (k, v) => XM_PRIVATE.includes(k) ? undefined : v)); } catch (_) {} }, 300); };
+
+      // ---- countdown ----
+      function xmLeft() {
+        const s = Math.max(0, Math.floor((XM_END - Date.now()) / 1000));
+        return { s, d: Math.floor(s / 86400), h: Math.floor(s / 3600) % 24, m: Math.floor(s / 60) % 60, sec: s % 60 };
+      }
+      function xmCdText() {
+        const t = xmLeft();
+        return bt(`เหลือ ${t.d ? t.d + ' วัน ' : ''}${t.h} ชม. ${t.m} นาที`, `${t.d ? t.d + 'd ' : ''}${t.h}h ${t.m}m left`);
+      }
+      const xmCdLine = () => `<span class="xm-cdline">${xmDeco('ball', 'width:22px;height:auto')}<span data-xm-cd="line">${xmCdText()}</span></span>`;
+      // Countdown inside the drawn cloud (used on the card page)
+      function xmCdCloud() {
+        const t = xmLeft(), two = (n) => String(n).padStart(2, '0');
+        const v = [['d', String(t.d), 'วัน', 'days'], ['h', two(t.h), 'ชม.', 'hrs'], ['m', two(t.m), 'นาที', 'min'], ['sec', two(t.sec), 'วิ', 'sec']];
+        return `<div class="xm-cd4" role="timer" aria-label="${xmCdText()}">${v.map(x => `<div><b data-xm-cd="${x[0]}">${x[1]}</b>${bt(x[2], x[3])}</div>`).join('')}</div>`;
+      }
+      let xmWasOn = xmasOn();
+      setInterval(() => {
+        if (document.hidden) return;
+        if (xmWasOn && !xmasOn()) { xmWasOn = false; const h = document.getElementById('xmHat'); if (h) h.remove(); renderAll(); return; }
+        const t = xmLeft();
+        document.querySelectorAll('[data-xm-cd]').forEach(el => {
+          const k = el.getAttribute('data-xm-cd');
+          const v = k === 'line' ? xmCdText() : (k === 'd' ? String(t.d) : String(t[k]).padStart(2, '0'));
+          if (el.textContent !== v) el.textContent = v;
+        });
+      }, 1000);
+
+      // ---- artwork ----
+      const xmSrcCache = {};
+      const xmSrc = (c) => c.img || xmSrcCache[c.id] || (xmSrcCache[c.id] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(c.svg));
+      const xmImg = (c, alt = '') => `<img class="xm-img" src="${c.thumb || xmSrc(c)}" alt="${escHtml(alt)}" draggable="false">`;
+      // the artist's string of lights: the wire stays, two groups of bulbs take turns glowing
+      const xmLights = () => `<div class="xm-str" aria-hidden="true">${['wire', 'bulbs-a', 'bulbs-b'].map((n, i) => `<img src="xmas/${n}.webp" alt="" draggable="false"${i ? ` class="xm-tw xm-tw${i * 2 - 1}"` : ''}>`).join('')}</div>`;
+      const xmDeco = (n, css) => `<img src="xmas/${n}.webp" alt="" draggable="false" style="pointer-events:none;${css}">`;
+      const xmImgLoads = {}, xmArtCv = new Map(), xmPaperMaps = new Map();
+      function xmLoadImg(src) {
+        return xmImgLoads[src] || (xmImgLoads[src] = new Promise((res, rej) => {
+          const im = new Image();
+          im.onload = () => res(im);
+          im.onerror = () => { delete xmImgLoads[src]; rej(new Error('card_art')); };
+          im.src = src;
+        }));
+      }
+      const xmHeightFor = (w) => Math.round(w * XM_H / XM_W);
+      // Cover: fills the 2:3 card, never stretches the picture
+      function xmDrawCover(im, w) {
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = xmHeightFor(w);
+        const x = cv.getContext('2d', { willReadFrequently: true });
+        x.fillStyle = '#FFFFFF'; x.fillRect(0, 0, cv.width, cv.height);
+        x.imageSmoothingQuality = 'high';
+        const iw = im.naturalWidth || 420, ih = im.naturalHeight || 594, k = Math.max(cv.width / iw, cv.height / ih);
+        x.drawImage(im, (cv.width - iw * k) / 2, (cv.height - ih * k) / 2, iw * k, ih * k);
+        return { cv, x };
+      }
+      // The artist's paper as numbers: 255 = flat, lower = in the shade of a fibre
+      async function xmPaper(w) {
+        if (xmPaperMaps.has(w)) return xmPaperMaps.get(w);
+        const { cv, x } = xmDrawCover(await xmLoadImg(XM_PAPER), w), d = x.getImageData(0, 0, cv.width, cv.height).data, t = new Uint8Array(cv.width * cv.height);
+        for (let i = 0; i < t.length; i++) t[i] = d[i * 4];
+        if (xmPaperMaps.size > 2) xmPaperMaps.delete(xmPaperMaps.keys().next().value);
+        xmPaperMaps.set(w, t);
+        return t;
+      }
+      async function xmArtCanvas(c, w) {
+        const key = c.id + ':' + w;
+        if (xmArtCv.has(key)) return xmArtCv.get(key);
+        const [im, t] = await Promise.all([xmLoadImg(xmSrc(c)), xmPaper(w)]);
+        const { cv, x } = xmDrawCover(im, w);
+        if (!c.img) {   // built-in drawing: lay it on the same paper
+          const img = x.getImageData(0, 0, cv.width, cv.height), d = img.data;
+          for (let i = 0, p = 0; i < t.length; i++, p += 4) { const s = t[i] - 253; d[p] += s; d[p + 1] += s; d[p + 2] += s; }
+          x.putImageData(img, 0, 0);
+        }
+        const big = [...xmArtCv.keys()].filter(k => Number(k.split(':')[1]) > 700);
+        if (w > 700 && big.length > 2) xmArtCv.delete(big[0]);   // iPad: keep few big canvases alive
+        xmArtCv.set(key, cv);
+        return cv;
+      }
+
+      // ---- ink on paper ----
+      // The fibres push the edge of the line around, thin the ink out where the paper dips, and shade it like the drawing.
+      function xmBlur(a, w, h, rad) {
+        const b = new Float32Array(a.length), o = new Float32Array(a.length), n = 2 * rad + 1;
+        for (let y = 0; y < h; y++) { let s = 0; const q = y * w; for (let x = -rad; x < w; x++) { if (x + rad < w) s += a[q + x + rad]; if (x - rad - 1 >= 0) s -= a[q + x - rad - 1]; if (x >= 0) b[q + x] = s / n; } }
+        for (let x = 0; x < w; x++) { let s = 0; for (let y = -rad; y < h; y++) { if (y + rad < h) s += b[(y + rad) * w + x]; if (y - rad - 1 >= 0) s -= b[(y - rad - 1) * w + x]; if (y >= 0) o[y * w + x] = s / n; } }
+        return o;
+      }
+      const xmInkCv = document.createElement('canvas');
+      function xmInkOnPaper(out, art, paper, lay, items) {
+        const W = art.width, H = art.height, k = W / XM_OUT_W;
+        if (out.width !== W || out.height !== H) { out.width = W; out.height = H; }
+        const ctx = out.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(art, 0, 0);
+        const wm = items.find(it => it.type === 'wm');
+        if (wm) items = items.filter(it => it !== wm);
+        if (items.length) xmInkPixels(ctx, W, H, k, paper, lay, items);
+        if (wm) xmDrawWm(ctx, W, H, wm);
+      }
+      function xmInkPixels(ctx, W, H, k, paper, lay, items) {
+        xmPaintInk(xmInkCv, lay, items, W / XM_W);
+        let y0 = H, y1 = 0;
+        for (const it of items) { const r = lay.fs * it.scaleFactor * 1.7 * W / XM_W, y = it.baselineY * W / XM_W; y0 = Math.min(y0, y - r); y1 = Math.max(y1, y + r * 0.6); }
+        y0 = Math.max(0, Math.floor(y0)); y1 = Math.min(H, Math.ceil(y1));
+        const h = y1 - y0; if (h < 4) return;
+        const src = xmInkCv.getContext('2d').getImageData(0, y0, W, h).data, dst = ctx.getImageData(0, y0, W, h), d = dst.data;
+        const a = new Float32Array(W * h);
+        for (let i = 0; i < a.length; i++) a[i] = src[i * 4 + 3] / 255;
+        const soft = xmBlur(a, W, h, 1), pool = xmBlur(a, W, h, Math.max(2, Math.round(4 * k)));
+        const T = (i) => paper[y0 * W + i];
+        const R = lay.rough, push = 0.16 * k * R, lim = R > 1.3 ? 3 : 2;   // 0 = smooth, 1 = like the drawing, 2 = dry and scratchy
+        const thin = 0.965 - Math.max(0, R - 1) * 0.03, dip = 0.965 - 0.125 * R - Math.max(0, R - 1) * 0.1, edge = 0.055 * R + Math.max(0, R - 1) * 0.035, grain = 0.9 + 1.2 * R;
+        for (let y = 4; y < h - 4; y++) for (let x = 4; x < W - 4; x++) {
+          const i = y * W + x;
+          if (pool[i] <= 0.002) continue;
+          const t = T(i), g = Math.max(-2.6, Math.min(2.2, (t - 241) / 6.5));
+          let sx = Math.round((T(i + 1) - T(i - 1)) * push), sy = Math.round((T(i + W) - T(i - W)) * push);
+          sx = sx > lim ? lim : sx < -lim ? -lim : sx; sy = sy > lim ? lim : sy < -lim ? -lim : sy;
+          const j = i + sx + sy * W;
+          let m = (soft[j] - 0.43 + g * edge) * 2.4 + 0.36;
+          const p = i * 4, dent = (soft[i - W - 1] - soft[i]) * 7;   // the nib leaves a faint groove
+          if (m <= 0) { if (dent > 0.4) { d[p] += dent; d[p + 1] += dent; d[p + 2] += dent; } continue; }
+          if (m > 1) m = 1;
+          m *= g < -1.1 + Math.max(0, R - 1) * 0.3 ? dip : thin;
+          let q = j * 4;
+          if (src[q + 3] < 24) { q = i * 4; if (src[q + 3] < 24) { let best = 0; for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { const n = (i + u + v * W) * 4; if (src[n + 3] > best) { best = src[n + 3]; q = n; } } if (!best) continue; } }
+          const shade = (t - 246) * grain - (1 - pool[i]) * 9 + (pool[i] - 0.5) * 6;
+          for (let c = 0; c < 3; c++) { const v = src[q + c] + shade; d[p + c] = d[p + c] * (1 - m) + (v < 0 ? 0 : v > 255 ? 255 : v) * m; }
+        }
+        ctx.putImageData(dst, 0, y0);
+      }
+
+      // ---- handwriting ----
+      const xmSources = () => getPreviewSourceProjects(null);
+      const xmCanWrite = (cp, src) => collectVariationInstances(cp, src).length > 0;
+      let xmCharset = null;
+      // Characters nobody can write (emoji …) are left out; characters this user has not written yet are reported
+      function xmCheckText(raw) {
+        if (!xmCharset) xmCharset = new Set(CHARACTER_SET.map(c => c.codepoint));
+        const src = xmSources(), missing = [], dropped = [];
+        let text = '';
+        for (const ch of String(raw || '').normalize('NFC')) {
+          const cp = ch.codePointAt(0);
+          if (/\s/.test(ch)) { text += ch; continue; }
+          if (xmCanWrite(cp, src)) { text += ch; continue; }
+          if (xmCharset.has(cp)) { text += ch; if (!missing.includes(ch)) missing.push(ch); }
+          else if (cp !== 0xFE0F && cp !== 0x200D && !dropped.includes(ch)) dropped.push(ch);
+        }
+        return { text, missing, dropped };
+      }
+      const xmMeasure = document.createElement('canvas').getContext('2d');
+      let xmGap = 0, xmSeed = 0;   // letter spacing (% of the text size) and shuffle of the card being laid out
+      function xmLayoutBlock(text, fs, w) {
+        const proj = getActiveProject() || DEMO_PROJECTS[0];
+        return computePreviewLayout(text, proj, xmSeed ? { ...state.variation, seed: xmSeed } : state.variation, fs, 1.5, state.previewSpacing + fs * xmGap / 100, state.guides, w + 56, null, xmMeasure, false, 'blank', 'center');
+      }
+      // Break long lines between words (the layout engine alone would cut a Thai word in half)
+      const xmSeg = (typeof Intl !== 'undefined' && Intl.Segmenter) ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
+      let xmWordW = new Map(), xmWordKey = '';
+      function xmWrap(text, fs, w) {
+        if (!xmSeg) return text;
+        const key = xmSources().map(p => p.id + (p.updatedAt || '')).join() + [state.previewSpacing, xmGap, xmSeed];
+        if (key !== xmWordKey || xmWordW.size > 600) { xmWordKey = key; xmWordW = new Map(); }
+        const width = (t) => {
+          if (!t.trim()) return 0.32 * t.length * fs;
+          if (!xmWordW.has(t)) { const g = xmLayoutBlock(t, 60, 6000).items.filter(it => it.type === 'glyph' && !it.isCombining); xmWordW.set(t, g.length ? xmMaxRow(g) / 60 + 0.06 : 0); }
+          return xmWordW.get(t) * fs;
+        };
+        return text.split('\n').map(line => {
+          let out = '', x = 0;
+          const words = [];
+          for (const { segment } of xmSeg.segment(line)) {   // ๆ , . ! stay with the word before them
+            if (words.length && words[words.length - 1].trim() && /^[\p{P}\p{M}ๆฯ]+$/u.test(segment)) words[words.length - 1] += segment; else words.push(segment);
+          }
+          for (const segment of words) {
+            const sw = width(segment);
+            if (x > 0 && segment.trim() && x + sw > w * 0.95) { out = out.trimEnd() + '\n'; x = 0; }
+            out += segment; x += sw;
+          }
+          return out;
+        }).join('\n');
+      }
+      // Same number of lines, but of similar length (no lonely last word)
+      function xmBalance(text, fs, w) {
+        let best = xmWrap(text, fs, w);
+        const n = best.split('\n').length;
+        if (n === text.split('\n').length) return best;
+        for (let k = 0.94; k > 0.5; k -= 0.06) { const t = xmWrap(text, fs, w * k); if (t.split('\n').length > n) break; best = t; }
+        return best;
+      }
+      // One flat list of glyphs in card space (794×1191, 2:3). Every block keeps its own size through scaleFactor.
+      function xmLayout(card, d, opts = {}) {
+        xmGap = Math.max(-6, Math.min(16, d.gap || 0)); xmSeed = d.seed || 0;
+        const box = { x: card.box[0] * XM_U, y: card.box[1] * XM_U, w: card.box[2] * XM_U, h: card.box[3] * XM_U };
+        const parts = [d.to && d.to.trim() ? ['ถึง ' + d.to.trim(), 0.74] : null, [d.msg || '', 1], d.from && d.from.trim() ? ['จาก ' + d.from.trim(), 0.74] : null]
+          .filter(Boolean).map(([t, k]) => ({ chk: xmCheckText(t), k })).filter(p => p.chk.text.trim());
+        const missing = [...new Set(parts.flatMap(p => p.chk.missing))], dropped = [...new Set(parts.flatMap(p => p.chk.dropped))];
+        // One line if it can be written large; otherwise wrap, as large as the free space allows
+        const natural = Math.max(1, ...parts.map(p => { const g = xmLayoutBlock(p.chk.text, 60 * p.k, 6000).items.filter(it => it.type === 'glyph' && !it.isCombining); return g.length ? xmMaxRow(g) / 60 : 1; }));
+        const one = (box.w - 6) / natural;
+        let fs = one >= 66 ? Math.min(104, one) : 86, blocks = [], total = 0;
+        for (let i = 0; i < 40; i++) {
+          total = 0;
+          blocks = parts.map(p => {
+            const f = fs * p.k, L = xmLayoutBlock(xmBalance(p.chk.text, f, box.w), f, box.w);
+            const ys = L.items.filter(it => it.type === 'glyph').map(it => it.baselineY);
+            const y0 = Math.min(...ys), y1 = Math.max(...ys), h = (y1 - y0) + f * 1.5;
+            total += h;
+            return { L, f, y0, h };
+          });
+          if (total <= box.h || fs < 17) break;
+          fs *= 0.95;
+        }
+        const items = [];
+        let y = box.y + Math.max(0, (box.h - total) / 2);
+        for (const b of blocks) {
+          const dx = box.x - 28, dy = y + b.f * 1.05 - b.y0;
+          for (const it of b.L.items) {
+            if (it.type !== 'glyph') continue;
+            const n = { ...it, scaleFactor: it.scaleFactor * b.f / fs, baselineY: it.baselineY + dy, textColor: card.ink, page: 1 };
+            if (n.isCombining) n.baseCenterX += dx; else n.x += dx;
+            items.push(n);
+          }
+          y += b.h;
+        }
+        return { fs, rough: typeof d.rough === 'number' ? Math.max(0, Math.min(100, d.rough)) / 50 : 1, items, wm: opts.wm ? xmWatermark(card) : [], missing, dropped };
+      }
+      function xmMaxRow(g) {
+        const rows = new Map();
+        for (const it of g) { const k = Math.round(it.baselineY / 40), o = rows.get(k) || [Infinity, 0]; rows.set(k, [Math.min(o[0], it.x), Math.max(o[1], it.x + it.glyphW)]); }
+        return Math.max(...[...rows.values()].map(o => o[1] - o[0]));
+      }
+      // Small line at the foot of the card: plain type, printed on top of the paper so it stays readable
+      const xmWatermark = (card) => [{ type: 'wm', color: card.wm, at: card.wmAt }];
+      const XM_WM_FONT = '"Inter", "Noto Sans Thai", sans-serif';
+      function xmDrawWm(ctx, W, H, wm) {
+        ctx.save();
+        ctx.font = `600 ${W * 0.0275}px ${XM_WM_FONT}`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = wm.color;
+        ctx.fillText(bt('เขียนด้วย linelux.app', 'Written with linelux.app'), W * (wm.at ? wm.at[0] : 0.5), wm.at ? H * wm.at[1] : H - W * 0.034);
+        ctx.restore();
+      }
+      // Clean ink on a transparent sheet (same engine as the Studio)
+      function xmPaintInk(cv, lay, items, dpr) {
+        const keep = { tb: state.textboxes, a4: state.a4PreviewMode, pdf: loadedPdfDoc, bg: loadedPdfBgCanvas };
+        try {
+          state.textboxes = []; state.a4PreviewMode = false; loadedPdfDoc = null; loadedPdfBgCanvas = null;
+          cv._noPaper = true; cv._forceWidth = XM_W; cv._minHeight = XM_H; cv._forceDpr = dpr;
+          renderVariationPreviewCanvas(cv, '', lay.fs, 1.5, 0, { items, pills: [], markers: [], metrics: null, pageCount: 1, totalHeight: XM_H, contentHeight: XM_H }, 1);
+        } finally { state.textboxes = keep.tb; state.a4PreviewMode = keep.a4; loadedPdfDoc = keep.pdf; loadedPdfBgCanvas = keep.bg; }
+      }
+      async function xmPaint(cv, card, lay, items, w) {
+        const [art, paper] = await Promise.all([xmArtCanvas(card, w), xmPaper(w), document.fonts ? document.fonts.load(`600 24px ${XM_WM_FONT}`, 'เขียนด้วย linelux').catch(() => {}) : 0]);
+        xmInkOnPaper(cv, art, paper, lay, items);
+      }
+      let xmPaintSeq = 0;
+      async function xmPreview(cv, d, wm) {
+        const seq = ++xmPaintSeq, card = xmCard(d.card);
+        try {
+          const cssW = cv.clientWidth || 420;
+          const w = cssW * (window.devicePixelRatio || 1) > 760 ? XM_OUT_W : 800;
+          await Promise.all([xmArtCanvas(card, w), xmPaper(w)]);
+          if (seq !== xmPaintSeq || !cv.isConnected) return null;
+          const lay = xmLayout(card, d, { wm });
+          await xmPaint(cv, card, lay, lay.items.concat(lay.wm), w);
+          return lay;
+        } catch (e) { noteErr(e, 'xmas-preview'); return null; }
+      }
+
+      // ---- files ----
+      async function xmPdfPage(cv, ptScale) {
+        const wPt = XM_W * ptScale, hPt = XM_H * ptScale, jpg = await canvasToBlobSafe(cv, 'image/jpeg', 0.93);
+        return buildVectorPdfFromSpecs([{ wPt, hPt, opsStr: `q ${pdfNum(wPt)} 0 0 ${pdfNum(hPt)} 0 0 cm /Bg0 Do Q`, bgJpeg: { bytes: new Uint8Array(await jpg.arrayBuffer()), pxW: cv.width, pxH: cv.height } }]);
+      }
+      async function xmBuildFile(d, wm) {
+        const card = xmCard(d.card), lay = xmLayout(card, d, { wm }), all = lay.items.concat(lay.wm);
+        const name = 'LineLux-Christmas-' + card.id, cv = document.createElement('canvas');
+        if (d.fmt === 'png') {
+          await xmPaint(cv, card, lay, all, XM_OUT_W);
+          return new File([await canvasToBlobSafe(cv, 'image/png')], name + '.png', { type: 'image/png' });
+        }
+        if (d.fmt === 'pdf') {   // 4×6 in at 300 dpi; the ink is part of the paper
+          await xmPaint(cv, card, lay, all, XM_OUT_W);
+          return new File([await xmPdfPage(cv, 288 / XM_W)], name + '.pdf', { type: 'application/pdf' });
+        }
+        // Goodnotes: picture + foot line on the page, the greeting as real ink (erase / lasso / keep writing)
+        const strokes = [], fb = [];
+        gnCollectStrokesFromLayoutItems(lay.items, lay.fs, card.ink, 0, 0, 1.375, strokes, fb);
+        await xmPaint(cv, card, lay, lay.items.filter(it => !(it.strokes && it.strokes.length)).concat(lay.wm), XM_OUT_W);
+        const bg = new Uint8Array(await (await xmPdfPage(cv, 0.75)).arrayBuffer());
+        const tcv = document.createElement('canvas');
+        await xmPaint(tcv, card, lay, all, 400);
+        const tb = await canvasToBlobSafe(tcv, 'image/jpeg', 0.8);
+        const gn = gnPackDocumentArchive('LineLux ' + bt('การ์ดคริสต์มาส', 'Christmas card'), bg, [{ gnW: XM_W * 1.375, gnH: XM_H * 1.375, strokes }], tb ? new Uint8Array(await tb.arrayBuffer()) : null);
+        return new File([gn], name + '.goodnotes', { type: 'application/vnd.com.goodnotesapp.goodnotes.v5' });
+      }
+
+      // ---- foot line: free with it, 1 sheet for every save without it (endless notebook: free) ----
+      function xmWmText() {
+        const free = walletStatus && walletStatus.is_lifetime;
+        return bt('ลบลายน้ำ', 'Remove watermark') + (free ? '' : bt(' · 1 แผ่น', ' · 1 sheet'));
+      }
+
+      async function xmDeliver(file) {
+        let r = await deliverExportFiles([file]);
+        if (r !== 'needs-tap') return r;
+        r = 'cancelled';   // iPad: the first tap was used up while the file was made → ask for one more
+        await billingDialog(`
+          <div class="space-y-4 text-center py-2">
+            <div class="text-base font-semibold">${bt('การ์ดพร้อมแล้ว', 'Your card is ready')}</div>
+            <button type="button" data-xm-share class="${BD_BTN_MAIN}">${bt('บันทึก / แชร์', 'Save / Share')}</button>
+            <button type="button" data-bd="cancel" class="${BD_BTN_SUB}">${bt('ยกเลิก', 'Cancel')}</button>
+          </div>`, (el, done) => {
+          el.querySelector('[data-xm-share]').addEventListener('click', async () => {
+            const r2 = await deliverExportFiles([file]);
+            if (r2 === 'needs-tap') return;
+            r = r2; done('ok');
+          });
+        });
+        closeModalOverlay();
+        return r;
+      }
+
+      // The card slips into an envelope and flies off. Plays once the file is out, so it never holds up the share sheet. Tap = skip.
+      const XM_ENV_IMGS = ['env-trail', 'env-back', 'env-open', 'env-front', 'env-flap', 'star'];
+      const xmEnvReady = () => Promise.all(XM_ENV_IMGS.map(n => { const im = new Image(); im.src = `xmas/${n}.webp`; return im.decode(); }));
+      async function xmSend(card) {
+        const src = document.querySelector('.xm-card:not(.xm-side) canvas');
+        if (!src || document.hidden || !document.body.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const ov = document.createElement('div');
+        try {
+          const vw = window.innerWidth, vh = window.innerHeight, s = Math.min(1.5, vw / 350, vh / 480), r = src.getBoundingClientRect();
+          const left = (vw - 300 * s) / 2, top = vh / 2 - 4 * s;
+          ov.className = 'xm-send'; ov.setAttribute('aria-hidden', 'true');
+          ov.innerHTML = `<div class="xm-send-bg" style="background:${card.stage}"></div><div class="xm-env" style="left:${left}px;top:${top}px;transform:scale(${s})"><div class="xm-env-fly">
+            <span data-p="trail" style="top:214px;opacity:0">${xmDeco('env-trail', 'display:block;width:320px;max-width:none;margin:-10px')}</span><span data-p="back">${xmDeco('env-back', 'display:block;width:320px;max-width:none;margin:-10px')}</span><span data-p="open" style="top:-110px;height:110px;transform-origin:50% 100%">${xmDeco('env-open', 'display:block;width:320px;max-width:none;margin:-10px')}</span>
+            <canvas data-p="card" width="372" height="558"></canvas><span data-p="front">${xmDeco('env-front', 'display:block;width:320px;max-width:none;margin:-10px')}</span>
+            <span data-p="flap" style="transform-origin:50% 0;transform:scaleY(0)">${xmDeco('env-flap', 'display:block;width:320px;max-width:none;margin:-10px')}</span><span data-p="seal" style="left:127px;top:88px;width:46px;height:46px;opacity:0">${xmDeco('star', 'display:block;width:46px')}</span></div></div>`;
+          const q = (n) => ov.querySelector(`[data-p="${n}"]`), c = q('card');
+          c.getContext('2d').drawImage(src, 0, 0, 372, 558);
+          await Promise.race([xmEnvReady(), new Promise(res => setTimeout(res, 1200))]).catch(() => {});
+          document.body.appendChild(ov);
+          const go = (el, frames, delay, duration, easing = 'ease-in-out') => el.animate(frames, { delay, duration, easing, fill: 'both' });
+          const fly = ov.querySelector('.xm-env-fly'), up = (top + 380 * s) / s, k = r.width / s / 124;
+          go(ov.firstElementChild, [{ opacity: 0 }, { opacity: 1 }], 0, 240, 'linear');
+          go(c, [{ transform: `translate(${(r.left - left) / s - 88}px,${(r.top - top) / s}px) scale(${k})` }, { transform: 'translate(0,-194px) scale(1)' }], 0, 540, 'cubic-bezier(.3,.7,.2,1)');
+          ['back', 'open', 'front'].forEach(n => go(q(n), [{ transform: `translateY(${(vh - top) / s + 130}px)` }, { transform: 'none' }], 120, 480, 'cubic-bezier(.2,.8,.3,1)'));
+          c.animate([{ transform: 'translate(0,-194px)' }, { transform: 'translate(0,12px)' }], { delay: 640, duration: 460, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
+          q('open').animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(0)' }], { delay: 1110, duration: 130, easing: 'ease-in', fill: 'forwards' });
+          go(q('flap'), [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], 1240, 170, 'ease-out');
+          go(q('seal'), [{ opacity: 0, transform: 'scale(2)' }, { opacity: 1, transform: 'scale(.88)', offset: 0.7 }, { opacity: 1, transform: 'scale(1)' }], 1420, 240, 'ease-out');
+          go(fly, [{ transform: 'none', easing: 'ease-out' }, { transform: 'translate(0,20px) scale(1.03,.96)', offset: 0.24, easing: 'cubic-bezier(.5,0,.9,.5)' }, { transform: `translate(16px,${-up}px) rotate(5deg)` }], 1740, 860, 'linear');
+          go(q('trail'), [{ opacity: 0 }, { opacity: 1, offset: 0.4 }, { opacity: 1 }], 1960, 260, 'linear');
+          const last = ov.firstElementChild.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 2440, duration: 300, fill: 'forwards' });
+          await new Promise(res => { last.onfinish = res; ov.addEventListener('click', res, { once: true }); setTimeout(res, 4000); });
+          if (last.playState !== 'finished') await ov.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160 }).finished;
+        } catch (e) { noteErr(e, 'xmas-send'); } finally { ov.remove(); }
+      }
+
+      // Totals for the dashboard (card, file type, foot line or not). Nothing about who saved it or what it says.
+      const XM_EVENT = 'xmas-2026';
+      async function xmCount(d, paid) {
+        try {
+          const k = 'linelux_card_counted_' + XM_EVENT, first = !localStorage.getItem(k);
+          const { error } = await supabaseClient.rpc('count_card_export', { p_event: XM_EVENT, p_card: d.card, p_fmt: d.fmt, p_watermark: !!d.wm, p_paid: paid, p_first: first });
+          if (error) throw error;
+          if (first) localStorage.setItem(k, '1');
+        } catch (e) { noteErr(e, 'xmas-count'); }
+      }
+
+      async function xmSave(btn) {
+        const d = { ...xmDraft };
+        if (!(d.msg || '').trim()) { const t = document.getElementById('xmMsg'); if (t) t.focus(); showToast(bt('พิมพ์คำอวยพรก่อนนะ', 'Write a greeting first')); return; }
+        if (xmLayout(xmCard(d.card), d).missing.length) {
+          const n = document.getElementById('xmNote'); if (n) n.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          showToast(bt('ยังมีตัวที่ไม่ได้เขียน', 'Some characters are not written yet'));
+          return;
+        }
+        btn.disabled = true;
+        let ticket = null;
+        try {
+          if (!d.wm) {      // every save without the foot line takes 1 sheet, also for the same card
+            const w = await billingReady();
+            if (!w) return;
+            if (!w.is_lifetime) {
+              if (walletTotal(w) < 1) { await showNotEnoughTokens(1, walletTotal(w)); return; }
+              ticket = await billingConsume('png', 1, 1);
+              if (!ticket) return;
+              sheetFly(btn, 1);
+            }
+          }
+          const r = await xmDeliver(await xmBuildFile(d, d.wm));
+          if (r === 'cancelled') { if (ticket) await billingRefund(ticket); return; }
+          const paid = ticket; ticket = null;      // the file is out: nothing after this may refund it
+          xmCount(d, !!paid);
+          await xmSend(xmCard(d.card));
+          if (paid) { paperUsedToast(1, bt('บันทึกการ์ดแล้ว', 'Card saved')); }
+          else showToast(bt('บันทึกการ์ดแล้ว', 'Card saved'));
+          setTimeout(xmGiftAfterSave, 500);
+        } catch (e) {
+          noteErr(e, 'xmas-save');
+          if (ticket) await billingRefund(ticket, true);
+          showToast(ticket ? bt('บันทึกการ์ดไม่สำเร็จ (คืนกระดาษให้แล้ว)', 'Could not save the card (paper returned)') : bt('บันทึกการ์ดไม่สำเร็จ ลองใหม่อีกครั้งนะ', 'Could not save the card. Please try again.'));
+        } finally { btn.disabled = false; xmRefreshSave(); }
+      }
+
+      // ---- Santa's gift: endless notebook ฿199, 30 minutes, once per account, after the first saved card ----
+      // The server decides who gets it, when it ends and what is charged (rpc holiday_gift). This part only shows it.
+      let xmGiftUntil = 0, xmGiftOpen = false, xmGiftSpot = 0, xmGiftAsked = '';
+      const xmGiftLeft = () => Math.max(0, Math.ceil((xmGiftUntil - Date.now()) / 1000));
+      const xmGiftClock = () => { const t = xmGiftLeft(); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+      const xmGiftOn = () => Boolean(currentUser && xmGiftLeft() > 0 && !(walletStatus && walletStatus.is_lifetime));
+      const xmGiftMem = (v) => { const k = XM_GIFT_KEY + '_' + (currentUser ? currentUser.id : ''); try { if (v === undefined) return Number(localStorage.getItem(k) || 0); localStorage.setItem(k, String(v)); } catch (_) {} return 0; };
+      async function xmGiftAsk(start) {
+        if (!supabaseClient || !currentUser) return null;
+        try {
+          const { data, error } = await supabaseClient.rpc('holiday_gift', { p_start: start });
+          if (error) throw error;
+          if (!data || !data.ok) return null;
+          if (data.state === 'active') { xmGiftUntil = Date.now() + data.left * 1000; xmGiftMem(xmGiftUntil); await fetchWalletStatus(true); }
+          else if (data.state === 'expired') xmGiftMem(1);
+          return data;
+        } catch (e) { noteErr(e, 'xmas-gift'); return null; }
+      }
+      async function xmGiftAfterSave() {
+        if (!currentUser || (walletStatus && walletStatus.is_lifetime) || xmGiftOn() || xmGiftMem() > 0) return;
+        const g = await xmGiftAsk(true);
+        if (!g || g.state !== 'active') return;
+        const ov = document.getElementById('modalOverlay');
+        if (g.fresh && !(ov && !ov.classList.contains('hidden'))) xmGiftShow(true); else xmGiftFloat();
+      }
+      function xmGiftShow(drop) {
+        if (xmGiftOpen || !xmGiftOn()) return;
+        xmGiftOpen = true;
+        const fl = document.getElementById('xmFloat'); if (fl) fl.remove();
+        const still = !document.body.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const full = effectiveLifetimeFullPrice(walletStatus), back = document.activeElement;
+        const ov = document.createElement('div');
+        ov.className = 'xm-gift'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'xmGiftT');
+        ov.innerHTML = `<div class="xm-gift-card">
+            <div class="xm-gift-sky">${[...Array(14)].map((_, i) => `<b style="left:${(i * 37 + 9) % 97}%;top:${(i * 53) % 62}%;width:${3 + i % 3 * 2}px;height:${3 + i % 3 * 2}px"></b>`).join('')}<span class="xm-gift-hill"></span><span class="xm-gift-deer">${xmDeco('deer', 'display:block;width:100%')}${xmDeco('hat', 'position:absolute;left:33%;top:12%;width:40%')}</span><span class="xm-gift-box">${xmDeco('santa-gift', 'display:block;width:100%')}</span></div>
+            <div class="xm-gift-text">
+              <h2 id="xmGiftT">${bt('ของขวัญจากซานต้า', "Santa's gift")}</h2>
+              <p>${bt('สมุดไม่มีวันหมด', 'Endless notebook')}</p>
+              <div class="xm-gift-price"><s>฿${full}</s><strong>฿199</strong></div>
+              <div class="xm-gift-time">${bt('ราคานี้อีก', 'This price for')} <b data-xm-gift role="timer">${xmGiftClock()}</b> ${bt('ครั้งเดียว', 'once only')}</div>
+              <button type="button" class="xm-btn" data-xm-buy>${bt('ซื้อ ฿199', 'Buy for ฿199')}</button>
+              <button type="button" class="xm-gift-no" data-xm-no>${bt('ไว้ก่อน', 'Later')}</button>
+            </div></div>`;
+        document.body.appendChild(ov);
+        const box = ov.querySelector('.xm-gift-box'), text = ov.querySelector('.xm-gift-text');
+        ov.querySelector('[data-xm-buy]').focus({ preventScroll: true });
+        if (!still) {
+          const go = (el, f, delay, duration, easing = 'ease-out') => el.animate(f, { delay, duration, easing, fill: 'backwards' });
+          go(ov, [{ opacity: 0 }, { opacity: 1 }], 0, 220);
+          if (drop) {       // falls in from above, squashes, settles; then the deer looks up and stars pop
+            const h = box.getBoundingClientRect().bottom + 20;
+            box.animate([
+              { transform: `translate(-50%,${-h}px) rotate(-14deg)`, easing: 'cubic-bezier(.45,0,.9,.6)' },
+              { transform: 'translate(-50%,0) rotate(3deg)', offset: 0.5, easing: 'ease-out' }, { transform: 'translate(-50%,0) scale(1.14,.8)', offset: 0.58, easing: 'ease-out' },
+              { transform: 'translate(-50%,-26px) scale(.96,1.05) rotate(-4deg)', offset: 0.73, easing: 'ease-in' }, { transform: 'translate(-50%,0) scale(1.06,.92)', offset: 0.86 }, { transform: 'translate(-50%,0)' }
+            ], { duration: 1250, delay: 150, fill: 'backwards' });
+            go(ov.querySelector('.xm-gift-deer'), [{ transform: 'translateY(105%)' }, { transform: 'translateY(-6%)', offset: 0.75 }, { transform: 'none' }], 900, 480);
+            [['star', -92, -64, 24], ['spark-red', 88, -78, 26], ['star', 74, -10, 18], ['spark-blue', -64, -112, 20], ['spark-gold', 30, -128, 20], ['spark-red', -112, 0, 20]].forEach(([n, x, y, w], i) => {
+              const e = document.createElement('span'); e.className = 'xm-gift-pop'; e.innerHTML = xmDeco(n, `display:block;width:${w}px`); box.parentElement.appendChild(e);
+              e.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.2)' }, { opacity: 1, transform: `translate(calc(-50% + ${x}px),calc(-50% + ${y}px)) scale(1.15)`, offset: 0.45 }, { opacity: 1, transform: `translate(calc(-50% + ${x}px),calc(-50% + ${y}px)) scale(1)`, offset: 0.75 }, { opacity: 0, transform: `translate(calc(-50% + ${x * 1.1}px),calc(-50% + ${y + 16}px)) scale(.9)` }], { delay: 790 + i * 30, duration: 1300, fill: 'both', easing: 'ease-out' });
+            });
+            go(text, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 1050, 320);
+          }
+        }
+        let closed = false;
+        const close = async (buy) => {
+          if (closed) return; closed = true; document.removeEventListener('keydown', key, true);
+          const from = box.getBoundingClientRect(); ov.remove(); xmGiftOpen = false;
+          if (buy) { const w = await fetchWalletStatus(true); if (w && !w.is_lifetime) await openCheckoutConfirm('infinity', null, w); xmGiftFloat(); return; }
+          xmGiftFloat(still ? null : from);
+          if (back && back.isConnected && back.focus) back.focus({ preventScroll: true });
+        };
+        const key = (e) => {
+          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(false); }
+          else if (e.key === 'Tab') { const b = [...ov.querySelectorAll('button')], i = b.indexOf(document.activeElement); e.preventDefault(); b[(i + (e.shiftKey ? b.length - 1 : 1)) % b.length].focus(); }
+        };
+        document.addEventListener('keydown', key, true);
+        ov.addEventListener('click', (e) => { if (e.target === ov) close(false); });
+        ov.querySelector('[data-xm-buy]').addEventListener('click', () => close(true));
+        ov.querySelector('[data-xm-no]').addEventListener('click', () => close(false));
+        ov._close = () => close(false);
+      }
+      // Small gift at the right edge. It looks for a spot where no button or field is under it, and moves when the page changes.
+      function xmGiftFloat(from) {
+        if (!xmGiftOn() || xmGiftOpen) return;
+        let el = document.getElementById('xmFloat');
+        if (!el) {
+          el = document.createElement('button'); el.type = 'button'; el.id = 'xmFloat'; el.className = 'xm-float';
+          el.setAttribute('aria-label', bt('ของขวัญจากซานต้า สมุดไม่มีวันหมด ฿199', "Santa's gift: endless notebook ฿199"));
+          el.innerHTML = `<i>${xmDeco('santa-gift', 'display:block;width:100%')}</i><b data-xm-gift>${xmGiftClock()}</b>`;
+          el.addEventListener('click', () => xmGiftShow(false));
+          document.body.appendChild(el);
+        }
+        xmGiftPlace(true);
+        if (from) { const t = el.querySelector('i').getBoundingClientRect(); el.animate([{ transform: `translate(${from.left + from.width / 2 - t.left - t.width / 2}px,${from.top + from.height / 2 - t.top - t.height / 2}px) scale(${from.width / t.width})` }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.4,0,.2,1)' }); }
+      }
+      function xmGiftPlace(now) {
+        const el = document.getElementById('xmFloat'); if (!el) return;
+        const vh = window.innerHeight, vw = window.innerWidth, w = el.offsetWidth, h = el.offsetHeight, x0 = vw - w - 8, x1 = vw;
+        const hits = [];
+        document.querySelectorAll('button,a[href],input,select,textarea,label,[role="button"],[role="slider"],[data-nav],canvas,[contenteditable="true"]').forEach(e => {
+          if (e === el || el.contains(e)) return;
+          const q = e.getBoundingClientRect();
+          if (q.right <= x0 || q.left >= x1 || q.width < 2 || q.height < 2 || q.bottom <= 0 || q.top >= vh) return;
+          const soft = e.tagName === 'CANVAS' || e.isContentEditable;
+          if (!soft && getComputedStyle(e).visibility === 'hidden') return;
+          hits.push([q, soft ? 0.12 : 1]);
+        });
+        const cost = (y) => hits.reduce((s, [q, k]) => s + k * Math.max(0, Math.min(q.right, x1) - Math.max(q.left, x0)) * Math.max(0, Math.min(q.bottom, y + h + 5) - Math.max(q.top, y - 5)), 0);
+        let best = xmGiftSpot, low = xmGiftSpot ? cost(xmGiftSpot) : Infinity;
+        if (low > 0 || xmGiftSpot > vh - h - 12) for (let y = vh - h - 18, i = 0; y > 64; y -= 10, i++) { const c = cost(y) + i * 0.5; if (c < low - 1) { low = c; best = y; } }
+        xmGiftSpot = Math.max(64, Math.min(best, vh - h - 12));
+        el.style.transition = now ? 'none' : ''; el.style.top = xmGiftSpot + 'px';
+      }
+      let xmGiftMoveT = 0;
+      const xmGiftMove = () => { if (!document.getElementById('xmFloat')) return; clearTimeout(xmGiftMoveT); xmGiftMoveT = setTimeout(() => xmGiftPlace(false), 160); };
+      ['resize', 'scroll'].forEach(t => window.addEventListener(t, xmGiftMove, { passive: true, capture: true }));
+      new MutationObserver(xmGiftMove).observe(document.body, { childList: true, subtree: true });
+      setInterval(() => {
+        if (document.hidden) return;
+        if (currentUser && xmGiftAsked !== currentUser.id) {      // page opened again while the 30 minutes are running
+          xmGiftAsked = currentUser.id; xmGiftUntil = 0;
+          if (xmGiftMem() > Date.now()) xmGiftAsk(false).then(() => xmGiftFloat());
+        }
+        if (!currentUser) xmGiftAsked = '';
+        const fl = document.getElementById('xmFloat'), ov = document.querySelector('.xm-gift');
+        if (!fl && !ov) return;
+        if (xmGiftOn()) { const c = xmGiftClock(); document.querySelectorAll('[data-xm-gift]').forEach(e => { if (e.textContent !== c) e.textContent = c; }); return; }
+        if (ov && ov._close) ov._close();
+        const f2 = document.getElementById('xmFloat'); if (f2) { f2.classList.add('xm-gone'); setTimeout(() => f2.remove(), 400); }
+        if (xmGiftUntil) { xmGiftUntil = 0; xmGiftMem(1); fetchWalletStatus(true).then(() => refreshPlanBadges()); }
+      }, 500);
+
+      // ---- screens ----
+      const xmThumbs = (sel) => XM_CARDS.map((c, i) => `<button type="button" class="xm-thumb" data-xm-pick="${c.id}" aria-pressed="${c.id === sel}" aria-label="${bt('การ์ด', 'Card: ')}${bt(c.th, c.en)}"><i>${xmImg(c)}</i>${XM_ART.ringThumb[i]}</button>`).join('');
+      const xmSetPressed = (root, attr, val) => root.querySelectorAll(`[${attr}]`).forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute(attr) === val)));
+
+      function renderXmasCards(main) {
+        if (xmView === 'write') return renderXmasWriter(main);
+        main.innerHTML = `
+          <div class="xm-pick">
+            <div class="xm-hero">
+              <div class="xm-lights">${xmLights()}</div>
+              <div class="xm-cloud">${xmDeco('cloud', 'display:block;width:100%')}<div><h1>${bt('การ์ดคริสต์มาส', 'Christmas cards')}</h1>${xmCdCloud()}</div></div>
+              ${xmDeco('scene', '')}
+            </div>
+            <p class="xm-pickhint">${bt('วงแบบที่ชอบ', 'Circle one you like')}</p>
+            <div class="xm-grid">${XM_CARDS.map((c, i) => `
+              <button type="button" data-xm-pick="${c.id}" aria-pressed="${c.id === xmDraft.card}"><span class="xm-pickbox"><i>${xmImg(c)}<canvas data-xm-mini="${c.id}" aria-hidden="true"></canvas></i>${XM_ART.ringCard[i]}</span>${bt(c.th, c.en)}</button>`).join('')}
+            </div>
+          </div>`;
+        xmMinis(main);
+        let go = null;
+        main.querySelectorAll('[data-xm-pick]').forEach(b => b.addEventListener('click', () => {
+          xmDraft.card = b.getAttribute('data-xm-pick'); xmStore();
+          xmSetPressed(main, 'data-xm-pick', xmDraft.card);
+          clearTimeout(go);
+          go = setTimeout(() => { if (state.tab === 'cards' && xmView === 'pick' && b.isConnected) { xmView = 'write'; renderAll(); } }, 650);   // let the pen circle finish
+        }));
+      }
+
+      // The picker shows the greeting on every card, in the user's own handwriting (sample handwriting while characters are missing)
+      // Greetings shown on the card shelf: nobody's name, written with the user's own letters when they have them.
+      // [first choice, all-Thai version for people who have not written English letters]
+      const XM_SHELF = {
+        tree: ['Merry Christmas\nขอให้ปีนี้ใจดีกับเธอ', 'สุขสันต์วันคริสต์มาส\nขอให้ปีนี้ใจดีกับเธอ'],
+        lights: ['สุขสันต์วันคริสต์มาส\nขอให้ทุกคืนมีแสงอุ่นๆ'],
+        gifts: ['Merry Christmas\nขอให้ได้ของที่รอมานาน', 'สุขสันต์วันคริสต์มาส\nขอให้ได้ของที่รอมานาน'],
+        snowman: ['สุขสันต์วันคริสต์มาส\nหนาวนี้ขอให้อุ่นใจ'],
+        wreath: ['Merry Christmas\nขอให้บ้านมีแต่เสียงหัวเราะ', 'สุขสันต์วันคริสต์มาส\nขอให้บ้านมีแต่เสียงหัวเราะ'],
+        deer: ['สุขสันต์วันคริสต์มาส\nขอให้ยิ้มได้ทุกวัน']
+      };
+      async function xmMinis(root) {
+        for (const cv of root.querySelectorAll('[data-xm-mini]')) {
+          const card = xmCard(cv.getAttribute('data-xm-mini'));
+          try {
+            await Promise.all([xmArtCanvas(card, 520), xmPaper(520)]);
+            if (!cv.isConnected) return;
+            const tries = XM_SHELF[card.id] || [XM_IDEAS[0]];
+            const keep = xmDemoFont;
+            let lay;
+            xmDemoFont = false;
+            try {
+              for (const msg of tries) { lay = xmLayout(card, { msg }); if (!lay.missing.length) break; }
+              if (lay.missing.length) { xmDemoFont = true; lay = xmLayout(card, { msg: tries[0] }); }
+            } finally { xmDemoFont = keep; }
+            await xmPaint(cv, card, lay, lay.items, 520);
+            cv.style.opacity = '1';
+          } catch (e) { noteErr(e, 'xmas-mini'); }
+          await new Promise(res => setTimeout(res, 0));   // keep taps smooth between cards
+        }
+      }
+
+      function xmRefreshSave() {
+        const n = document.getElementById('xmWmText');
+        if (n) n.textContent = xmWmText();
+      }
+
+      // Upright screens: the card opens zoomed to the writing. Pinch = zoom, drag = move, swipe = next card.
+      // Wide screens keep the whole card and the row of thumbnails; there this only hands out the canvas.
+      const XM_TALL = window.matchMedia('(max-width:900px),(orientation:portrait)');
+      function xmCardView(fit, d, onCard) {
+        let sl = [...fit.children], W = 0, H = 0, top = 0, base = 1, z = 1, x = 0, y = 0, off = 0, busy = false, g = null, tap = 0, sideT = 0, sideSeq = 0;
+        const PAD = 16, tall = () => XM_TALL.matches, lim = (v, a, b) => Math.max(a, Math.min(b, v));
+        const at = (o) => XM_CARDS[XM_CARDS.findIndex(c => c.id === d.card) + o];
+        const zMin = () => Math.min(1, (H - top - PAD) / (base * 1.5)), zMax = () => Math.max(2, 1000 / base);
+        const span = (size, a, b) => size <= b - a ? [(a + b - size) / 2, (a + b - size) / 2] : [b - size, a];
+        const spanX = (s) => span(base * s, PAD, W - PAD), spanY = (s) => span(base * s * 1.5, top, H - PAD);
+        const homeOf = (c, s) => {
+          const u = base * s / 420, b = c.box;
+          return [lim(W / 2 - (b[0] + b[2] / 2) * u, ...spanX(s)), lim((top + H - PAD) / 2 - (b[1] + b[3] / 2) * u, ...spanY(s))];
+        };
+        const put = (el, px, py, s, anim) => {
+          el.style.transition = anim ? 'transform .26s cubic-bezier(.2,.7,.3,1)' : 'none';
+          el.style.width = base + 'px';
+          el.style.transform = `translate(${px}px,${py}px) scale(${s})`;
+        };
+        const place = (anim) => {
+          const deco = fit.parentElement.querySelector('.xm-lights');
+          if (!tall()) { sl.forEach(el => el.removeAttribute('style')); if (deco) deco.style.opacity = ''; return; }
+          if (deco) deco.style.opacity = y < top - 4 ? '0' : '';      // the string of lights never covers the drawing
+          put(sl[1], x + off, y, z, anim);
+          [-1, 1].forEach(o => {
+            const el = sl[1 + o], c = at(o), s = Math.min(1, z);
+            el.style.visibility = c && z <= 1.01 ? '' : 'hidden';
+            if (c) { const h = homeOf(c, s); put(el, h[0] + off + o * W, h[1], s, anim); }
+          });
+        };
+        const home = (anim) => { [x, y] = homeOf(at(0), z); place(anim); };
+        const measure = () => {
+          if (!tall()) { place(); return; }
+          W = fit.clientWidth; H = fit.clientHeight; if (!W || !H) return;
+          top = Math.max(50, W * 0.095);
+          base = Math.min(W - PAD * 2, (H - top - PAD) / 236 * 420);
+          z = lim(z, zMin(), zMax()); off = 0; home();
+        };
+        // neighbours are painted with the same greeting, a moment after the card itself
+        const sides = () => {
+          clearTimeout(sideT); if (!tall()) return;
+          sideT = setTimeout(async () => {
+            const seq = ++sideSeq;
+            for (const o of [1, -1]) {
+              const c = at(o), el = sl[1 + o], cv = el.firstElementChild;
+              if (!c) continue;
+              if (el._card !== c.id) el.style.opacity = '0';
+              try {
+                await Promise.all([xmArtCanvas(c, 800), xmPaper(800)]);
+                if (seq !== sideSeq || !el.isConnected || g || busy) return;
+                const lay = xmLayout(c, d, { wm: d.wm });
+                await xmPaint(cv, c, lay, lay.items.concat(lay.wm), 800);
+                if (seq !== sideSeq) return;
+                el._card = c.id; el.style.opacity = '';
+              } catch (e) { noteErr(e, 'xmas-side'); return; }
+            }
+          }, 260);
+        };
+        const roles = () => sl.forEach((el, i) => {
+          el.classList.toggle('xm-side', i !== 1);
+          const cv = el.firstElementChild;
+          if (i === 1) { cv.removeAttribute('aria-hidden'); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', bt('การ์ดของคุณ', 'Your card')); }
+          else { cv.setAttribute('aria-hidden', 'true'); cv.removeAttribute('role'); cv.removeAttribute('aria-label'); }
+        });
+        const step = (o) => {      // slide to the neighbour; its canvas becomes the card
+          if (busy || !at(o)) { off = 0; place(true); return; }
+          busy = true; sideSeq++; off = -o * W; z = Math.min(1, z); place(true);
+          setTimeout(() => {
+            busy = false; if (!fit.isConnected) return;
+            d.card = at(o).id;
+            sl = o > 0 ? [sl[1], sl[2], sl[0]] : [sl[2], sl[0], sl[1]];
+            roles(); off = 0;
+            if (tall()) home(); else place();
+            onCard();
+          }, 270);
+        };
+        const go = (id) => {
+          if (busy || id === d.card) return;
+          const o = XM_CARDS.findIndex(c => c.id === id) - XM_CARDS.findIndex(c => c.id === d.card);
+          if (tall() && Math.abs(o) === 1) return step(o);
+          sideSeq++; d.card = id; z = Math.min(1, z); if (tall()) home(); onCard();
+        };
+        const pos = (p) => { const r = fit.getBoundingClientRect(); return p.map(t => [t.clientX - r.left, t.clientY - r.top]); };
+        const mid = (p) => p.length > 1 ? [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2] : p[0];
+        const gap = (p) => p.length > 1 ? Math.max(20, Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1])) : 0;
+        const zoomAt = (nz, m0, m1, from) => { z = nz; x = m1[0] - (m0[0] - from.x) * z / from.z; y = m1[1] - (m0[1] - from.y) * z / from.z; };
+        const settle = () => { z = lim(z, zMin(), zMax()); off = 0; x = lim(x, ...spanX(z)); y = lim(y, ...spanY(z)); place(true); };
+        const begin = (p) => { g = { n: p.length, m: mid(p), gap: gap(p), x, y, z, t: Date.now(), mode: p.length > 1 ? 'zoom' : (g && g.mode === 'zoom' ? 'move' : '') }; };
+        const pageAt0 = () => { for (let e = fit; e; e = e.parentElement) if (e.scrollTop > 2) return false; return window.scrollY <= 2; };
+        const move = (p, mouse) => {       // false = leave this gesture to the page (scrolling)
+          if (!g || g.mode === 'page') return false;
+          const m = mid(p), dx = m[0] - g.m[0], dy = m[1] - g.m[1];
+          if (g.mode === 'zoom') {
+            const a = zMin(), b = zMax(), nz = g.z * gap(p) / g.gap;
+            zoomAt(nz < a ? a * Math.pow(nz / a, 0.35) : nz > b ? b * Math.pow(nz / b, 0.35) : nz, g.m, m, g); place(); return true;
+          }
+          if (!g.mode) {
+            if (Math.hypot(dx, dy) < 5) return z > 1.01 || null;
+            if (z > 1.01) g.mode = 'move';
+            else if (Math.abs(dx) > Math.abs(dy)) g.mode = 'swipe';
+            else { const r = spanY(z), room = dy > 0 ? r[1] - y : y - r[0]; g.mode = mouse || (room > 4 && pageAt0()) ? 'move' : 'page'; }
+            if (g.mode === 'page') return false;
+          }
+          if (g.mode === 'swipe') off = at(dx < 0 ? 1 : -1) ? dx : dx * 0.25;
+          else {
+            const rx = spanX(z), ry = spanY(z), soft = (v, r) => v < r[0] ? r[0] + (v - r[0]) * 0.3 : v > r[1] ? r[1] + (v - r[1]) * 0.3 : v;
+            x = soft(g.x + dx, rx); y = soft(g.y + dy, ry);
+          }
+          place(); return true;
+        };
+        const end = () => {
+          const q = g; g = null; if (!q) return;
+          if (q.mode === 'swipe') {
+            const fast = Math.abs(off) / Math.max(1, Date.now() - q.t) > 0.35 && Math.abs(off) > 24;
+            if (Math.abs(off) > W * 0.22 || fast) step(off < 0 ? 1 : -1); else { off = 0; place(true); }
+          } else if (q.mode) settle();
+          else if (q.n === 1) {            // double tap: back to the writing
+            const now = Date.now();
+            if (now - tap < 320) { z = 1; home(true); tap = 0; } else tap = now;
+          }
+          sides();
+        };
+        const on = (t, f) => fit.addEventListener(t, f, { passive: false });
+        on('touchstart', (e) => { if (!tall() || busy) return; const p = pos([...e.touches].slice(0, 2)); if (p.length > 1) { off = 0; e.preventDefault(); } begin(p); });
+        on('touchmove', (e) => { if (!tall() || !g) return; const p = pos([...e.touches].slice(0, 2)); if (p.length !== g.n) begin(p); if (move(p) && e.cancelable) e.preventDefault(); });
+        on('touchend', (e) => { if (!tall() || !g) return; if (e.touches.length) { begin(pos([...e.touches].slice(0, 2))); g.mode = 'move'; } else end(); });
+        on('touchcancel', () => { if (g) { g = null; if (tall()) settle(); } });
+        ['gesturestart', 'gesturechange'].forEach(t => on(t, (e) => { if (tall()) e.preventDefault(); }));
+        // Mac: drag with the mouse, pinch or swipe on the trackpad
+        on('pointerdown', (e) => { if (e.pointerType !== 'mouse' || e.button || !tall() || busy) return; fit.setPointerCapture(e.pointerId); begin(pos([e])); });
+        on('pointermove', (e) => { if (e.pointerType === 'mouse' && g) move(pos([e]), true); });
+        on('pointerup', (e) => { if (e.pointerType === 'mouse' && g) end(); });
+        on('pointercancel', (e) => { if (e.pointerType === 'mouse' && g) { g = null; settle(); } });
+        let whT = 0, whX = 0, whLock = 0;
+        on('wheel', (e) => {
+          if (!tall() || busy) return;
+          if (e.ctrlKey) {
+            e.preventDefault(); const m = pos([e])[0];
+            zoomAt(lim(z * Math.exp(-e.deltaY * 0.012), zMin(), zMax()), m, m, { x, y, z });
+            x = lim(x, ...spanX(z)); y = lim(y, ...spanY(z)); place(); clearTimeout(whT); whT = setTimeout(sides, 200);
+          } else if (z > 1.01) { e.preventDefault(); x = lim(x - e.deltaX, ...spanX(z)); y = lim(y - e.deltaY, ...spanY(z)); place(); }
+          else if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+            e.preventDefault(); const now = Date.now();
+            if (now - whLock < 160) { whLock = now; return; }        // the tail of the last swipe
+            whX += e.deltaX; clearTimeout(whT); whT = setTimeout(() => { whX = 0; }, 160);
+            if (Math.abs(whX) > 60) { const o = whX > 0 ? 1 : -1; whX = 0; whLock = now + 260; step(o); }
+          }
+        });
+        let wasTall = null;
+        new ResizeObserver(() => { const t = tall(); if (t !== wasTall) { z = 1; wasTall = t; } measure(); sides(); }).observe(fit);
+        measure();
+        return {
+          go, canvas: () => sl[1].firstElementChild,
+          home: () => { if (tall() && z <= 1.01 && !g && !busy) home(); },
+          shown: (cv) => { cv.parentElement._card = d.card; cv.parentElement.style.opacity = ''; sides(); }
+        };
+      }
+      function renderXmasWriter(main) {
+        xmOwnDraft();
+        const d = xmDraft;
+        xmDemoFont = false;
+        try { const hdr = document.querySelector('header'); document.documentElement.style.setProperty('--ll-hdr', (hdr ? hdr.offsetHeight : 0) + 'px'); } catch (_) {}
+        const pill = (attr, v, label, on, i) => `<button type="button" class="xm-pill" data-xm-pick ${attr}="${v}" aria-pressed="${on}"><span>${label}${XM_ART.ringPill[i]}</span></button>`;
+        main.innerHTML = `
+          <div class="xm-w">
+            <div class="xm-top"><button type="button" id="xmBack">${hlIcon('arrow-left', 20, '#1D1D1F') || '←'}${bt('เลือกแบบอื่น', 'Other cards')}</button>${xmCdLine()}</div>
+            <div class="xm-body">
+              <section class="xm-stage" id="xmStage" aria-label="${bt('ตัวอย่างการ์ด', 'Card preview')}" style="background:${xmCard(d.card).stage}">
+                <div class="xm-lights">${xmLights()}</div>
+                <div class="xm-rail">${xmThumbs(d.card)}</div>
+                <div class="xm-fit" id="xmFit">${[0, 1, 2].map(i => `<div class="xm-card${i === 1 ? '' : ' xm-side'}"><canvas ${i === 1 ? `role="img" aria-label="${bt('การ์ดของคุณ', 'Your card')}"` : 'aria-hidden="true"'}></canvas></div>`).join('')}</div>
+              </section>
+              <div class="xm-dots">${XM_CARDS.map(c => `<button type="button" data-xm-go="${c.id}" aria-pressed="${c.id === d.card}" aria-label="${bt('การ์ด', 'Card: ')}${bt(c.th, c.en)}"><i></i></button>`).join('')}</div>
+              <section class="xm-panel" aria-label="${bt('เขียนการ์ด', 'Write your card')}">
+                <div class="xm-fields">
+                  <div style="display:flex;align-items:center;justify-content:space-between"><h1 class="text-2xl font-bold tracking-tight">${bt('เขียนการ์ด', 'Write your card')}</h1><button type="button" id="xmShuffle" class="xm-shuf">${hlIcon('refresh', 18, '#1D1D1F') || ''}${bt('สุ่มลายมือ', 'Shuffle')}</button></div>
+                  <div style="display:flex;gap:22px">
+                    <label class="xm-lab" style="position:relative;flex:1 1 0;min-width:0">${bt('ถึง', 'To')}<input id="xmTo" class="xm-inp" maxlength="24" autocomplete="off" value="${escHtml(d.to)}">${XM_ART.under[0]}</label>
+                    <label class="xm-lab" style="position:relative;flex:1 1 0;min-width:0">${bt('จาก', 'From')}<input id="xmFrom" class="xm-inp" maxlength="24" autocomplete="off" value="${escHtml(d.from)}">${XM_ART.under[1]}</label>
+                  </div>
+                  <div>
+                    <div style="display:flex;align-items:center;justify-content:space-between"><label for="xmMsg" class="xm-lab">${bt('คำอวยพร', 'Greeting')}</label><button type="button" id="xmIdea" style="position:relative;min-height:44px;padding:0 2px;font-size:14px;font-weight:600">${bt('ช่วยคิดให้', 'Suggest one')}<span style="position:absolute;left:0;right:0;bottom:7px;height:8px">${XM_ART.under[2]}</span></button></div>
+                    <div class="xm-box" style="position:relative">${XM_ART.frame}<textarea id="xmMsg" class="xm-ta" rows="3" maxlength="160">${escHtml(d.msg)}</textarea></div>
+                  </div>
+                  <div id="xmNote" class="xm-note" role="status" hidden></div>
+                  <div style="display:flex;gap:26px">
+                    <label class="xm-lab" style="flex:1 1 0;min-width:0">${bt('ความหยาบ', 'Texture')}<span class="ink-range ink-range-full xm-rng">${XM_TRACK}<input type="range" id="xmRough" min="0" max="100" step="5" value="${d.rough}"></span></label>
+                    <label class="xm-lab" style="flex:1 1 0;min-width:0">${bt('ระยะห่าง', 'Spacing')}<span class="ink-range ink-range-full xm-rng">${XM_TRACK}<input type="range" id="xmGap" min="-6" max="16" step="1" value="${d.gap}"></span></label>
+                  </div>
+                  <div class="xm-friends">${xmDeco('gift-1', '')}${xmDeco('gift-2', '')}</div>
+                </div>
+                <div class="xm-save">
+                  <div class="xm-fmts">${pill('data-xm-fmt', 'pdf', 'PDF', d.fmt === 'pdf', 0)}${pill('data-xm-fmt', 'png', 'PNG', d.fmt === 'png', 1)}${pill('data-xm-fmt', 'gn', 'Goodnotes', d.fmt === 'gn', 2)}</div>
+                  <label class="xm-check"><input type="checkbox" id="xmWm" ${d.wm ? '' : 'checked'}><i>${XM_ART.box}${XM_ART.tick}</i><span id="xmWmText"></span></label>
+                  <button type="button" id="xmSaveBtn" class="xm-btn" style="width:100%">${bt('บันทึก', 'Save')}</button>
+                </div>
+              </section>
+            </div>
+          </div>`;
+        const $ = (id) => document.getElementById(id);
+        let view = null;
+        const showNote = (lay) => {
+          const n = $('xmNote'); if (!n || !lay) return;
+          if (lay.missing.length) {
+            n.hidden = false;
+            n.innerHTML = `${bt('ยังขาด', 'Missing')} <strong>${escHtml(lay.missing.slice(0, 12).map(c => (/\p{M}/u.test(c) ? '◌' + c : c)).join('  '))}${lay.missing.length > 12 ? ' …' : ''}</strong><br><button type="button" data-xm-write>${bt('เขียนเพิ่ม', 'Write them')}</button>`;
+          } else if (lay.dropped.length) {
+            n.hidden = false;
+            n.textContent = bt('เขียนไม่ได้: ', "Can't write: ") + lay.dropped.slice(0, 8).join(' ');
+          } else { n.hidden = true; n.textContent = ''; }
+          const w = n.querySelector('[data-xm-write]');
+          if (w) w.addEventListener('click', () => {
+            const c = CHARACTER_SET.find(x => x.codepoint === lay.missing[0].codePointAt(0));
+            if (c) state.category = c.category;
+            state.tab = 'my-fonts'; state.librarySubView = 'studio'; saveState(true); renderAll();
+          });
+        };
+        // the box grows with the text, so no line is ever cut by the pen frame
+        const grow = () => { const t = $('xmMsg'); if (t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; } };
+        let raf = 0;
+        const draw = () => { if (raf) return; raf = requestAnimationFrame(async () => { raf = 0; const cv = view.canvas(), lay = await xmPreview(cv, d, d.wm); if (lay) view.shown(cv); showNote(lay); }); };
+        const field = (id, k) => $(id).addEventListener('input', (e) => { d[k] = e.target.value; xmStore(); view.home(); draw(); if (k === 'msg') grow(); });
+        field('xmTo', 'to'); field('xmFrom', 'from'); field('xmMsg', 'msg');
+        for (const [id, k] of [['xmRough', 'rough'], ['xmGap', 'gap']]) $(id).addEventListener('input', (e) => { d[k] = Number(e.target.value); xmStore(); draw(); });
+        $('xmShuffle').addEventListener('click', () => { d.seed = Math.floor(Math.random() * 9e7) + 1e7; xmStore(); draw(); });
+        $('xmBack').addEventListener('click', () => { xmView = 'pick'; renderAll(); });
+        $('xmIdea').addEventListener('click', () => {
+          d.msg = XM_IDEAS[(XM_IDEAS.indexOf(d.msg) + 1) % XM_IDEAS.length]; $('xmMsg').value = d.msg; grow(); xmStore(); draw();
+        });
+        const cardChanged = () => {
+          xmStore();
+          main.querySelectorAll('.xm-thumb').forEach(t => t.setAttribute('aria-pressed', String(t.getAttribute('data-xm-pick') === d.card)));
+          xmSetPressed(main, 'data-xm-go', d.card);
+          $('xmStage').style.background = xmCard(d.card).stage; draw(); xmRefreshSave();
+        };
+        view = xmCardView($('xmFit'), d, cardChanged);
+        main.querySelectorAll('.xm-thumb').forEach(b => b.addEventListener('click', () => view.go(b.getAttribute('data-xm-pick'))));
+        main.querySelectorAll('[data-xm-go]').forEach(b => b.addEventListener('click', () => view.go(b.getAttribute('data-xm-go'))));
+        main.querySelectorAll('[data-xm-fmt]').forEach(b => b.addEventListener('click', () => { d.fmt = b.getAttribute('data-xm-fmt'); xmSetPressed(main, 'data-xm-fmt', d.fmt); xmStore(); xmRefreshSave(); }));
+        $('xmWm').addEventListener('change', (e) => { d.wm = !e.target.checked; draw(); });
+        $('xmSaveBtn').addEventListener('click', (e) => xmSave(e.currentTarget));
+        xmRefreshSave(); grow(); draw();
+        setTimeout(() => xmEnvReady().catch(() => {}), 2500);      // envelope pictures, ready before they are needed
+        fetchWalletStatus().then(xmRefreshSave);
+      }
+
+      function xmHomeHtml() {
+        if (!xmasOn()) return '';
+        return `
+            <div class="xm-lights" style="margin:-8px 0 -6px">${xmLights()}</div>
+            <section class="xm-promo" style="order:0"><span class="xm-sit">${xmDeco('gift-1', 'width:44px')}${xmDeco('gift-2', 'width:78px')}</span>
+              <div style="flex:1 1 240px;display:flex;flex-direction:column;align-items:flex-start;gap:12px">
+                <h2>${bt('ส่งการ์ดคริสต์มาส<br>ด้วยลายมือของคุณ', 'Send a Christmas card<br>in your own handwriting')}</h2>
+                <p class="text-[15px] text-[#5F5F65] leading-relaxed">${bt('ฟรี กี่ใบก็ได้', 'Free, as many as you like')}</p>
+                <button type="button" id="xmHomeGo" class="xm-btn">${bt('เลือกการ์ด', 'Choose a card')}</button>
+                ${xmCdLine()}
+              </div>
+              <div class="xm-promo-cards">${['tree', 'gifts', 'deer'].map(id => `<button type="button" data-xm-home="${id}" aria-label="${bt('การ์ด', 'Card: ')}${bt(xmCard(id).th, xmCard(id).en)}"><i>${xmImg(xmCard(id))}<canvas data-xm-mini="${id}" aria-hidden="true"></canvas></i></button>`).join('')}</div>
+            </section>`;
+      }
+      function xmWireHome(main) {
+        if (xmasOn()) setTimeout(() => { if (main.querySelector('[data-xm-mini]')) xmMinis(main); }, 350);      // after the page itself is up
+        const go = main.querySelector('#xmHomeGo');
+        if (go) go.addEventListener('click', () => { state.tab = 'cards'; xmView = 'pick'; renderAll(); });
+        main.querySelectorAll('[data-xm-home]').forEach(b => b.addEventListener('click', () => { xmDraft.card = b.getAttribute('data-xm-home'); xmStore(); state.tab = 'cards'; xmView = 'write'; renderAll(); }));
+      }
+      function xmDressLogo() {
+        const box = document.querySelector('#sidebarHeaderRow .sb-expanded-only'), has = document.getElementById('xmHat');
+        if (!xmasOn()) { if (has) has.remove(); return; }
+        if (box && !has) { box.classList.add('xm-logo'); box.insertAdjacentHTML('beforeend', `<span id="xmHat" class="xm-hat">${xmDeco('hat', 'display:block;width:100%')}</span>`); }
+      }
+
+      // Landing page before sign-in: try writing straight onto a card
+      function renderXmasLanding(main) {
+        const d = { card: xmDraft.card, to: '', from: '', msg: '' };
+        let typed = '';      // until the visitor types, each card shows its own greeting
+        const words = () => { d.msg = typed.trim() ? typed : (XM_SHELF[d.card] || XM_IDEAS)[0]; };
+        words();
+        const logo = document.querySelector('#sidebarHeaderRow img');
+        main.innerHTML = `
+          <div class="xm-land">
+            <div class="xm-lights">${xmLights()}</div>
+            <div class="xm-landhead"><div class="xm-logo"><span class="xm-hat">${xmDeco('hat', 'display:block;width:100%')}</span><img src="${logo ? logo.src : ''}" alt="LineLux" style="height:34px;width:auto;display:block"></div><button type="button" data-xm-login>${bt('เข้าสู่ระบบ', 'Sign in')}</button></div>
+            <div class="xm-lm">${xmDeco('spark-red', 'position:absolute;left:3%;top:9%;width:28px')}${xmDeco('spark-gold', 'position:absolute;right:5%;top:20%;width:22px')}${xmDeco('spark-blue', 'position:absolute;right:7%;bottom:16%;width:20px')}
+              <h1 class="xm-lh"><p>${bt('การ์ดคริสต์มาส', 'Christmas cards')}</p><canvas id="xmTitle" role="img" aria-label="${bt('ในลายมือคุณ', 'in your handwriting')}"></canvas></h1>
+              <div class="xm-lc"><span class="xm-peek">${xmDeco('deer', 'display:block;width:100%')}</span><div class="xm-card"><canvas id="xmCanvas" role="img" aria-label="${bt('ตัวอย่างการ์ด', 'Card preview')}" oncontextmenu="return false"></canvas></div><span class="xm-by">${xmDeco('gift-2', '')}</span></div>
+              <div class="xm-lf">
+                <label class="xm-lab" style="position:relative;font-size:14px">${bt('ลองพิมพ์', 'Try typing')}<input id="xmTry" class="xm-inp" style="font-size:20px;min-height:50px" maxlength="60" autocomplete="off" placeholder="${bt('พิมพ์คำอวยพร', 'Type a greeting')}">${XM_ART.under[3]}</label>
+                <div class="xm-lthumbs">${xmThumbs(d.card)}</div>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px"><button type="button" class="xm-btn" data-xm-login>${bt('ใช้ลายมือของฉัน', 'Use my handwriting')}</button>${xmCdLine()}</div>
+              </div>
+            </div>
+            <footer style="padding:0 5% 18px">${legalLinksHtml()}</footer>
+          </div>`;
+        main.querySelectorAll('[data-xm-login]').forEach(b => b.addEventListener('click', () => { state.tab = 'login'; renderAll(); }));
+        const cv = document.getElementById('xmCanvas'), inp = document.getElementById('xmTry');
+        let raf = 0;
+        const draw = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; xmPreview(cv, d, true); }); };
+        inp.addEventListener('input', () => { typed = inp.value; if (typed.trim()) { xmDraft.msg = typed; xmStore(); } words(); draw(); });
+        inp.addEventListener('paste', (e) => { e.preventDefault(); showToast(bt('ลองพิมพ์ด้วยตัวเองได้เลย', 'Pasting is off here — try typing')); });
+        main.querySelectorAll('.xm-thumb').forEach(b => b.addEventListener('click', () => { d.card = xmDraft.card = b.getAttribute('data-xm-pick'); xmStore(); words(); xmSetPressed(main, 'data-xm-pick', d.card); draw(); }));
+        try { xmDrawTitle(document.getElementById('xmTitle'), bt('ในลายมือคุณ', 'in your hand')); } catch (e) { noteErr(e, 'xmas-title'); }
+        draw();
+      }
+      function xmDrawTitle(cv, text) {
+        xmGap = xmSeed = 0;
+        const f = 78, L = xmLayoutBlock(text, f, 900), g = L.items.filter(it => it.type === 'glyph'), y0 = Math.min(...g.map(it => it.baselineY));
+        const xs = g.filter(it => !it.isCombining), x0 = Math.min(...xs.map(it => it.x)), x1 = Math.max(...xs.map(it => it.x + it.glyphW));
+        const w = Math.ceil(x1 - x0 + 12), h = Math.ceil(f * 1.72), dx = 6 - x0, dy = f * 1.18 - y0;
+        const items = g.map(it => { const n = { ...it, baselineY: it.baselineY + dy, textColor: '#1D1D1F', page: 1 }; if (n.isCombining) n.baseCenterX += dx; else n.x += dx; return n; });
+        const keep = { tb: state.textboxes, a4: state.a4PreviewMode, pdf: loadedPdfDoc, bg: loadedPdfBgCanvas };
+        try {
+          state.textboxes = []; state.a4PreviewMode = false; loadedPdfDoc = null; loadedPdfBgCanvas = null;
+          cv._forceWidth = w; cv._minHeight = h; cv._forceDpr = 2;
+          renderVariationPreviewCanvas(cv, '', f, 1.5, 0, { items, pills: [], markers: [], metrics: null, pageCount: 1, totalHeight: h, contentHeight: h }, 1);
+        } finally { state.textboxes = keep.tb; state.a4PreviewMode = keep.a4; loadedPdfDoc = keep.pdf; loadedPdfBgCanvas = keep.bg; }
+      }
+
       function renderSettings(main) {
         const inkTrackSvg = '<svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 160 8" stroke="#1D1D1F" stroke-linecap="round"><path d="M2 4.2Q20 3.2 40 4.1T80 4.3T120 3.8T158 4.2" stroke-width="1.7" vector-effect="non-scaling-stroke"></path><path d="M3 3.8Q24 4.8 44 3.9T86 4.1T124 4.5T157 3.7" opacity="0.4" stroke-width="1.1" vector-effect="non-scaling-stroke"></path></svg>';
         const inkCheckSvg = '<svg aria-hidden="true" class="pc-box" fill="none" stroke="#1D1D1F" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M5.2 3.6 C 9.6 3.2, 14.8 3.8, 18.9 3.3 C 20.5 3.4, 20.9 4.7, 20.7 6.3 C 20.5 10.4, 20.9 14.6, 20.6 18.6 C 20.4 20.3, 19.3 20.7, 17.7 20.6 C 13.2 20.8, 9.1 20.4, 5.3 20.7 C 3.7 20.6, 3.3 19.5, 3.4 17.9 C 3.6 13.4, 3.2 9.4, 3.5 5.6 C 3.6 4.1, 4.5 3.4, 6.6 3.7" stroke-width="1.9"></path><path d="M4.8 4.1 C 9.4 3.9, 14.6 3.5, 19.3 3.9 C 20.4 4.2, 20.3 5.6, 20.2 7 C 20.1 11, 20.4 15.2, 20.1 18.9 C 19.9 20.1, 18.8 20.2, 17.2 20.2 C 12.8 20.3, 8.8 20.1, 5.6 20.2 C 4.2 20.1, 3.9 19, 3.9 17.4 C 4 13, 3.8 9.2, 4 5.9" opacity="0.4" stroke-width="1.3"></path></svg><svg aria-hidden="true" class="pc-tick" fill="none" stroke="#1D1D1F" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M6.2 12.4 Q 8 13.9, 10 17 Q 13.6 10.2, 21.4 2.6" pathLength="100" stroke-width="2.1"></path><path d="M6.7 12 Q 8.4 14.3, 10.3 16.6 Q 14.2 9.8, 20.8 3.3" opacity="0.4" pathLength="100" stroke-width="1.3"></path></svg>';
@@ -17017,6 +18113,9 @@ ${isGuest ? `
           if (r1) r1.classList.add('hidden');
           if (r2) r2.classList.add('hidden');
         }
+        if (state.tab === 'cards' && (!xmasOn() || !currentUser)) state.tab = currentUser ? 'dashboard' : 'preview';
+        xmDemoFont = false;   // only the card writer turns it on
+        document.body.classList.toggle('xm-landing', !currentUser && state.tab === 'preview' && xmasOn());
         const sidebarEl = document.getElementById('sidebar');
         const mobileMenuBtn = document.getElementById('mobileMenuBtn');
         const mobileAuthBtn = document.getElementById('mobileAuthBtn');
@@ -17030,7 +18129,7 @@ ${isGuest ? `
         } else {
           document.body.classList.remove('guest-capture-shield');
           if (mainElForPad) {
-            mainElForPad.classList.remove('!p-0');
+            mainElForPad.classList.toggle('!p-0', state.tab === 'cards' && xmView === 'write');
             if (state.tab === 'preview') mainElForPad.classList.add('!p-2', 'sm:!p-3');
             else mainElForPad.classList.remove('!p-2', 'sm:!p-3');
           }
@@ -17045,6 +18144,8 @@ ${isGuest ? `
           if (state.librarySubView === 'studio') renderStudio(main);
           else renderMyFonts(main);
         }
+        else if (state.tab === 'cards') renderXmasCards(main);
+        else if (state.tab === 'preview' && !currentUser && xmasOn()) renderXmasLanding(main);
         else if (state.tab === 'preview') renderPreview(main);
         else if (state.tab === 'login') renderLogin(main);
         else if (state.tab === 'settings') renderSettings(main);
@@ -17255,7 +18356,7 @@ ${isGuest ? `
         const idb = await loadFromIndexedDB();
         try {
           const ui = JSON.parse(localStorage.getItem(UI_STATE_KEY) || 'null');
-          if (ui && ['dashboard', 'my-fonts', 'preview', 'settings', 'login'].includes(ui.tab)) {
+          if (ui && ['dashboard', 'my-fonts', 'preview', 'cards', 'settings', 'login'].includes(ui.tab)) {
             state.tab = ui.tab;
             state.librarySubView = ui.librarySubView || 'list';
           }
