@@ -3662,7 +3662,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-23.16';
+      const LINELUX_APP_BUILD = '2026-12-23.17';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -7559,6 +7559,19 @@
         saveState(false); // Debounced! Never lags on 2nd stroke
       }
 
+      // Shared by every writing cell: a resting palm usually lands on a different cell than the pencil
+      const cellInput = { penSeen: false, lastPenTime: 0, dropTouch: null };
+      const FINGER_CHOSEN_KEY = 'linelux_finger_chosen';
+      let fingerChosen = false;   // the user picked Finger Drawing in Settings (it is also the default, so inputMode alone cannot tell)
+      try { fingerChosen = localStorage.getItem(FINGER_CHOSEN_KEY) === '1'; } catch (_) {}
+      function setInputMode(mode) {
+        state.inputMode = mode;
+        fingerChosen = mode === 'finger_drawing';
+        try { localStorage.setItem(FINGER_CHOSEN_KEY, fingerChosen ? '1' : '0'); } catch (_) {}
+        saveState(true);
+        renderAll();
+      }
+
       function attachCellEvents(card, canvas, spec) {
         const proj = getActiveProject();
         const getStrokes = () => (proj.glyphs[spec.codepoint] && proj.glyphs[spec.codepoint].strokes) || [];
@@ -7573,7 +7586,6 @@
 
         let activeStroke = null;
         let activePointerId = null;
-        let lastPenTime = 0;
         let pendingTouchStart = null;
         let rafPending = false;
         let cachedRect = null;
@@ -7635,10 +7647,15 @@
           if (pType === 'touch') {
             if (state.inputMode === 'pencil_only') return;
             if (activePointerId !== null) return;
-            if (lastPenTime > 0 && now - lastPenTime < 450) return;
-            if (Math.max(e.width || 1, e.height || 1) >= 24) return;
+            if (cellInput.lastPenTime > 0 && now - cellInput.lastPenTime < 450) return;
+            // Fingertips are wider than 24px too, so size only counts as "palm" for pencil users who did not pick Finger Drawing
+            if (cellInput.penSeen && !fingerChosen && Math.max(e.width || 1, e.height || 1) >= 24) return;
           }
-          if (pType === 'pen') lastPenTime = now;
+          if (pType === 'pen') {
+            cellInput.penSeen = true;
+            cellInput.lastPenTime = now;
+            if (cellInput.dropTouch) cellInput.dropTouch();   // the palm landed before the pencil: throw its mark away
+          }
           e.preventDefault();
 
           // Only update selection border if switching cells (avoids DOM thrashing on 2nd stroke!)
@@ -7659,12 +7676,14 @@
 
           const pt = getPoint(e);
           pendingTouchStart = pType === 'touch' ? pt : null;
+          if (pType === 'touch') cellInput.dropTouch = dropTouch;
           activeStroke = { id: 'st_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), width: (proj.strokeWidth || state.strokeWidth || 3.2), points: [pt] };
           if (pType !== 'touch') scheduleRender();
         });
 
         canvas.addEventListener('pointermove', (e) => {
           if (!activeStroke || activePointerId !== e.pointerId) return;
+          if (e.pointerType === 'pen') cellInput.lastPenTime = e.timeStamp || Date.now();
           e.preventDefault();
           const raw = getPoint(e);
           const pts = activeStroke.points;
@@ -7683,8 +7702,16 @@
           }
         });
 
+        const dropTouch = () => {
+          cellInput.dropTouch = null;
+          activePointerId = null; cachedRect = null; activeStroke = null; pendingTouchStart = null;
+          rebuildBaseCache();
+        };
+
         const finishStroke = (e) => {
           if (e && activePointerId !== null && e.pointerId !== activePointerId) return;
+          if (cellInput.dropTouch === dropTouch) cellInput.dropTouch = null;
+          if (e && e.pointerType === 'pen') cellInput.lastPenTime = e.timeStamp || Date.now();
           activePointerId = null;
           cachedRect = null;
           if (!activeStroke) return;
@@ -18030,8 +18057,8 @@ ${isGuest ? `
 
         document.getElementById('setLangTh').addEventListener('click', () => { state.lang = 'th'; saveState(true); renderAll(); });
         document.getElementById('setLangEn').addEventListener('click', () => { state.lang = 'en'; saveState(true); renderAll(); });
-        document.getElementById('setModePencil').addEventListener('click', () => { state.inputMode = 'pencil_only'; saveState(true); renderAll(); });
-        document.getElementById('setModeFinger').addEventListener('click', () => { state.inputMode = 'finger_drawing'; saveState(true); renderAll(); });
+        document.getElementById('setModePencil').addEventListener('click', () => setInputMode('pencil_only'));
+        document.getElementById('setModeFinger').addEventListener('click', () => setInputMode('finger_drawing'));
         document.getElementById('setSmoothSlider').addEventListener('input', (e) => { state.smoothing = Number(e.target.value); document.getElementById('setSmoothVal').textContent = Math.round(state.smoothing*100)+'%'; saveState(false); });
         document.getElementById('setCenterGuide').addEventListener('change', (e) => { state.showCenterGuide = e.target.checked; saveState(true); });
         document.getElementById('setGhostChar').addEventListener('change', (e) => { state.showGhostChar = e.target.checked; saveState(true); });
