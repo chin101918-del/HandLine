@@ -3633,7 +3633,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-23.10-xmas';
+      const LINELUX_APP_BUILD = '2026-12-23.11-xmas';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -17369,6 +17369,17 @@ const XM_ENV = {"back": "<svg aria-hidden=\"true\" viewBox=\"0 0 300 204\" style
         } catch (e) { noteErr(e, 'xmas-send'); } finally { ov.remove(); }
       }
 
+      // Totals for the dashboard (card, file type, foot line or not). Nothing about who saved it or what it says.
+      const XM_EVENT = 'xmas-2026';
+      async function xmCount(d, paid) {
+        try {
+          const k = 'linelux_card_counted_' + XM_EVENT, first = !localStorage.getItem(k);
+          const { error } = await supabaseClient.rpc('count_card_export', { p_event: XM_EVENT, p_card: d.card, p_fmt: d.fmt, p_watermark: !!d.wm, p_paid: paid, p_first: first });
+          if (error) throw error;
+          if (first) localStorage.setItem(k, '1');
+        } catch (e) { noteErr(e, 'xmas-count'); }
+      }
+
       async function xmSave(btn) {
         const d = { ...xmDraft };
         if (!(d.msg || '').trim()) { const t = document.getElementById('xmMsg'); if (t) t.focus(); showToast(bt('พิมพ์คำอวยพรก่อนนะ', 'Write a greeting first')); return; }
@@ -17394,6 +17405,7 @@ const XM_ENV = {"back": "<svg aria-hidden=\"true\" viewBox=\"0 0 300 204\" style
           if (r === 'cancelled') { if (ticket) await billingRefund(ticket); return; }
           const paid = ticket; ticket = null;      // the file is out: nothing after this may refund it
           if (paid) xmMarkPaid(d);
+          xmCount(d, !!paid);
           await xmSend(xmCard(d.card));
           if (paid) { paperUsedToast(1, bt('บันทึกการ์ดแล้ว', 'Card saved')); }
           else showToast(bt('บันทึกการ์ดแล้ว', 'Card saved'));

@@ -270,6 +270,20 @@
           <div id="funnelContainer"></div>
         </div>
       </div>
+
+      <div class="card hidden" id="cardStats">
+        <div class="card-h">
+          <h2 class="title">การ์ดคริสต์มาส <span class="muted" style="font-weight:400">ทั้งงาน</span></h2>
+          <span class="tag num" id="cardStatsMine"></span>
+        </div>
+        <div class="hero-stats" id="cardStatsTop" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin:0 0 14px"></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>แบบ</th><th class="r">รวม</th><th class="r">มีลายน้ำ</th><th class="r">ไม่มีลายน้ำ</th><th class="r">สัดส่วน</th></tr></thead>
+            <tbody id="cardStatsBody"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <!-- REVENUE -->
@@ -547,6 +561,27 @@
       // real visitor count from site_visits; null when the tracking SQL is not installed yet
       function visitorCount() { return visitorsData && visitorsData.visitors != null ? Number(visitorsData.visitors) : null; }
 
+      // ---------- holiday cards ----------
+      const CARD_EVENT = 'xmas-2026', CARD_NAMES = { tree: 'ต้นไม้', lights: 'คืนแสงไฟ', gifts: 'แมวในกล่อง', snowman: 'มนุษย์หิมะ', wreath: 'พวงหรีด', deer: 'กวางพันไฟ' };
+      let cardData = null;
+      async function loadCards() {
+        const { data, error } = await rpc('admin_card_exports', { p_event: CARD_EVENT });
+        if (error || !data) return;
+        cardData = data; renderCards();
+      }
+      function renderCards() {
+        const c = cardData; $('cardStats').classList.toggle('hidden', !c);
+        if (!c) return;
+        const all = Number(c.sheets), pct = n => all ? Math.round(n / all * 100) + '%' : '—', f = c.fmts || {};
+        const box = (l, v) => `<div><span class="lbl">${esc(l)}</span><b class="num">${esc(v)}</b></div>`;
+        $('cardStatsTop').innerHTML = box('ส่งออก', fmtNum(all) + ' แผ่น') + box('มีลายน้ำ', fmtNum(c.with_wm)) + box('ไม่มีลายน้ำ', fmtNum(c.no_wm)) + box('จ่ายกระดาษ', fmtNum(c.paid) + ' แผ่น')
+          + box('คน (โดยประมาณ)', fmtNum(c.devices)) + box('PDF / PNG / Goodnotes', [f.pdf, f.png, f.gn].map(n => fmtNum(n || 0)).join(' / '));
+        $('cardStatsMine').textContent = Number(c.mine) ? `ไม่รวมที่คุณลองเอง ${fmtNum(c.mine)}` : '';
+        const by = Object.fromEntries((c.cards || []).map(r => [r.card, r]));
+        const rows = [...new Set([...(c.cards || []).map(r => r.card), ...Object.keys(CARD_NAMES)])].map(k => by[k] || { card: k, sheets: 0, with_wm: 0, no_wm: 0 });
+        $('cardStatsBody').innerHTML = rows.map(r => `<tr><td>${esc(CARD_NAMES[r.card] || r.card)}</td><td class="r num"><b>${fmtNum(r.sheets)}</b></td><td class="r num">${fmtNum(r.with_wm)}</td><td class="r num">${fmtNum(r.no_wm)}</td><td class="r num muted">${pct(r.sheets)}</td></tr>`).join('');
+      }
+
       function renderOverview(d) {
         const k = d.kpis || {}, series = d.daily_series || [];
         $('revTotal').textContent = fmtBaht(k.total_revenue_thb);
@@ -795,7 +830,7 @@
 
       async function loadData(opts) {
         opts = opts || {};
-        if (!opts.force && isFresh()) { setLoading(false); renderActiveTab(); return; }   // < 15 min old: no database call
+        if (!opts.force && isFresh()) { setLoading(false); renderActiveTab(); if (!cardData && canQuery()) loadCards().catch(() => {}); return; }   // < 15 min old: no database call
         if (inFlight) { pending = true; return; }
         if (!canQuery()) return;
         inFlight = true; setBusy(true);
@@ -803,6 +838,7 @@
           const days = selectedDays;
           if (tabNeedsUsers() || opts.forceUsers) ensureUsersLoaded(!!opts.forceUsers || (!!opts.quiet && usersLoadedLive));
           const visitorsP = loadVisitors(days); // runs alongside the summary
+          loadCards().catch(() => {});
           const { data, error } = await rpc('admin_dashboard_summary', { p_days: days });
           if (error) throw error;
           if (days !== selectedDays) { pending = true; return; }
@@ -832,7 +868,7 @@
       }
       function clearData() {
         cacheClear();
-        dashboardData = null; visitorsData = null; usersData = []; usersLoadedLive = false; lastUpdated = null; isStale = false; fastToken = null;
+        dashboardData = null; visitorsData = null; cardData = null; $('cardStats').classList.add('hidden'); usersData = []; usersLoadedLive = false; lastUpdated = null; isStale = false; fastToken = null;
       }
       const isAdmin = u => Boolean(u && ADMIN_EMAILS.includes((u.email || '').toLowerCase()));
       function applySession(session) {
