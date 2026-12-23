@@ -3662,7 +3662,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-23.18';
+      const LINELUX_APP_BUILD = '2026-12-23.19';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -15935,6 +15935,15 @@ ${isGuest ? `
             }, { passive: false });
           }
           applyZoomRef = applyPdfZoom;
+          // Pages get their real height only when they are drawn, after the zoom was applied. Without this the
+          // scroll area kept its first height and the last pages of a long PDF could not be reached.
+          if (zoomStack && zoomSizer && typeof ResizeObserver === 'function') {
+            new ResizeObserver(() => {
+              if (!zoomStack.offsetHeight) return;
+              const h = Math.round(zoomStack.offsetHeight * (pdfZoom || 1) * computeA4Fit()) + 'px';
+              if (zoomSizer.style.height !== h) zoomSizer.style.height = h;
+            }).observe(zoomStack);
+          }
           if (zoomScroll && !zoomScroll.__pinchBound) {
             zoomScroll.__pinchBound = true;
             zoomScroll.style.touchAction = 'pan-x pan-y';   // the browser must not zoom the whole page
