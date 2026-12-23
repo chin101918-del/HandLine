@@ -562,7 +562,7 @@
       function visitorCount() { return visitorsData && visitorsData.visitors != null ? Number(visitorsData.visitors) : null; }
 
       // ---------- holiday cards ----------
-      const CARD_EVENT = 'xmas-2026', CARD_NAMES = { tree: 'ต้นไม้', lights: 'คืนแสงไฟ', gifts: 'แมวในกล่อง', snowman: 'มนุษย์หิมะ', wreath: 'พวงหรีด', deer: 'กวางพันไฟ' };
+      const CARD_EVENT = 'xmas-2026', CARD_NAMES = { tree: 'ต้นไม้', lights: 'คืนแสงไฟ', gifts: 'แมวในกล่อง', snowman: 'มนุษย์หิมะ', wreath: 'พวงหรีด', deer: 'กวางจมูกแดง' };
       let cardData = null;
       async function loadCards() {
         const { data, error } = await rpc('admin_card_exports', { p_event: CARD_EVENT });
