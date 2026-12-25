@@ -3670,7 +3670,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-25.3';
+      const LINELUX_APP_BUILD = '2026-12-25.4';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -6908,6 +6908,10 @@
         return box;
       }
 
+      // เ แ belong to the letter AFTER them. They are thin, and the minimum letter width used to put all its spare room on their right:
+      // tight to the word before, far from their own consonant. Now they take only their ink, a little air in front and a normal gap behind.
+      const THAI_LEAD_THIN = new Set([0x0E40, 0x0E41]);
+      const THAI_LEAD_BEFORE = 0.1, THAI_LEAD_AFTER = 0.05;   // em, on top of the usual letter gap
       function computePreviewLayout(input, proj, variation, fontSize, lineHeight, baseTracking, guides, maxWidth, extraProjects = null, measureCtx = null, isA4 = false, paperStyleOverride = null, defaultAlign = null) {
         const rng = createSeededRng(variation.seed);
         const lastChosenByCp = {};
@@ -7210,6 +7214,7 @@
                 const sp = Math.max((first.canvasHeight || 120) * (guides.baseline - guides.ascender), 1);
                 const scf = (fontSize * effMul) / sp;
                 cw = isFinite(mn) ? Math.max((mx - mn) * scf, fontSize * 0.18 * effMul) : fontSize * 0.5 * effMul;
+                if (THAI_LEAD_THIN.has(cp) && isFinite(mn)) cw = (mx - mn) * scf + fontSize * effMul * (THAI_LEAD_AFTER + (ti > 0 ? THAI_LEAD_BEFORE : 0));
               } else if (measureCtx) {
                 const fam = (first && first.isTtf && first.ttfFamily) ? `"${first.ttfFamily}", "Noto Sans Thai", sans-serif` : '"Noto Sans Thai", "Inter", sans-serif';
                 measureCtx.font = `400 ${Math.round(fontSize * effMul)}px ${fam}`;
@@ -7394,7 +7399,8 @@
               const charSpaceDelta = intensity === 0 ? 0 : (rng() * 2 - 1) * charSpacePct * (fontSize * 0.28 * scriptScale) * intensity;
               const isDrawnGlyph = Boolean(selectedInst && selectedInst.strokes && selectedInst.strokes.length > 0);
               const baseCharGap = isDrawnGlyph ? fontSize * (scr.scriptPos ? 0.025 : 0.04) : 0;
-              const charSpaceAfter = Number((baseCharGap + baseTracking + charSpaceDelta).toFixed(2));
+              const leadThin = isDrawnGlyph && THAI_LEAD_THIN.has(cp);
+              const charSpaceAfter = Number((baseCharGap + (leadThin ? fontSize * scaleFactor * THAI_LEAD_AFTER : 0) + baseTracking + charSpaceDelta).toFixed(2));
 
               const chCanvas = (selectedInst && selectedInst.canvasHeight) || 120;
               const span = Math.max(chCanvas * (guides.baseline - guides.ascender), 1);
@@ -7405,7 +7411,7 @@
               }
               let glyphW;
               if (selectedInst && selectedInst.strokes && isFinite(minX)) {
-                glyphW = Math.max((maxX - minX) * scale, fontSize * 0.18 * scaleFactor);
+                glyphW = Math.max((maxX - minX) * scale, leadThin ? 1 : fontSize * 0.18 * scaleFactor);
               } else if (measureCtx) {
                 const fam = (selectedInst && selectedInst.isTtf && selectedInst.ttfFamily)
                   ? `"${selectedInst.ttfFamily}", "Noto Sans Thai", sans-serif`
@@ -7425,6 +7431,8 @@
                 lastAdvanceGap = 0;
                 if (hlCol) activePill = { page: currentPage, x: cursorX, y: baselineY, color: hlCol };
               }
+
+              if (leadThin && activeBase) cursorX += fontSize * scaleFactor * THAI_LEAD_BEFORE;   // not at the start of a word or line
 
               // Tighten Thai Sara Am (ำ U+0E33) so the nikhahit circle sits over the preceding consonant & the า stem hugs snugly!
               if (cp === 0x0E33 && activeBase) {
