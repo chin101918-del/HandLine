@@ -3650,6 +3650,14 @@
         <button id="popHlColToggle" type="button" class="pr-1.5 pl-0.5 py-1 text-[10px] text-[#8E8E93] hover:text-[#1D1D1F]" title="เลือกสีไฮไลท์">▾</button>
       </div>
     </div>
+    <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[#F2F2F7]">
+      <div class="inline-flex items-center rounded-lg bg-[#F5F5F7] px-0.5 py-0.5 text-xs text-[#424245]" title="ความหนาเฉพาะข้อความที่เลือก">
+        <button id="popInkDecBtn" type="button" class="w-8 h-7 flex items-center justify-center rounded-md hover:bg-white" aria-label="บางลง"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M5 17 C 8 6, 12 6, 12 12 S 16 18, 19 7" stroke-width="1.3"/></svg></button>
+        <span id="popInkVal" class="min-w-[36px] text-center font-mono text-[11px] font-semibold text-[#1D1D1F] select-none">100%</span>
+        <button id="popInkIncBtn" type="button" class="w-8 h-7 flex items-center justify-center rounded-md hover:bg-white" aria-label="หนาขึ้น"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M5 17 C 8 6, 12 6, 12 12 S 16 18, 19 7" stroke-width="3.6"/></svg></button>
+      </div>
+      <button id="popShuffleBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#1D1D1F] hover:bg-[#F2F2F7]" title="สุ่มเฉพาะข้อความที่เลือก"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg><span>สุ่มตรงนี้</span></button>
+    </div>
     <div id="popTextColRow" class="pt-1.5 border-t border-[#F2F2F7] flex flex-wrap gap-1.5 px-1 hidden"><button type="button" data-pop-tc="#1D1D1F" title="Default" class="w-5 h-5 rounded-full border border-black/10" style="background:#1D1D1F;"></button><button type="button" data-pop-tc="#787774" title="Gray" class="w-5 h-5 rounded-full border border-black/10" style="background:#787774;"></button><button type="button" data-pop-tc="#9F6B53" title="Brown" class="w-5 h-5 rounded-full border border-black/10" style="background:#9F6B53;"></button><button type="button" data-pop-tc="#D9730D" title="Orange" class="w-5 h-5 rounded-full border border-black/10" style="background:#D9730D;"></button><button type="button" data-pop-tc="#CB912F" title="Yellow" class="w-5 h-5 rounded-full border border-black/10" style="background:#CB912F;"></button><button type="button" data-pop-tc="#448361" title="Green" class="w-5 h-5 rounded-full border border-black/10" style="background:#448361;"></button><button type="button" data-pop-tc="#337EA9" title="Blue" class="w-5 h-5 rounded-full border border-black/10" style="background:#337EA9;"></button><button type="button" data-pop-tc="#9065B0" title="Purple" class="w-5 h-5 rounded-full border border-black/10" style="background:#9065B0;"></button><button type="button" data-pop-tc="#C14C8A" title="Pink" class="w-5 h-5 rounded-full border border-black/10" style="background:#C14C8A;"></button><button type="button" data-pop-tc="#D44C47" title="Red" class="w-5 h-5 rounded-full border border-black/10" style="background:#D44C47;"></button></div>
     <div id="popHlColRow" class="pt-1.5 border-t border-[#F2F2F7] flex flex-wrap gap-1.5 px-1 hidden"><button type="button" data-pop-hc="#FEF08A" title="Yellow" class="w-5 h-5 rounded-full border border-black/10" style="background:#FEF08A;"></button><button type="button" data-pop-hc="#E8E8E6" title="Gray" class="w-5 h-5 rounded-full border border-black/10" style="background:#E8E8E6;"></button><button type="button" data-pop-hc="#EFE3DC" title="Brown" class="w-5 h-5 rounded-full border border-black/10" style="background:#EFE3DC;"></button><button type="button" data-pop-hc="#FED7AA" title="Orange" class="w-5 h-5 rounded-full border border-black/10" style="background:#FED7AA;"></button><button type="button" data-pop-hc="#BBF7D0" title="Green" class="w-5 h-5 rounded-full border border-black/10" style="background:#BBF7D0;"></button><button type="button" data-pop-hc="#BAE6FD" title="Blue" class="w-5 h-5 rounded-full border border-black/10" style="background:#BAE6FD;"></button><button type="button" data-pop-hc="#E9D5FF" title="Purple" class="w-5 h-5 rounded-full border border-black/10" style="background:#E9D5FF;"></button><button type="button" data-pop-hc="#FBCFE8" title="Pink" class="w-5 h-5 rounded-full border border-black/10" style="background:#FBCFE8;"></button><button type="button" data-pop-hc="#FECACA" title="Red" class="w-5 h-5 rounded-full border border-black/10" style="background:#FECACA;"></button></div>
   </div>
@@ -3662,7 +3670,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-23.19';
+      const LINELUX_APP_BUILD = '2026-12-25.3';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -6306,12 +6314,13 @@
         return { lookupCp: cp, displayChar: ch, scriptPos: null, isUnicodeScript: false };
       }
 
-      function collectVariationInstancesForScript(cp, lookupCp, sourceProjects) {
-        if (lookupCp === cp) return collectVariationInstances(cp, sourceProjects);
-        const direct = collectVariationInstances(cp, sourceProjects);
+      function collectVariationInstancesForScript(cp, lookupCp, sourceProjects, pool = null) {
+        const collect = (c) => pool ? pool(c) : collectVariationInstances(c, sourceProjects);
+        if (lookupCp === cp) return collect(cp);
+        const direct = collect(cp);
         const hasDirectDrawn = direct.some(inst => inst && inst.strokes && inst.strokes.length > 0);
         if (hasDirectDrawn) return direct;
-        const baseInsts = collectVariationInstances(lookupCp, sourceProjects);
+        const baseInsts = collect(lookupCp);
         return baseInsts.length > 0 ? baseInsts : direct;
       }
 
@@ -6354,6 +6363,385 @@
         return pool;
       }
 
+      // ===== Even handwriting (even-1) =====
+      // Imported .TTF letters are filled shapes, letters written in LineLux are pen strokes, so side by side their thickness and height
+      // never matched. Each .TTF letter is traced to its centre line (= pen strokes, like the rest), then every set is fitted to one
+      // thickness, height and baseline. Saved fonts are never changed: this only happens while a page is laid out.
+      const TTF_TRACE_PX = 160;
+      const __ttfTrace = new Map();     // family → { cps: Set|null, glyphs: Map(cp → strokes | null) }
+      let __ttfTraceCtx = null;
+      const lossyTraces = new WeakSet();
+
+      // Characters the font file really has (null = unknown). Without this the browser silently borrows letters from another font.
+      function readTtfCodepoints(b64) {
+        try {
+          const bin = atob(b64), n = bin.length;
+          const u8 = (o) => o < n ? bin.charCodeAt(o) : 0, u16 = (o) => (u8(o) << 8) | u8(o + 1), u32 = (o) => u16(o) * 65536 + u16(o + 2);
+          let cmap = 0;
+          for (let i = 0, c = u16(4); i < c; i++) if (bin.substr(12 + i * 16, 4) === 'cmap') cmap = u32(12 + i * 16 + 8);
+          if (!cmap) return null;
+          const out = new Set();
+          let known = false;
+          for (let i = 0, c = u16(cmap + 2); i < c; i++) {
+            const pid = u16(cmap + 4 + i * 8), eid = u16(cmap + 6 + i * 8), o = cmap + u32(cmap + 8 + i * 8), fmt = u16(o);
+            if (!(pid === 0 || (pid === 3 && (eid === 1 || eid === 10)))) continue;
+            if (fmt === 4) {
+              known = true;
+              const sc = u16(o + 6) / 2, ends = o + 14, starts = ends + sc * 2 + 2, deltas = starts + sc * 2, offs = deltas + sc * 2;
+              for (let s = 0; s < sc; s++) {
+                const a = u16(starts + s * 2), b = u16(ends + s * 2), d = u16(deltas + s * 2), ro = u16(offs + s * 2);
+                for (let cp = a; cp <= b && cp < 0xFFFF; cp++) {
+                  let g = ro ? u16(offs + s * 2 + ro + (cp - a) * 2) : cp;
+                  if (g || !ro) g = (g + d) & 0xFFFF;
+                  if (g) out.add(cp);
+                }
+              }
+            } else if (fmt === 12) {
+              known = true;
+              for (let g = 0, gc = Math.min(20000, u32(o + 12)); g < gc; g++) {
+                const a = u32(o + 16 + g * 12), b = Math.min(u32(o + 20 + g * 12), a + 70000);
+                for (let cp = a; cp <= b; cp++) out.add(cp);
+              }
+            }
+          }
+          return known ? out : null;
+        } catch (_) { return null; }
+      }
+
+      // Filled letter → centre-line paths. grid: Uint8Array w×h with an empty 2px border. Returns [{ pts: [[x, y, radius]...] }]
+      function traceCenterLines(grid, w, h) {
+        // distance of every ink pixel to the paper (3-4 chamfer) = pen radius along the line
+        const N = w * h, dist = new Float32Array(N), D2 = 4 / 3;
+        for (let i = 0; i < N; i++) dist[i] = grid[i] ? 1e6 : 0;
+        for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (dist[i]) dist[i] = Math.min(dist[i], dist[i - 1] + 1, dist[i - w] + 1, dist[i - w - 1] + D2, dist[i - w + 1] + D2); }
+        for (let y = h - 2; y > 0; y--) for (let x = w - 2; x > 0; x--) { const i = y * w + x; if (dist[i]) dist[i] = Math.min(dist[i], dist[i + 1] + 1, dist[i + w] + 1, dist[i + w + 1] + D2, dist[i + w - 1] + D2); }
+        const nb = [-w, -w + 1, 1, w + 1, w, w - 1, -1, -w - 1];   // N NE E SE S SW W NW
+        // Guo–Hall thinning (keeps slanted line ends)
+        const g = Uint8Array.from(grid);
+        let ink = [];
+        for (let i = 0; i < N; i++) if (g[i]) ink.push(i);
+        for (let changed = true, guard = 0; changed && guard < 200; guard++) {
+          changed = false;
+          for (let pass = 0; pass < 2; pass++) {
+            const del = [];
+            for (const i of ink) {
+              const n = g[i - w], ne = g[i - w + 1], e = g[i + 1], se = g[i + w + 1], so = g[i + w], sw = g[i + w - 1], o = g[i - 1], nw = g[i - w - 1];
+              if ((!n & (ne | e)) + (!e & (se | so)) + (!so & (sw | o)) + (!o & (nw | n)) !== 1) continue;
+              const q = Math.min((nw | n) + (ne | e) + (se | so) + (sw | o), (n | ne) + (e | se) + (so | sw) + (o | nw));
+              if (q < 2 || q > 3 || (pass ? ((n | ne | !se) & e) : ((so | sw | !nw) & o))) continue;
+              del.push(i);
+            }
+            if (del.length) { changed = true; for (const i of del) g[i] = 0; ink = ink.filter(i => g[i]); }
+          }
+        }
+        // leave exactly one pixel of width (drop corner pixels that are not needed to stay connected)
+        for (const i of ink) {
+          const v = nb.map(d => g[i + d]);
+          let cnt = 0, simple = 0;
+          for (const q of v) cnt += q;
+          for (let k = 0; k < 8; k += 2) if (!v[k] && (v[(k + 1) & 7] || v[(k + 2) & 7])) simple++;
+          if (cnt >= 2 && simple === 1) g[i] = 0;
+        }
+        ink = ink.filter(i => g[i]);
+
+        // pixels → graph (nodes = line ends and crossings)
+        const deg = new Map();
+        for (const i of ink) { let c = 0; for (const d of nb) c += g[i + d]; deg.set(i, c); }
+        const nodeOf = new Map(), nodes = [];
+        for (const i of ink) {
+          if (deg.get(i) === 2 || nodeOf.has(i)) continue;
+          const id = nodes.length, px = [i];
+          nodeOf.set(i, id);
+          if (deg.get(i) >= 3) for (let q = 0; q < px.length; q++) for (const d of nb) { const j = px[q] + d; if (g[j] && deg.get(j) >= 3 && !nodeOf.has(j)) { nodeOf.set(j, id); px.push(j); } }
+          let sx = 0, sy = 0, r = 0;
+          for (const j of px) { sx += j % w; sy += (j / w) | 0; r = Math.max(r, dist[j]); }
+          nodes.push({ px, x: sx / px.length, y: sy / px.length, r });
+        }
+        let edges = [];
+        const seen = new Set();
+        const P = (i) => [i % w, (i / w) | 0, dist[i]];
+        nodes.forEach((nd, id) => {
+          for (const s of nd.px) for (const d of nb) {
+            let cur = s + d, prev = s;
+            if (!g[cur] || nodeOf.get(cur) === id) continue;
+            if (nodeOf.has(cur)) {                                   // two nodes side by side
+              const o = nodeOf.get(cur);
+              if (id < o) edges.push({ a: id, b: o, pts: [[nd.x, nd.y, dist[s]], [nodes[o].x, nodes[o].y, dist[cur]]] });
+              continue;
+            }
+            if (seen.has(cur)) continue;
+            const pts = [[nd.x, nd.y, dist[s]]];
+            let end = -1;
+            while (end < 0) {
+              seen.add(cur); pts.push(P(cur));
+              let nxt = -1;
+              for (const e of nb) { const j = cur + e; if (j !== prev && g[j] && nodeOf.has(j) && !(pts.length === 2 && nodeOf.get(j) === id)) { nxt = j; break; } }
+              if (nxt < 0) for (const e of nb) { const j = cur + e; if (j !== prev && g[j] && !nodeOf.has(j) && !seen.has(j)) { nxt = j; break; } }
+              if (nxt < 0) break;
+              if (nodeOf.has(nxt)) end = nodeOf.get(nxt); else { prev = cur; cur = nxt; }
+            }
+            if (end < 0) { end = nodes.length; nodes.push({ px: [], x: cur % w, y: (cur / w) | 0, r: dist[cur] }); }
+            else pts.push([nodes[end].x, nodes[end].y, nodes[end].r]);
+            edges.push({ a: id, b: end, pts });
+          }
+        });
+        const loops = [];
+        for (const i of ink) {                                         // rings that touch nothing (อ, o, 0)
+          if (seen.has(i) || nodeOf.has(i)) continue;
+          const pts = [];
+          let cur = i;
+          while (cur >= 0) { seen.add(cur); pts.push(P(cur)); let nxt = -1; for (const e of nb) { const j = cur + e; if (g[j] && !seen.has(j) && !nodeOf.has(j)) { nxt = j; break; } } cur = nxt; }
+          loops.push({ pts, closed: true });
+        }
+        const lenOf = (pts) => { let L = 0; for (let k = 1; k < pts.length; k++) L += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); return L; };
+
+        // drop whiskers: short side lines that thinning leaves at corners and round ends
+        const degreeOf = () => { const c = new Map(); edges.forEach(e => { c.set(e.a, (c.get(e.a) || 0) + 1); c.set(e.b, (c.get(e.b) || 0) + 1); }); return c; };
+        for (let round = 0; round < 2; round++) {
+          const c = degreeOf(), drop = new Set();
+          nodes.forEach((nd, id) => {
+            if ((c.get(id) || 0) < 3) return;
+            const mine = edges.filter(e => e.a === id || e.b === id);
+            // a real limb reaches clearly outside the round blob at the crossing, a whisker only into its corner
+            const sp = mine.filter(e => { if (e.a === e.b) return false; const o = nodes[e.a === id ? e.b : e.a]; return c.get(e.a === id ? e.b : e.a) === 1 && Math.hypot(o.x - nd.x, o.y - nd.y) + o.r - nd.r < nd.r * 0.42; });
+            if (!sp.length) return;
+            if (sp.length === mine.length) sp.sort((p, q) => lenOf(p.pts) - lenOf(q.pts)).slice(0, -2).forEach(e => drop.add(e));
+            else sp.forEach(e => drop.add(e));
+          });
+          if (!drop.size) break;
+          edges = edges.filter(e => !drop.has(e));
+        }
+
+        // join pieces that continue straight through a crossing, so one pen stroke stays one stroke
+        const dir = (e, atA) => { const p = atA ? e.pts : e.pts.slice().reverse(), k = Math.min(p.length - 1, Math.max(3, Math.round(p[0][2] * 1.8))); const dx = p[k][0] - p[0][0], dy = p[k][1] - p[0][1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+        const mate = new Map();                                        // 'edge:end' → 'edge:end'
+        nodes.forEach((nd, id) => {
+          const ends = [];
+          edges.forEach((e, k) => { if (e.a === id) ends.push([k + ':0', dir(e, true)]); if (e.b === id) ends.push([k + ':1', dir(e, false)]); });
+          const pairs = [];
+          for (let p = 0; p < ends.length; p++) for (let q = p + 1; q < ends.length; q++) pairs.push([ends[p][1][0] * ends[q][1][0] + ends[p][1][1] * ends[q][1][1], ends[p][0], ends[q][0]]);
+          pairs.sort((p, q) => p[0] - q[0]).forEach(([cos, p, q]) => { if ((ends.length === 2 || cos < -0.35) && !mate.has(p) && !mate.has(q)) { mate.set(p, q); mate.set(q, p); } });
+        });
+        const paths = [], used = new Set(), left = degreeOf();
+        const walk = (k, from) => {
+          let pts = [], end = from, first = k + ':' + from;
+          while (!used.has(k)) {
+            used.add(k);
+            const seg = end === 0 ? edges[k].pts : edges[k].pts.slice().reverse();
+            pts = pts.concat(pts.length ? seg.slice(1) : seg);
+            const nxt = mate.get(k + ':' + (1 - end));
+            if (!nxt) return { pts, closed: false, last: k + ':' + (1 - end) };
+            const [nk, ne] = nxt.split(':').map(Number);
+            if (nk + ':' + ne === first) return { pts, closed: true };
+            k = nk; end = ne;
+          }
+          return { pts, closed: false };
+        };
+        const isTip = (key) => { if (!key) return false; const [k, e] = key.split(':').map(Number); return left.get(e === 0 ? edges[k].a : edges[k].b) === 1; };
+        edges.forEach((e, k) => [0, 1].forEach(s => { if (!used.has(k) && !mate.has(k + ':' + s)) { const p = walk(k, s); p.tip0 = isTip(k + ':' + s); p.tip1 = isTip(p.last); paths.push(p); } }));
+        edges.forEach((e, k) => { if (!used.has(k)) paths.push(walk(k, 0)); });
+        nodes.forEach((nd) => { if (nd.px.length === 1 && deg.get(nd.px[0]) === 0) paths.push({ pts: [[nd.x, nd.y, nd.r]], dot: true }); });
+        return paths.concat(loops);
+      }
+
+      // Even spacing + gentle smoothing; ends stay where they are
+      function smoothCenterLine(path, sigma, step) {
+        const src = path.pts;
+        if (src.length < 3) return src;
+        const closed = Boolean(path.closed), pts = closed ? src.concat([src[0]]) : src, even = [pts[0]];
+        let carry = 0;
+        for (let k = 1; k < pts.length; k++) {
+          const a = pts[k - 1], b = pts[k], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          for (let d = 1 - carry; d <= l; d += 1) { const t = d / l; even.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]); }
+          carry = (carry + l) % 1;
+        }
+        if (closed) even.pop(); else even.push(pts[pts.length - 1]);
+        const n = even.length, s = Math.min(sigma, n / 6), R = Math.max(1, Math.ceil(s * 2.5)), ker = [];
+        for (let d = -R; d <= R; d++) ker.push(Math.exp(-d * d / (2 * s * s)));
+        const at = (i, c) => {
+          if (closed) return even[((i % n) + n) % n][c];
+          if (i < 0) { const m = Math.min(n - 1, -i); return c === 2 ? even[m][2] : 2 * even[0][c] - even[m][c]; }
+          if (i >= n) { const m = Math.max(0, 2 * (n - 1) - i); return c === 2 ? even[m][2] : 2 * even[n - 1][c] - even[m][c]; }
+          return even[i][c];
+        };
+        const out = [];
+        const sample = (i) => { let W = 0, x = 0, y = 0, r = 0; for (let d = -R; d <= R; d++) { const q = ker[d + R]; W += q; x += q * at(i + d, 0); y += q * at(i + d, 1); r += q * at(i + d, 2); } return [x / W, y / W, r / W]; };
+        const m = Math.max(2, Math.round(n / step));
+        for (let k = 0; k <= m; k++) out.push(sample(closed ? Math.round(k * n / m) : Math.round(k * (n - 1) / m)));
+        if (closed) out.push(out[1].slice());                          // overlap a little so the ring has no seam
+        return out;
+      }
+
+      // Pen strokes of one letter of an imported font, on the same 96×120 sheet as written letters. null = the font has no such letter, undefined = font not loaded yet
+      function ttfGlyphStrokes(p, cp, guides) {
+        if (!p || !p.ttfFamily) return null;
+        let rec = __ttfTrace.get(p.ttfFamily);
+        if (!rec) {
+          const face = Array.from(document.fonts).find(f => f.family.replace(/['"]/g, '') === p.ttfFamily && f.status === 'loaded');
+          if (!face) return undefined;
+          __ttfTrace.set(p.ttfFamily, rec = { cps: p.ttfBase64 ? readTtfCodepoints(p.ttfBase64) : null, glyphs: new Map() });
+        }
+        const key = cp + '|' + guides.baseline + '|' + guides.ascender;
+        if (rec.glyphs.has(key)) return rec.glyphs.get(key);
+        const save = (v) => { rec.glyphs.set(key, v); return v; };
+        if (rec.cps && !rec.cps.has(cp)) return save(null);
+        const F = TTF_TRACE_PX, W = F * 3, H = F * 3, ox = F, oy = Math.round(F * 1.8);
+        if (!__ttfTraceCtx) { const c = document.createElement('canvas'); c.width = W; c.height = H; __ttfTraceCtx = c.getContext('2d', { willReadFrequently: true }); }
+        const ctx = __ttfTraceCtx;
+        ctx.clearRect(0, 0, W, H);
+        ctx.font = `400 ${F}px "${p.ttfFamily}"`;
+        ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.fillStyle = '#000';
+        // a lone vowel/tone mark gets a dotted circle in some browsers, a blank before it prevents that
+        const isMark = ABOVE_VOWELS.has(cp) || TONE_MARKS.has(cp) || BELOW_MARKS.has(cp);
+        const lead = !isMark ? '' : (!rec.cps || rec.cps.has(0xA0)) ? '\u00A0' : rec.cps.has(0x20) ? ' ' : '';
+        ctx.fillText(lead + String.fromCodePoint(cp), ox, oy);
+        const px = ctx.getImageData(0, 0, W, H).data;
+        let x0 = W, x1 = -1, y0 = H, y1 = -1;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3] > 127) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        if (x1 < 0) return save(null);
+        x0 -= 2; y0 -= 2;
+        const w = x1 - x0 + 3, h = y1 - y0 + 3, grid = new Uint8Array(w * h);
+        for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) if (px[((y + y0) * W + x + x0) * 4 + 3] > 127) grid[y * w + x] = 1;
+        const paths = traceCenterLines(grid, w, h);
+        const radii = [];
+        paths.forEach(q => q.pts.forEach(a => radii.push(a[2])));
+        if (!radii.length) return save(null);
+        const r = Math.max(0.8, medianOf(radii) - 0.5);
+        const k = 120 * (guides.baseline - guides.ascender) / F;
+        // Small heads that a thick font has filled in cannot be traced: remember how much ink the line misses
+        let inkPx = 0, missed = 0;
+        const reach = (r * 1.45 + 1) ** 2, all = [];
+        paths.forEach(q => q.pts.forEach(a => all.push(a)));
+        for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) if (grid[y * w + x]) { inkPx++; let near = false; for (const a of all) { const dx = a[0] - x, dy = a[1] - y; if (dx * dx + dy * dy <= reach) { near = true; break; } } if (!near) missed++; }
+        const strokes = paths.map((q, i) => {
+          const pts = smoothCenterLine(q, Math.max(1.5, r * 0.55), 3.5).map(a => a.slice());
+          // thinning stops short of the tip: give part of it back
+          const grow = (a, b) => { const l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, d = r * 0.4; a[0] += (a[0] - b[0]) / l * d; a[1] += (a[1] - b[1]) / l * d; };
+          if (pts.length > 2 && !q.closed) { if (q.tip0) grow(pts[0], pts[Math.min(2, pts.length - 1)]); if (q.tip1) grow(pts[pts.length - 1], pts[Math.max(0, pts.length - 3)]); }
+          return {
+            id: 'tr_' + cp + '_' + i, width: 2 * r * k,
+            points: pts.map(a => ({ x: Number(((a[0] + x0 - ox) * k + 12).toFixed(2)), y: Number((120 * guides.baseline + (a[1] + y0 + 0.5 - oy) * k).toFixed(2)), pressure: Number((0.5 + Math.max(-0.12, Math.min(0.12, ((a[2] - 0.5) / r - 1) * 0.4))).toFixed(3)) }))
+          };
+        });
+        if (missed > inkPx * 0.06) lossyTraces.add(strokes);
+        return save(strokes);
+      }
+
+      function medianOf(list) { const a = list.slice().sort((x, y) => x - y), m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
+      // Real drawn thickness of a stroke (pen width × average pressure)
+      function strokeInk(st) {
+        const pts = st.points || [];
+        if (!pts.length || !state.pressureSensitive) return st.width;
+        let s = 0; for (const p of pts) s += (p.pressure ?? 0.5);
+        return st.width * (0.65 + 0.7 * s / pts.length);
+      }
+      const __evenCache = new WeakMap();
+      function fitStrokes(strokes, scale, bottomFrom, bottomTo, inkWidth) {
+        const box = llStrokeBox(strokes), key = [box.key, scale.toFixed(3), bottomTo.toFixed(2), inkWidth.toFixed(3), state.pressureSensitive].join('|');
+        const hit = __evenCache.get(strokes);
+        if (hit && hit.key === key) return hit.out;
+        const out = strokes.map(st => {
+          const ink = strokeInk(st) || 1;
+          return { ...st, width: inkWidth * st.width / ink, points: (st.points || []).map(p => ({ x: box.minX + (p.x - box.minX) * scale, y: bottomTo + (p.y - bottomFrom) * scale, pressure: p.pressure })) };
+        });
+        __evenCache.set(strokes, { key, out });
+        return out;
+      }
+      const __weightCache = new WeakMap();
+      function weightStrokes(strokes, w) {
+        if (!strokes || !strokes.length || !w || w === 1) return strokes;
+        let m = __weightCache.get(strokes);
+        if (!m) __weightCache.set(strokes, m = new Map());
+        const key = w + '|' + llStrokeBox(strokes).key;
+        if (!m.has(key)) m.set(key, strokes.map(st => ({ ...st, width: st.width * w })));
+        return m.get(key);
+      }
+
+      // On by itself when an imported font is mixed with other sets; the switch in "ความเป็นธรรมชาติ" decides otherwise
+      function evenHandOn(variation, sources) {
+        if (variation && typeof variation.even === 'boolean') return variation.even;
+        return sources.length > 1 && sources.some(p => p && p.fontType === 'ttf' && p.ttfFamily);
+      }
+      const EVEN_REF = {
+        thai: Array.from('กคงจดตทนบมยรลวสหอพถภ').map(c => c.codePointAt(0)),
+        latin: Array.from('acemnorsuvwxz').map(c => c.codePointAt(0))
+      };
+      // Returns pool(cp) → the same list as collectVariationInstances, with every letter fitted to the shared size
+      function makeEvenPool(sources, guides) {
+        const em = guides.baseline - guides.ascender;
+        const first = (p, cp) => {
+          if (p.fontType === 'ttf' && p.ttfFamily) { const s = ttfGlyphStrokes(p, cp, guides); return s ? { s, ch: 120 } : null; }
+          const g = p.glyphs && p.glyphs[cp], v = g ? getValidInstances(g)[0] : null;
+          return v ? { s: v.strokes, ch: v.canvasHeight || g.canvasHeight || 120 } : null;
+        };
+        const measure = (s, ch) => { const b = llStrokeBox(s), u = ch * em; return { h: (b.maxY - b.minY) / u, bot: (b.maxY - ch * guides.baseline) / u }; };
+        const sets = sources.filter(Boolean).map(p => {
+          const m = { p, drawn: !(p.fontType === 'ttf' && p.ttfFamily) }, inks = [];
+          for (const cls of ['thai', 'latin']) {
+            const hs = [], bots = [];
+            for (const cp of EVEN_REF[cls]) {
+              const f = first(p, cp);
+              if (!f) continue;
+              const q = measure(f.s, f.ch);
+              if (!(q.h > 0.12)) continue;
+              hs.push(q.h); bots.push(q.bot);
+              f.s.forEach(st => inks.push(strokeInk(st) / (f.ch * em)));
+            }
+            m[cls] = hs.length >= 3 ? { h: medianOf(hs), bot: medianOf(bots) } : null;
+          }
+          m.ink = inks.length ? medianOf(inks) : null;
+          return m;
+        });
+        const goal = {};
+        for (const cls of ['thai', 'latin', 'ink']) {
+          const own = sets.filter(m => m.drawn && m[cls]), use = own.length ? own : sets.filter(m => m[cls]);   // sets written in LineLux lead
+          if (!use.length) goal[cls] = null;
+          else if (cls === 'ink') goal.ink = Math.max(0.03, Math.min(0.1, medianOf(use.map(m => m.ink))));
+          else goal[cls] = { h: Math.max(0.36, Math.min(0.72, medianOf(use.map(m => m[cls].h)))), bot: medianOf(use.map(m => m[cls].bot)) };
+        }
+        const setFit = (m, cls) => {
+          const from = m[cls] || m.thai || m.latin, to = m[cls] ? goal[cls] : (m.thai ? goal.thai : goal.latin);
+          if (!from || !to) return { s: 1, off: 0 };
+          const s = Math.max(0.5, Math.min(2, to.h / from.h));
+          return { s, off: to.bot - from.bot * s };
+        };
+        const memo = new Map();
+        return (cp) => {
+          if (memo.has(cp)) return memo.get(cp);
+          const cls = cp >= 0x0E00 && cp <= 0x0E7F ? 'thai' : 'latin';
+          const pool = collectVariationInstances(cp, sources), out = [], rows = [];
+          for (const inst of pool) {
+            const m = sets.find(q => q.p.id === inst.sourceProjectId);
+            let strokes = inst.strokes, ch = inst.canvasHeight || 120;
+            if (inst.isTtf) {
+              strokes = m ? ttfGlyphStrokes(m.p, cp, guides) : undefined;
+              if (strokes === null) continue;                          // this font has no such letter
+              if (!strokes) { out.push(inst); continue; }              // not loaded yet: old way
+              ch = 120;
+            }
+            const f = m ? setFit(m, cls) : { s: 1, off: 0 }, q = measure(strokes, ch);
+            rows.push({ at: out.length, id: inst.sourceProjectId, inst, strokes, ch, f, h: q.h * f.s, bot: q.bot * f.s + f.off, raw: q });
+            out.push(null);
+          }
+          // same letter in several sets: bring the odd ones closer to the usual height and position
+          const bySet = new Map();
+          rows.forEach(r => { if (!bySet.has(r.id)) bySet.set(r.id, r); });
+          const some = Array.from(bySet.values()), many = some.length > 1;
+          const midH = many ? medianOf(some.map(r => r.h)) : 0, midB = many ? medianOf(some.map(r => r.bot)) : 0;
+          for (const r of rows) {
+            const u = r.ch * em, box = llStrokeBox(r.strokes);
+            const pull = many && r.h > 0.12 && midH > 0.12 ? Math.max(0.72, Math.min(1.4, Math.pow(midH / r.h, 0.7))) : 1;
+            const bot = many ? r.bot + (midB - r.bot) * 0.7 : r.bot;
+            out[r.at] = { ...r.inst, isTtf: false, ttfFamily: null, canvasHeight: r.ch, strokes: fitStrokes(r.strokes, r.f.s * pull, box.maxY, r.ch * guides.baseline + bot * u, (goal.ink || 0.045) * u) };
+          }
+          // letters that lost detail are only used when no other set has them
+          const clean = rows.filter(r => !lossyTraces.has(r.strokes)).map(r => out[r.at]);
+          const res = clean.length ? clean : out.length ? out : pool;
+          memo.set(cp, res);
+          return res;
+        };
+      }
+
       // Parse rich lines (bullet `- ` / `* `, numbered `1. `, and `==highlight==` pill spans)
       function parseRichPreviewLines(rawText) {
         return rawText.split('\n').map(line => {
@@ -6394,10 +6782,10 @@
         if (!editorEl) return [];
         const lines = [];
 
-        const collectSegments = (node, activeHl = null, activeColor = null, activeSize = null, activeScript = null, out = []) => {
+        const collectSegments = (node, activeHl = null, activeColor = null, activeSize = null, activeScript = null, out = [], activeInk = null) => {
           if (node.nodeType === 3) {
             const txt = node.nodeValue || '';
-            if (txt) out.push({ text: txt, highlighted: Boolean(activeHl), hlColor: activeHl, textColor: activeColor, fontSize: activeSize, scriptPos: activeScript, node });
+            if (txt) out.push({ text: txt, highlighted: Boolean(activeHl), hlColor: activeHl, textColor: activeColor, fontSize: activeSize, scriptPos: activeScript, node, ...(activeInk || {}) });
             return out;
           }
           if (node.nodeType !== 1) return out;
@@ -6423,8 +6811,11 @@
           const vAlign = (node.style && node.style.verticalAlign ? node.style.verticalAlign.trim().toLowerCase() : '');
           if (tag === 'SUP' || vAlign === 'super') nextScript = 'sup';
           else if (tag === 'SUB' || vAlign === 'sub') nextScript = 'sub';
+          let nextInk = activeInk;
+          const inkW = Number(node.getAttribute('data-ink')), inkS = Number(node.getAttribute('data-shuffle'));
+          if (inkW > 0 || inkS > 0) nextInk = { ...(activeInk || {}), ...(inkW > 0 ? { weight: Math.max(0.4, Math.min(3, inkW)) } : {}), ...(inkS > 0 ? { shuffle: Math.min(9999, Math.round(inkS)) } : {}) };
           for (const child of Array.from(node.childNodes)) {
-            collectSegments(child, nextHl, nextColor, nextSize, nextScript, out);
+            collectSegments(child, nextHl, nextColor, nextSize, nextScript, out, nextInk);
           }
           return out;
         };
@@ -6620,6 +7011,31 @@
         const sourceProjects = Array.isArray(extraProjects) && extraProjects.length > 0
           ? [proj, ...extraProjects.filter(p => p && p.id !== proj.id)]
           : getPreviewSourceProjects(proj);
+        const evenPool = evenHandOn(variation, sourceProjects) ? makeEvenPool(sourceProjects, guides) : null;
+        // Letters shuffled on their own: lay the page out once without them, so every other letter keeps the shape it had
+        const picks = [];
+        const firstPicks = (!variation._firstPass && richLines.some(l => l.segments && l.segments.some(s => s.shuffle > 0)))
+          ? computePreviewLayout(richLines, proj, { ...variation, _firstPass: true }, fontSize, lineHeight, baseTracking, guides, maxWidth, extraProjects, measureCtx, isA4, paperStyleOverride, defaultAlign).picks
+          : null;
+        const keepPick = (idx, list, shuffle) => {
+          const n = picks.length;
+          let k = (firstPicks && firstPicks[n] != null && firstPicks[n] < list.length) ? firstPicks[n] : idx;
+          if (!variation._firstPass && shuffle > 0 && list.length > 1) {
+            for (let t = 1; t <= shuffle; t++) k = (k + 1 + Math.floor((thaiMarkNoise(variation.seed, n + 1, 10 + t) + 1) / 2 * (list.length - 1) * 0.9999)) % list.length;
+          }
+          picks.push(k);
+          return k;
+        };
+        // Thicker / thinner pen for the selected letters. An imported font letter has to become pen strokes first.
+        const withInk = (inst, cp, weight, asStrokes) => {
+          if (!inst || !((weight && weight !== 1) || (asStrokes && inst.isTtf))) return inst;
+          if (inst.isTtf) {
+            const strokes = ttfGlyphStrokes(sourceProjects.find(p => p && p.id === inst.sourceProjectId), cp, guides);
+            if (!strokes) return inst;
+            inst = { ...inst, isTtf: false, ttfFamily: null, strokes };
+          }
+          return { ...inst, strokes: weightStrokes(inst.strokes, weight || 1) };
+        };
 
         for (let lineIdx = 0; lineIdx < richLines.length; lineIdx++) {
           const line = richLines[lineIdx];
@@ -6677,8 +7093,8 @@
             const mInt = Math.max(0, Math.min(100, Number(mCfg.intensity) || 0)) / 100;
             for (const mch of prefixChars) {
               const mcp = mch.codePointAt(0);
-              const mInsts = collectVariationInstances(mcp, sourceProjects);
-              const mChosen = pickSpatialInstance(mInsts, mcp, mx, baselineY, currentPage, mInsts.length > 1);
+              const mInsts = evenPool ? evenPool(mcp) : collectVariationInstances(mcp, sourceProjects);
+              const mChosen = keepPick(pickSpatialInstance(mInsts, mcp, mx, baselineY, currentPage, mInsts.length > 1), mInsts, 0);
               lastChosenByCp[mcp] = mChosen;
               if (mInsts[mChosen]) {
                 placedSpatial.push({ x: mx, y: baselineY, page: currentPage, cp: mcp, fontKey: mInsts[mChosen].sourceProjectId || ('inst_' + mChosen) });
@@ -6741,6 +7157,8 @@
                   textColor: seg.textColor || null,
                   fontSize: seg.fontSize ? Number(seg.fontSize) : null,
                   scriptPos: seg.scriptPos || null,
+                  weight: seg.weight || null,
+                  shuffle: seg.shuffle || 0,
                   src
                 });
               }
@@ -6781,7 +7199,7 @@
               const scr = resolveScriptGlyph(sc.ch, cp, sc.scriptPos);
               const charMul = (sc.fontSize && fontSize > 0) ? Math.max(0.25, Math.min(4.0, sc.fontSize / fontSize)) : 1.0;
               const effMul = charMul * (scr.scriptPos ? 0.60 : 1.0);
-              const insts = collectVariationInstancesForScript(cp, scr.lookupCp, sourceProjects);
+              const insts = collectVariationInstancesForScript(cp, scr.lookupCp, sourceProjects, evenPool);
               const first = insts[0] || null;
               let cw = fontSize * 0.5 * effMul;
               let drawn = false;
@@ -6868,18 +7286,21 @@
               const isBelow = BELOW_MARKS.has(cp);
               const isCombining = isAbove || isTone || isBelow;
               const scr = isCombining ? { lookupCp: cp, displayChar: ch, scriptPos: null } : resolveScriptGlyph(ch, cp, sc.scriptPos);
-              const validInsts = collectVariationInstancesForScript(cp, scr.lookupCp, sourceProjects);
+              const validInsts = collectVariationInstancesForScript(cp, scr.lookupCp, sourceProjects, evenPool);
 
               let chosenIdx = 0;
               if (isCombining && activeBase && validInsts.length > 1) {
                 // Keep Thai combining vowels/tone marks from the same font set as their base consonant for natural stroke cohesion
                 const matchIdx = validInsts.findIndex(v => v.sourceProjectId === activeBase.sourceProjectId);
-                chosenIdx = matchIdx >= 0 ? matchIdx : pickSpatialInstance(validInsts, cp, activeBase.xCenter, activeBase.baselineY, currentPage, true);
+                if (matchIdx >= 0) { chosenIdx = matchIdx; picks.push(matchIdx); }
+                else chosenIdx = keepPick(pickSpatialInstance(validInsts, cp, activeBase.xCenter, activeBase.baselineY, currentPage, true), validInsts, 0);
               } else {
-                chosenIdx = pickSpatialInstance(validInsts, cp, cursorX, baselineY, currentPage, validInsts.length > 1);
+                chosenIdx = keepPick(pickSpatialInstance(validInsts, cp, cursorX, baselineY, currentPage, validInsts.length > 1), validInsts, sc.shuffle);
               }
               lastChosenByCp[cp] = chosenIdx;
-              const selectedInst = validInsts.length > 0 ? validInsts[chosenIdx] : null;
+              const inkWeight = sc.weight || (isCombining && activeBase ? activeBase.weight : null) || null;
+              const rawInst = validInsts.length > 0 ? validInsts[chosenIdx] : null;
+              const selectedInst = withInk(rawInst, scr.lookupCp, inkWeight, isCombining && activeBase && activeBase.asStrokes);
 
               if (isCombining && activeBase) {
                 // Look ahead for Sara Am (ำ U+0E33) right after tone mark (e.g. น้ำ = น + ้ + ำ)
@@ -6936,7 +7357,7 @@
                 }
                 items.push({
                   ...(markPlacement || {}),
-                  type: 'glyph', page: currentPage, char: ch, codepoint: cp, script, isCombining: true,
+                  type: 'glyph', page: currentPage, char: ch, codepoint: cp, script, isCombining: true, weight: inkWeight,
                   textColor: sc.textColor || activeBase.textColor || null,
                   sourceProjectId: selectedInst ? selectedInst.sourceProjectId : proj.id,
                   instanceIndex: chosenIdx,
@@ -7044,7 +7465,7 @@
               const y = Number((baselineY + baselineJitterPx + scriptOffsetY).toFixed(2));
               const itemIdx = items.length;
               items.push({
-                type: 'glyph', page: currentPage, char: ch, displayChar: scr.displayChar, scriptPos: scr.scriptPos, codepoint: cp, script, isCombining: false,
+                type: 'glyph', page: currentPage, char: ch, displayChar: scr.displayChar, scriptPos: scr.scriptPos, codepoint: cp, script, isCombining: false, weight: inkWeight,
                 textColor: sc.textColor || null,
                 sourceProjectId: selectedInst ? selectedInst.sourceProjectId : proj.id,
                 instanceIndex: chosenIdx,
@@ -7066,7 +7487,7 @@
               // Anchors measured from this consonant's real strokes (right stem, head top, tail of ป ฝ ฟ ฬ)
               const anchors = measureThaiBaseAnchors(selectedInst && selectedInst.strokes, cp, x, y, minX, maxX, chCanvas, scale, guides);
               activeBase = { itemIdx, xStart: x, xCenter: x + glyphW * 0.5, baselineY: y, scaleFactor, slantDeg, cp, isThai, hasUpperMark: false, textColor: sc.textColor || null, sourceProjectId: chosenFontKey,
-                ...anchors, upperTopY: null, upperRightX: null, markSerial: 0, variationIntensity: intensity };
+                weight: inkWeight, asStrokes: isDrawnGlyph, ...anchors, upperTopY: null, upperRightX: null, markSerial: 0, variationIntensity: intensity };
               const stepGap = Math.max(-fontSize * 0.06, charSpaceAfter);
               lastAdvanceGap = Math.max(0, stepGap);
               cursorX += glyphW + stepGap;
@@ -7077,7 +7498,7 @@
           finalizeVisualRow(cursorX);
           if (lineIdx < richLines.length - 1) advanceLineBreak();
         }
-        return { items, pills, markers, caretPositions, charBoxes, metrics: pMetrics, pageCount: currentPage, a4PageH, totalHeight: Math.max(280, Math.round(baselineY + 32)), contentHeight: Math.round(baselineY + 14) };
+        return { items, picks, pills, markers, caretPositions, charBoxes, metrics: pMetrics, pageCount: currentPage, a4PageH, totalHeight: Math.max(280, Math.round(baselineY + 32)), contentHeight: Math.round(baselineY + 14) };
       }
 
       // Draw Translucent Highlighter Overlay (multiply blend mode over ink, just like a real marker!)
@@ -7119,7 +7540,8 @@
                   styles.push({
                     color: seg.textColor || null,
                     hl: seg.highlighted ? (seg.hlColor || state.previewHighlightColor || '#FEF08A') : null,
-                    script: seg.scriptPos || null
+                    script: seg.scriptPos || null,
+                    ...(seg.weight ? { ink: seg.weight } : {}), ...(seg.shuffle ? { shuf: seg.shuffle } : {})
                   });
                 }
               });
@@ -7151,11 +7573,12 @@
           const hl = (st && st.hl) || null;
           const sz = (st && Number(st.size)) || null;
           const scrPos = (st && st.script) || null;
+          const ink = (st && Number(st.ink)) || null, shuf = (st && Number(st.shuf)) || 0;
           const last = curSegs[curSegs.length - 1];
-          if (last && last.textColor === col && last.hlColor === hl && last.highlighted === Boolean(hl) && (last.fontSize || null) === sz && (last.scriptPos || null) === scrPos) {
+          if (last && last.textColor === col && last.hlColor === hl && last.highlighted === Boolean(hl) && (last.fontSize || null) === sz && (last.scriptPos || null) === scrPos && (last.weight || null) === ink && (last.shuffle || 0) === shuf) {
             last.text += ch;
           } else {
-            curSegs.push({ text: ch, highlighted: Boolean(hl), hlColor: hl, textColor: col, fontSize: sz, scriptPos: scrPos });
+            curSegs.push({ text: ch, highlighted: Boolean(hl), hlColor: hl, textColor: col, fontSize: sz, scriptPos: scrPos, weight: ink, shuffle: shuf });
           }
         };
         for (let i = 0; i < chars.length; i++) {
@@ -7560,7 +7983,7 @@
       }
 
       // Shared by every writing cell: a resting palm usually lands on a different cell than the pencil
-      const cellInput = { penSeen: false, lastPenTime: 0, dropTouch: null };
+      const cellInput = { penSeen: false, lastPenTime: 0, dropTouch: null, open: null };   // open: the stroke being written now { type, end }
       const FINGER_CHOSEN_KEY = 'linelux_finger_chosen';
       let fingerChosen = false;   // the user picked Finger Drawing in Settings (it is also the default, so inputMode alone cannot tell)
       try { fingerChosen = localStorage.getItem(FINGER_CHOSEN_KEY) === '1'; } catch (_) {}
@@ -7589,6 +8012,7 @@
         let pendingTouchStart = null;
         let rafPending = false;
         let cachedRect = null;
+        let openStroke = null;
 
         const rebuildBaseCache = () => {
           renderBaseLayer(baseCache, spec, getStrokes(), w, h);
@@ -7641,9 +8065,15 @@
 
 
 
+        // Safari on iPad takes two quick strokes for a double-tap or Scribble and never reports the second one.
+        // Cancelling the touch events (they only work non-passive) tells it the page is handling the pen; pointer events still arrive.
+        ['touchstart', 'touchmove', 'touchend'].forEach(t => canvas.addEventListener(t, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }));
+
         canvas.addEventListener('pointerdown', (e) => {
           const now = e.timeStamp || Date.now();
           const pType = e.pointerType || 'mouse';
+          // The end of the last stroke never arrived (seen in Safari): keep that stroke and go on, instead of refusing every new one
+          if (cellInput.open && cellInput.open.type === pType && e.isPrimary !== false) cellInput.open.end();
           if (pType === 'touch') {
             if (state.inputMode === 'pencil_only') return;
             if (activePointerId !== null) return;
@@ -7678,11 +8108,13 @@
           pendingTouchStart = pType === 'touch' ? pt : null;
           if (pType === 'touch') cellInput.dropTouch = dropTouch;
           activeStroke = { id: 'st_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), width: (proj.strokeWidth || state.strokeWidth || 3.2), points: [pt] };
+          cellInput.open = openStroke = { type: pType, end: () => { if (getActiveProject() === proj) finishStroke(null); else cellInput.open = null; } };
           if (pType !== 'touch') scheduleRender();
         });
 
         canvas.addEventListener('pointermove', (e) => {
           if (!activeStroke || activePointerId !== e.pointerId) return;
+          if (e.pointerType === 'mouse' && e.buttons === 0) { finishStroke(e); return; }   // the button was let go outside the page
           if (e.pointerType === 'pen') cellInput.lastPenTime = e.timeStamp || Date.now();
           e.preventDefault();
           const raw = getPoint(e);
@@ -7704,6 +8136,7 @@
 
         const dropTouch = () => {
           cellInput.dropTouch = null;
+          if (cellInput.open === openStroke) cellInput.open = null;
           activePointerId = null; cachedRect = null; activeStroke = null; pendingTouchStart = null;
           rebuildBaseCache();
         };
@@ -7711,6 +8144,7 @@
         const finishStroke = (e) => {
           if (e && activePointerId !== null && e.pointerId !== activePointerId) return;
           if (cellInput.dropTouch === dropTouch) cellInput.dropTouch = null;
+          if (cellInput.open === openStroke) cellInput.open = null;
           if (e && e.pointerType === 'pen') cellInput.lastPenTime = e.timeStamp || Date.now();
           activePointerId = null;
           cachedRect = null;
@@ -7735,9 +8169,8 @@
 
         canvas.addEventListener('pointerup', finishStroke);
         canvas.addEventListener('pointercancel', finishStroke);
-        canvas.addEventListener('lostpointercapture', (e) => {
-          if (e.pointerId !== activePointerId) return;   // a palm lifting must not erase the pencil stroke in progress
-          activePointerId = null; cachedRect = null; activeStroke = null; pendingTouchStart = null; });
+        // No 'lostpointercapture' handler on purpose: Safari can send it late, after the next stroke has begun with the same pointerId
+        // (WebKit bug 299000), and it used to erase that second stroke. pointerup / pointercancel end a stroke; a missed end is caught on the next pointerdown.
 
         // Single minimalist Clear button per card
         card.querySelector('[data-clear]').addEventListener('click', (e) => {
@@ -11934,6 +12367,7 @@
 
         const drawModal = () => {
           const cfg = state.variation[state.varScriptTab];
+          const evenOn = evenHandOn(state.variation, getPreviewSourceProjects());
           card.innerHTML = `
             <div class="flex items-center justify-between mb-4">
               <h3 class="text-base font-semibold">${state.lang === 'th' ? 'ความเป็นธรรมชาติของลายมือ' : 'Variation Settings'}</h3>
@@ -11941,6 +12375,10 @@
             </div>
 
             <div class="space-y-4 text-xs">
+              <button id="mVarEven" type="button" role="switch" aria-checked="${evenOn}" class="w-full flex items-center justify-between gap-3 min-h-[44px] px-3 py-1.5 rounded-xl border text-left ${evenOn ? 'border-[#1D1D1F]' : 'border-[#E5E5EA]'}">
+                <span><span class="block text-sm font-medium text-[#1D1D1F]">${state.lang === 'th' ? 'ปรับทุกชุดให้เท่ากัน' : 'Even out all sets'}</span><span class="block text-[11px] text-[#6E6E73]">${state.lang === 'th' ? 'ความหนา ความสูง และเส้นฐาน' : 'Thickness, height and baseline'}</span></span>
+                <span class="ink-check-box${evenOn ? ' is-checked' : ''}" aria-hidden="true"><svg aria-hidden="true" class="pc-box" fill="none" stroke="#1D1D1F" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M5.2 3.6 C 9.6 3.2, 14.8 3.8, 18.9 3.3 C 20.5 3.4, 20.9 4.7, 20.7 6.3 C 20.5 10.4, 20.9 14.6, 20.6 18.6 C 20.4 20.3, 19.3 20.7, 17.7 20.6 C 13.2 20.8, 9.1 20.4, 5.3 20.7 C 3.7 20.6, 3.3 19.5, 3.4 17.9 C 3.6 13.4, 3.2 9.4, 3.5 5.6 C 3.6 4.1, 4.5 3.4, 6.6 3.7" stroke-width="1.9"></path><path d="M4.8 4.1 C 9.4 3.9, 14.6 3.5, 19.3 3.9 C 20.4 4.2, 20.3 5.6, 20.2 7 C 20.1 11, 20.4 15.2, 20.1 18.9 C 19.9 20.1, 18.8 20.2, 17.2 20.2 C 12.8 20.3, 8.8 20.1, 5.6 20.2 C 4.2 20.1, 3.9 19, 3.9 17.4 C 4 13, 3.8 9.2, 4 5.9" opacity="0.4" stroke-width="1.3"></path></svg><svg aria-hidden="true" class="pc-tick" fill="none" stroke="#1D1D1F" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M6.2 12.4 Q 8 13.9, 10 17 Q 13.6 10.2, 21.4 2.6" pathLength="100" stroke-width="2.1"></path><path d="M6.7 12 Q 8.4 14.3, 10.3 16.6 Q 14.2 9.8, 20.8 3.3" opacity="0.4" pathLength="100" stroke-width="1.3"></path></svg></span>
+              </button>
               <div class="flex items-center justify-between gap-2">
                 <div class="inline-flex rounded-lg bg-[#F5F5F7] p-0.5 ink-seg">
                   <button id="mVarThai" type="button" class="px-3 py-1 rounded-md font-medium ${state.varScriptTab === 'thai' ? 'ink-o' : 'text-[#6E6E73]'}">ไทย</button>
@@ -11976,6 +12414,7 @@
           requestAnimationFrame(() => hydrateInkStrokes(card, { force: true }));
 
           document.getElementById('closeVarModalBtn').addEventListener('click', () => overlay.classList.add('hidden'));
+          document.getElementById('mVarEven').addEventListener('click', () => { state.variation.even = !evenOn; saveState(true); drawModal(); onUpdated(); });
           document.getElementById('mVarThai').addEventListener('click', () => { state.varScriptTab = 'thai'; drawModal(); });
           document.getElementById('mVarEng').addEventListener('click', () => { state.varScriptTab = 'english'; drawModal(); });
           document.getElementById('mVarRandom').addEventListener('click', () => {
@@ -13188,11 +13627,12 @@ ${isGuest ? `
           const inheritCol = (p > 0 && prevStyles[p - 1]) ? prevStyles[p - 1].color : null;
           const inheritHl = (p > 0 && prevStyles[p - 1] && prevChars[p - 1] !== '\n') ? prevStyles[p - 1].hl : null;
           const inheritSize = (p > 0 && prevStyles[p - 1]) ? (prevStyles[p - 1].size || null) : null;
+          const inheritInk = (p > 0 && prevStyles[p - 1]) ? (prevStyles[p - 1].ink || null) : null;
           const insCount = Math.max(0, nextChars.length - p - s);
           const inserted = [];
           for (let k = 0; k < insCount; k++) {
             const ch = nextChars[p + k];
-            inserted.push({ color: ch === '\n' ? null : inheritCol, hl: ch === '\n' ? null : inheritHl, size: inheritSize });
+            inserted.push({ color: ch === '\n' ? null : inheritCol, hl: ch === '\n' ? null : inheritHl, size: inheritSize, ...(inheritInk ? { ink: inheritInk } : {}) });
           }
           tb.text = nextText;
           tb.html = '';
@@ -13437,6 +13877,28 @@ ${isGuest ? `
           }
         };
 
+        // Thickness (d = -1 / 1) or shuffle (d = 0) of the letters selected in a text box; nothing selected = the whole box
+        const applyInkToTextboxById = (tbId, d) => {
+          const tb = (state.textboxes || []).find(t => t.id === tbId);
+          if (!tb || (d === 0 && !canShuffle())) return;
+          ensureTbStyleModel(tb);
+          pushTbUndo(tb);
+          const sel = activeEditingTextboxId === tbId ? getImeCpRange(tb) : { start: 0, end: 0 };
+          const a = sel.end > sel.start ? sel.start : 0, b = sel.end > sel.start ? sel.end : tb.charStyles.length;
+          const v = nextInk(Number((tb.charStyles[a] || {}).ink) || 1, d);
+          for (let i = a; i < b && i < tb.charStyles.length; i++) tb.charStyles[i] = { ...(tb.charStyles[i] || {}), ...(d === 0 ? { shuf: (Number((tb.charStyles[i] || {}).shuf) || 0) + 1 } : { ink: v === 1 ? null : v }) };
+          tb.html = '';
+          autoSaveActiveDocument(true);
+          redrawPageCanvas(tb.page || 1);
+          renderTextboxHandlesForPage(tb.page || 1);
+          renderFloatingTextboxDock();
+          if (activeEditingTextboxId === tbId) {
+            imeInputEl.focus({ preventScroll: true });
+            setImeCpRange(tb, sel.start, sel.end);
+            refreshActiveTextboxCaretVisual();
+          }
+        };
+
         const applyHighlightToTextboxById = (tbId, hex, forceColor = false, live = false) => {
           const tb = (state.textboxes || []).find(t => t.id === tbId);
           if (!tb) return;
@@ -13531,6 +13993,11 @@ ${isGuest ? `
                 </div>
                 <button type="button" id="dockTbInc" class="w-6 h-6 flex items-center justify-center rounded-full hover:bg-[#F2F2F7] text-[#424245]" title="เพิ่มขนาด">+</button>
               </div>
+              <div class="inline-flex items-center gap-0.5">
+                <button type="button" data-dock-ink="-1" class="w-6 h-6 flex items-center justify-center rounded-full hover:bg-[#F2F2F7] text-[#424245]" title="${state.lang === 'th' ? 'บางลง' : 'Thinner'}" aria-label="${state.lang === 'th' ? 'บางลง' : 'Thinner'}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M5 17 C 8 6, 12 6, 12 12 S 16 18, 19 7" stroke-width="1.3"/></svg></button>
+                <button type="button" data-dock-ink="1" class="w-6 h-6 flex items-center justify-center rounded-full hover:bg-[#F2F2F7] text-[#424245]" title="${state.lang === 'th' ? 'หนาขึ้น' : 'Thicker'}" aria-label="${state.lang === 'th' ? 'หนาขึ้น' : 'Thicker'}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M5 17 C 8 6, 12 6, 12 12 S 16 18, 19 7" stroke-width="3.6"/></svg></button>
+                <button type="button" data-dock-ink="0" class="w-6 h-6 flex items-center justify-center rounded-full hover:bg-[#F2F2F7] text-[#424245]" title="${state.lang === 'th' ? 'สุ่มตรงนี้' : 'Shuffle'}" aria-label="${state.lang === 'th' ? 'สุ่มตรงนี้' : 'Shuffle'}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
+              </div>
               <div class="h-4 w-px bg-[#E5E5EA]"></div>
               <div class="relative">
                 <div class="inline-flex items-center rounded-full hover:bg-[#F2F2F7]">
@@ -13621,6 +14088,7 @@ ${isGuest ? `
             prevent(e);
             applySizeToTextboxById(tb.id, getEffectiveTbSize(tb) + 2);
           });
+          dock.querySelectorAll('[data-dock-ink]').forEach(b => b.addEventListener('mousedown', (e) => { prevent(e); applyInkToTextboxById(tb.id, Number(b.getAttribute('data-dock-ink'))); }));
           document.getElementById('dockTbSizeToggle').addEventListener('mousedown', (e) => {
             prevent(e);
             hideDockPops('dockTbSizePop');
@@ -14312,7 +14780,7 @@ ${isGuest ? `
                 const out = [];
                 for (const it of g.list) {
                   out.push(it.type, it.codepoint, it.char, it.instanceId, it.sourceProjectId, it.instanceIndex, it.x, it.baselineY, it.y, it.width,
-                    it.scaleFactor, it.slantDeg, it.textColor, it.color, it.baseCenterX, it.isTtf, it.ttfFamily, it.prefix, it.glyphW, it.advance, it.wordDelta, it.trimBelowBase, it.charSpaceDelta);
+                    it.scaleFactor, it.slantDeg, it.textColor, it.color, it.baseCenterX, it.isTtf, it.ttfFamily, it.prefix, it.glyphW, it.advance, it.wordDelta, it.trimBelowBase, it.charSpaceDelta, it.weight);
                 }
                 return out.join(',');
               };
@@ -15188,7 +15656,7 @@ ${isGuest ? `
         };
         // keep the styled text selected (the next colour can be tried right away) and drop empty leftovers
         const selectStyledNodes = (nodes) => {
-          editorEl.querySelectorAll('span[data-text-color], span[data-font-size], mark.pill-hl').forEach(el => { if (!el.textContent && !el.querySelector('br')) el.remove(); });
+          editorEl.querySelectorAll('span[data-text-color], span[data-font-size], span[data-ink], span[data-shuffle], mark.pill-hl').forEach(el => { if (!el.textContent && !el.querySelector('br')) el.remove(); });
           const live = nodes.filter(x => x && x.isConnected);
           if (!live.length) { savedEditorRange = null; return; }
           const a = live[0], b = live[live.length - 1], nr = document.createRange();
@@ -15199,6 +15667,68 @@ ${isGuest ? `
           sel.addRange(nr);
           savedEditorRange = nr.cloneRange();
         };
+
+        // ===== Pen thickness / shuffle for the selected letters only (data-ink, data-shuffle on spans) =====
+        const INK_STEPS = [0.5, 0.65, 0.8, 1, 1.25, 1.5, 1.8, 2.2];
+        const nextInk = (cur, d) => {
+          let at = 0;
+          INK_STEPS.forEach((v, i) => { if (Math.abs(v - cur) < Math.abs(INK_STEPS[at] - cur)) at = i; });
+          return INK_STEPS[Math.max(0, Math.min(INK_STEPS.length - 1, at + d))];
+        };
+        const textPartsIn = (range) => {
+          const out = [], walker = document.createTreeWalker(editorEl, NodeFilter.SHOW_TEXT, null);
+          let n;
+          while ((n = walker.nextNode())) {
+            if (!n.nodeValue || !range.intersectsNode(n)) continue;
+            const s = n === range.startContainer ? range.startOffset : 0, e = n === range.endContainer ? range.endOffset : n.nodeValue.length;
+            if (s < e) out.push({ n, s, e });
+          }
+          return out;
+        };
+        const inkOf = (range) => {
+          const first = range && textPartsIn(range)[0], el = first && first.n.parentElement.closest('span[data-ink]');
+          return (el && editorEl.contains(el) && Number(el.getAttribute('data-ink'))) || 1;
+        };
+        const syncInkUi = () => {
+          const el = document.getElementById('popInkVal');
+          if (el) el.textContent = Math.round(inkOf(getActiveEditorRange()) * 100) + '%';
+        };
+        const markSelection = (attr, valueOf) => {
+          const range = restoreEditorSelection();
+          if (!range || range.collapsed || !editorEl.contains(range.commonAncestorContainer)) {
+            showToast(state.lang === 'th' ? 'คลุมข้อความก่อน' : 'Select text first');
+            return false;
+          }
+          pushHistorySnapshot();
+          const done = [];
+          textPartsIn(range).forEach(({ n, s, e }) => {
+            if (e < n.nodeValue.length) n.splitText(e);
+            const t = s > 0 ? n.splitText(s) : n;
+            const old = t.parentElement.closest(`span[${attr}]`);
+            const val = valueOf(old && editorEl.contains(old) ? Number(old.getAttribute(attr)) : 0);
+            // reuse a span that holds exactly this text, so pressing again and again does not nest
+            let span = null;
+            for (let up = t.parentElement; up && up !== editorEl && up.tagName === 'SPAN' && up.textContent === t.nodeValue; up = up.parentElement) { span = up; if (up.hasAttribute(attr)) break; }
+            if (!span) { span = document.createElement('span'); t.parentNode.insertBefore(span, t); span.appendChild(t); }
+            span.setAttribute(attr, String(val));
+            if (attr === 'data-ink') span.style.fontWeight = val > 1 ? '700' : (val < 1 ? '300' : '400');
+            done.push(t);
+          });
+          selectStyledNodes(done);
+          saveEditorHtml();
+          pushHistorySnapshot();
+          return true;
+        };
+        const stepInkSelection = (d) => {
+          const v = nextInk(inkOf(restoreEditorSelection()), d);   // not getActiveEditorRange: a bare caret must not hide the text picked on the paper
+          if (markSelection('data-ink', () => v)) syncInkUi();
+        };
+        const canShuffle = () => {
+          const ok = getPreviewSourceProjects().length > 1 || getPreviewSourceProjects().some(p => Object.values((p && p.glyphs) || {}).some(g => getValidInstances(g).length > 1));
+          if (!ok) showToast(state.lang === 'th' ? 'ต้องมีลายมือ 2 ชุดขึ้นไปถึงจะสุ่มได้' : 'You need at least 2 handwriting sets');
+          return ok;
+        };
+        const shuffleSelection = () => { if (canShuffle()) markSelection('data-shuffle', (old) => old + 1); };
 
         const applyTextColorSelection = (hex, live = false) => {
           state.previewTextColor = hex;
@@ -15415,6 +15945,14 @@ ${isGuest ? `
                 </div>
                 ${quickSizes.map(sz => `<button type="button" data-psel-sz="${sz}" style="height:28px;padding:0 9px;border-radius:999px;border:1px solid ${curSelSize === sz ? '#1D1D1F' : '#E5E5EA'};background:${curSelSize === sz ? '#1D1D1F' : '#fff'};color:${curSelSize === sz ? '#fff' : '#424245'};font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;font-weight:600;flex-shrink:0">${sz}</button>`).join('')}
               </div>
+              <div style="display:flex;gap:6px;align-items:center;justify-content:space-between">
+                <div style="display:inline-flex;align-items:center;gap:4px">
+                  <button type="button" data-psel-ink="-1" aria-label="${state.lang === 'th' ? 'บางลง' : 'Thinner'}" style="height:32px;border-radius:999px;border:1px solid #E5E5EA;background:#fff;color:#1D1D1F;display:inline-flex;align-items:center;justify-content:center;gap:6px;flex-shrink:0;font-size:12px;font-weight:600;width:40px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M5 17 C 8 6, 12 6, 12 12 S 16 18, 19 7" stroke-width="1.3"/></svg></button>
+                  <span style="min-width:40px;text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;font-weight:600;color:#1D1D1F">${Math.round(inkOf(curPaperRange) * 100)}%</span>
+                  <button type="button" data-psel-ink="1" aria-label="${state.lang === 'th' ? 'หนาขึ้น' : 'Thicker'}" style="height:32px;border-radius:999px;border:1px solid #E5E5EA;background:#fff;color:#1D1D1F;display:inline-flex;align-items:center;justify-content:center;gap:6px;flex-shrink:0;font-size:12px;font-weight:600;width:40px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M5 17 C 8 6, 12 6, 12 12 S 16 18, 19 7" stroke-width="3.6"/></svg></button>
+                </div>
+                <button type="button" data-psel-shuffle="1" style="height:32px;border-radius:999px;border:1px solid #E5E5EA;background:#fff;color:#1D1D1F;display:inline-flex;align-items:center;justify-content:center;gap:6px;flex-shrink:0;font-size:12px;font-weight:600;padding:0 12px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>${state.lang === 'th' ? 'สุ่มตรงนี้' : 'Shuffle'}</button>
+              </div>
               <div style="display:flex;gap:6px;overflow-x:auto">${PALETTE_TEXT_COLORS.map(c => sw(c.hex, 'tc', (state.lang === 'th' ? 'สีตัวอักษร ' : 'Text color ') + c.name)).join('')}</div>
               <div style="display:flex;gap:6px;overflow-x:auto;align-items:center">${PALETTE_HL_COLORS.map(c => sw(c.hex, 'hl', (state.lang === 'th' ? 'ไฮไลต์ ' : 'Highlight ') + c.name)).join('')}
                 <button type="button" data-psel-clear="1" aria-label="${state.lang === 'th' ? 'ลบไฮไลต์' : 'Remove highlight'}" style="height:32px;padding:0 10px;border-radius:999px;border:1px solid #E5E5EA;background:#fff;font-size:12px;color:#424245;white-space:nowrap;flex-shrink:0">${state.lang === 'th' ? 'ลบไฮไลต์' : 'Clear'}</button>
@@ -15435,6 +15973,8 @@ ${isGuest ? `
               const sz = Number(b.getAttribute('data-psel-sz'));
               applyOnPaper(() => applyStudioFontSize(sz, { forceSelectionOnly: true }), true);
             }));
+            bar.querySelectorAll('[data-psel-ink]').forEach(b => b.addEventListener('click', () => applyOnPaper(() => stepInkSelection(Number(b.getAttribute('data-psel-ink'))), true)));
+            bar.querySelector('[data-psel-shuffle]').addEventListener('click', () => applyOnPaper(() => shuffleSelection(), true));
             bar.querySelectorAll('[data-psel-tc]').forEach(b => b.addEventListener('click', () => applyOnPaper(() => applyTextColorSelection(b.getAttribute('data-psel-tc')), true)));
             bar.querySelectorAll('[data-psel-hl]').forEach(b => b.addEventListener('click', () => applyOnPaper(() => applyHighlightSelection(b.getAttribute('data-psel-hl'), true), true)));
             const clr = bar.querySelector('[data-psel-clear]');
@@ -15723,6 +16263,7 @@ ${isGuest ? `
             updateSelPopPosition();
             const popVal = document.getElementById('popSizeVal');
             if (popVal) popVal.textContent = String(getCurrentStudioTargetSize());
+            syncInkUi();
           }, 12);
           editorEl.addEventListener('mouseup', showSelPopSoon);
           editorEl.addEventListener('keyup', showSelPopSoon);
@@ -15736,6 +16277,7 @@ ${isGuest ? `
             if (inEditor) savedEditorRange = sel.isCollapsed ? null : sel.getRangeAt(0).cloneRange();
             syncStudioSizeInputUi();
             syncAlignUi();
+            if (inEditor && !sel.isCollapsed) syncInkUi();
             clearTimeout(window.__llSelPopTimer);
             if (!inEditor || sel.isCollapsed) hideSelPop();
             else if (isTouchDevice()) window.__llSelPopTimer = setTimeout(() => { if (editorEl.isConnected) updateSelPopPosition(); }, 350);
@@ -15767,6 +16309,10 @@ ${isGuest ? `
             syncSizeDropActive();
             updateSelPopPosition();
           };
+          const popInk = (d) => { stepInkSelection(d); updateSelPopPosition(); };
+          document.getElementById('popInkDecBtn').onclick = () => popInk(-1);
+          document.getElementById('popInkIncBtn').onclick = () => popInk(1);
+          document.getElementById('popShuffleBtn').onclick = () => { shuffleSelection(); updateSelPopPosition(); };
           document.getElementById('popBulletBtn').onclick = () => { pushHistorySnapshot(); document.execCommand('insertUnorderedList'); saveEditorHtml(); pushHistorySnapshot(); hideSelPop(); };
           document.getElementById('popNumberBtn').onclick = () => { pushHistorySnapshot(); document.execCommand('insertOrderedList'); saveEditorHtml(); pushHistorySnapshot(); hideSelPop(); };
           document.getElementById('popQuickTextColBtn').onclick = () => { applyTextColorSelection(state.previewTextColor); hideSelPop(); };
@@ -17449,7 +17995,7 @@ ${isGuest ? `
       let xmWordW = new Map(), xmWordKey = '';
       function xmWrap(text, fs, w) {
         if (!xmSeg) return text;
-        const key = xmSources().map(p => p.id + (p.updatedAt || '')).join() + [state.previewSpacing, xmGap, xmSeed];
+        const key = xmSources().map(p => p.id + (p.updatedAt || '')).join() + [state.previewSpacing, xmGap, xmSeed, state.variation.even];
         if (key !== xmWordKey || xmWordW.size > 600) { xmWordKey = key; xmWordW = new Map(); }
         const width = (t) => {
           if (!t.trim()) return 0.32 * t.length * fs;
