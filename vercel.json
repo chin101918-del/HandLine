@@ -1,4 +1,140 @@
 {
+  "routes": [
+    {
+      "src": "^/$",
+      "has": [
+        {
+          "type": "host",
+          "value": "privacy.linelux.app"
+        }
+      ],
+      "headers": {
+        "X-Frame-Options": "DENY",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin"
+      },
+      "dest": "/privacy.html"
+    },
+    {
+      "src": "^/$",
+      "has": [
+        {
+          "type": "host",
+          "value": "policy.linelux.app"
+        }
+      ],
+      "headers": {
+        "X-Frame-Options": "DENY",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin"
+      },
+      "dest": "/policy.html"
+    },
+    {
+      "src": "^/privacy\\.html$",
+      "has": [
+        {
+          "type": "host",
+          "value": "linelux.app"
+        }
+      ],
+      "status": 307,
+      "headers": {
+        "Location": "https://privacy.linelux.app/"
+      }
+    },
+    {
+      "src": "^/policy\\.html$",
+      "has": [
+        {
+          "type": "host",
+          "value": "linelux.app"
+        }
+      ],
+      "status": 307,
+      "headers": {
+        "Location": "https://policy.linelux.app/"
+      }
+    },
+    {
+      "src": "^/privacy\\.html$",
+      "has": [
+        {
+          "type": "host",
+          "value": "privacy.linelux.app"
+        }
+      ],
+      "status": 307,
+      "headers": {
+        "Location": "https://privacy.linelux.app/"
+      }
+    },
+    {
+      "src": "^/policy\\.html$",
+      "has": [
+        {
+          "type": "host",
+          "value": "privacy.linelux.app"
+        }
+      ],
+      "status": 307,
+      "headers": {
+        "Location": "https://policy.linelux.app/"
+      }
+    },
+    {
+      "src": "^/privacy\\.html$",
+      "has": [
+        {
+          "type": "host",
+          "value": "policy.linelux.app"
+        }
+      ],
+      "status": 307,
+      "headers": {
+        "Location": "https://privacy.linelux.app/"
+      }
+    },
+    {
+      "src": "^/policy\\.html$",
+      "has": [
+        {
+          "type": "host",
+          "value": "policy.linelux.app"
+        }
+      ],
+      "status": 307,
+      "headers": {
+        "Location": "https://policy.linelux.app/"
+      }
+    },
+    {
+      "src": "^/((?!\\.well-known/).+)$",
+      "has": [
+        {
+          "type": "host",
+          "value": "privacy.linelux.app"
+        }
+      ],
+      "status": 307,
+      "headers": {
+        "Location": "https://linelux.app/$1"
+      }
+    },
+    {
+      "src": "^/((?!\\.well-known/).+)$",
+      "has": [
+        {
+          "type": "host",
+          "value": "policy.linelux.app"
+        }
+      ],
+      "status": 307,
+      "headers": {
+        "Location": "https://linelux.app/$1"
+      }
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
