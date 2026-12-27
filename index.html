@@ -3833,8 +3833,23 @@
         ...buildSpecs('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), 'latin_upper'),
         ...buildSpecs('abcdefghijklmnopqrstuvwxyz'.split(''), 'latin_lower'),
         ...buildSpecs(['•','◦','▪','→','←','↑','↓','↔','⇒','✓','✗','☐','☑','★','0','1','2','3','4','5','6','7','8','9','.',')'], 'lists_numbers'),
-        ...buildSpecs([',','!','?',';',':','-','(','[',']','{','}','"','\'','/','\\','|','`','@','#','$','%','&','*','+','=','_','~','<','>','^','°','×','÷','±','≈','≠','≤','≥','√','π','Δ','∞'], 'digits_punct')
+        ...buildSpecs([',','!','?',';',':','-','(','[',']','{','}','"','\'','/','\\','|','`','@','#','$','%','&','*','+','=','_','~','<','>','^','°','×','÷','±','≈','≠','≤','≥','√','π','Δ','∞'], 'digits_punct'),
+        ...buildSpecs(['α','β','γ','δ','ε','ζ','η','θ','κ','λ','μ','ν','ξ','ρ','σ','τ','φ','χ','ψ','ω','Γ','Θ','Λ','Ξ','Π','Σ','Φ','Ψ','Ω'], 'greek'),
+        ...buildSpecs(['⇌','⇄','·','∂','∇','∫','∮','∝','∓','≡','≅','≪','≫','∠','⊥','∥','∴','∵','⊕','⊖','⊗','⊙','Å','ℏ','ℓ','ℰ','‰'], 'science')
       ];
+      // Greek and chemistry/physics signs are extras: they do not count towards "font complete"
+      const EXTRA_CATS = new Set(['greek', 'science']);
+      const CORE_CHAR_COUNT = CHARACTER_SET.filter(c => !EXTRA_CATS.has(c.category)).length;
+      const EXTRA_CPS = new Set(CHARACTER_SET.filter(c => EXTRA_CATS.has(c.category)).map(c => c.codepoint));
+      const countCoreGlyphs = (glyphs) => Object.entries(glyphs || {}).filter(([cp, g]) => !EXTRA_CPS.has(Number(cp)) && getValidInstances(g).length > 0).length;
+
+      // The same sign can arrive under several codes (µ from a keyboard is not the Greek μ). First match that is written wins.
+      const CHAR_ALIASES = new Map([
+        ['µ', 'μ'], ['μ', 'µ'], ['∆', 'Δ'], ['Δ', '∆'], ['\u2126', '\u03A9'], ['\u03A9', '\u2126'], ['∑', 'Σ'], ['Σ', '∑'], ['∏', 'Π'],
+        ['ϕ', 'φ'], ['ϵ', 'ε'], ['ϑ', 'θ'], ['ϱ', 'ρ'], ['\u212B', '\u00C5'], ['ħ', 'ℏ'],
+        ['−', '-'], ['⋅', '·'], ['∙', '·'], ['′', "'"], ['″', '"'],
+        ['⇋', '⇌'], ['⇆', '⇄'], ['⟶', '→'], ['⟵', '←'], ['⟷', '↔'], ['⟹', '⇒']
+      ].map(([from, to]) => [from.codePointAt(0), to.codePointAt(0)]));
 
       const GLYPH_HINTS = {
         '•': { th: 'Bullet หลัก', en: 'Bullet' },
@@ -3854,7 +3869,63 @@
         '…': { th: 'จุดไข่ปลา', en: 'Ellipsis' },
         '°': { th: 'องศา', en: 'Degree' },
         '.': { th: 'จุด (1. 2.)', en: 'Dot (1. 2.)' },
-        ')': { th: 'วงเล็บ (1))', en: 'Paren (1))' }
+        ')': { th: 'วงเล็บ (1))', en: 'Paren (1))' },
+        'α': { th: 'แอลฟา', en: 'Alpha' },
+        'β': { th: 'บีตา', en: 'Beta' },
+        'γ': { th: 'แกมมา', en: 'Gamma' },
+        'δ': { th: 'เดลตา', en: 'Delta' },
+        'ε': { th: 'เอปไซลอน', en: 'Epsilon' },
+        'ζ': { th: 'ซีตา', en: 'Zeta' },
+        'η': { th: 'อีตา', en: 'Eta' },
+        'θ': { th: 'ทีตา', en: 'Theta' },
+        'κ': { th: 'แคปปา', en: 'Kappa' },
+        'λ': { th: 'แลมบ์ดา', en: 'Lambda' },
+        'μ': { th: 'มิว / ไมโคร', en: 'Mu / micro' },
+        'ν': { th: 'นิว', en: 'Nu' },
+        'ξ': { th: 'ไซ (xi)', en: 'Xi' },
+        'ρ': { th: 'โร', en: 'Rho' },
+        'σ': { th: 'ซิกมา', en: 'Sigma' },
+        'τ': { th: 'เทา', en: 'Tau' },
+        'φ': { th: 'ฟาย', en: 'Phi' },
+        'χ': { th: 'ไค', en: 'Chi' },
+        'ψ': { th: 'ไซ (psi)', en: 'Psi' },
+        'ω': { th: 'โอเมกา', en: 'Omega' },
+        'Γ': { th: 'แกมมาใหญ่', en: 'Gamma' },
+        'Θ': { th: 'ทีตาใหญ่', en: 'Theta' },
+        'Λ': { th: 'แลมบ์ดาใหญ่', en: 'Lambda' },
+        'Ξ': { th: 'ไซใหญ่ (xi)', en: 'Xi' },
+        'Π': { th: 'พายใหญ่', en: 'Pi' },
+        'Σ': { th: 'ผลรวม', en: 'Sum' },
+        'Φ': { th: 'ฟายใหญ่', en: 'Phi' },
+        'Ψ': { th: 'ไซใหญ่ (psi)', en: 'Psi' },
+        'Ω': { th: 'โอห์ม', en: 'Ohm' },
+        '⇌': { th: 'สมดุลเคมี', en: 'Equilibrium' },
+        '⇄': { th: 'ผันกลับได้', en: 'Reversible' },
+        '·': { th: 'จุดกลาง', en: 'Middle dot' },
+        '∂': { th: 'อนุพันธ์ย่อย', en: 'Partial' },
+        '∇': { th: 'เดล', en: 'Del' },
+        '∫': { th: 'อินทิกรัล', en: 'Integral' },
+        '∮': { th: 'อินทิกรัลปิด', en: 'Closed integral' },
+        '∝': { th: 'แปรผันตาม', en: 'Proportional' },
+        '∓': { th: 'ลบบวก', en: 'Minus-plus' },
+        '≡': { th: 'สมมูล', en: 'Identical' },
+        '≅': { th: 'เท่ากันทุกประการ', en: 'Congruent' },
+        '≪': { th: 'น้อยกว่ามาก', en: 'Much less' },
+        '≫': { th: 'มากกว่ามาก', en: 'Much greater' },
+        '∠': { th: 'มุม', en: 'Angle' },
+        '⊥': { th: 'ตั้งฉาก', en: 'Perpendicular' },
+        '∥': { th: 'ขนาน', en: 'Parallel' },
+        '∴': { th: 'ดังนั้น', en: 'Therefore' },
+        '∵': { th: 'เพราะว่า', en: 'Because' },
+        '⊕': { th: 'ประจุบวก', en: 'Positive charge' },
+        '⊖': { th: 'ประจุลบ', en: 'Negative charge' },
+        '⊗': { th: 'พุ่งเข้ากระดาษ', en: 'Into page' },
+        '⊙': { th: 'พุ่งออกจากกระดาษ', en: 'Out of page' },
+        'Å': { th: 'อังสตรอม', en: 'Angstrom' },
+        'ℏ': { th: 'เอชบาร์', en: 'h-bar' },
+        'ℓ': { th: 'ลิตร / ความยาว', en: 'Litre / length' },
+        'ℰ': { th: 'แรงเคลื่อนไฟฟ้า', en: 'EMF' },
+        '‰': { th: 'ต่อพัน', en: 'Per mille' }
       };
 
       const CATEGORIES = [
@@ -3865,7 +3936,18 @@
         { id: 'latin_upper', th: 'A–Z', en: 'A–Z' },
         { id: 'latin_lower', th: 'a–z', en: 'a–z' },
         { id: 'lists_numbers', th: 'Bullet & ตัวเลข', en: 'Bullets & Lists' },
-        { id: 'digits_punct', th: 'สัญลักษณ์', en: 'Symbols' }
+        { id: 'digits_punct', th: 'สัญลักษณ์', en: 'Symbols' },
+        { id: 'greek', th: 'กรีก (μ Ω)', en: 'Greek (μ Ω)' },
+        { id: 'science', th: 'เคมี & ฟิสิกส์', en: 'Chem & Physics' }
+      ];
+
+      // Studio "Ω" menu: everything a keyboard cannot type easily
+      const SYMBOL_MENU = [
+        { th: 'เคมี', en: 'Chemistry', chars: '→⇌⇄↑↓Δ·°⊕⊖' },
+        { th: 'ตัวห้อย', en: 'Subscript', chars: '₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓₙᵢᵣᵥ' },
+        { th: 'ตัวยก', en: 'Superscript', chars: '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱˣ' },
+        { th: 'กรีก', en: 'Greek', chars: 'μαβγδεζηθκλνξπρστφχψωΓΔΘΛΞΠΣΦΨΩ' },
+        { th: 'ฟิสิกส์ & คณิต', en: 'Physics & maths', chars: '×÷±∓≈≠≤≥≪≫≡≅∝√∞∫∮∂∇∠⊥∥∴∵⊗⊙⇒←↔Åℏℓℰ‰' }
       ];
 
       const NAV_ITEMS = [
@@ -6290,7 +6372,14 @@
         [0x2099, { baseChar: 'n', baseCp: 0x006E, scriptPos: 'sub' }],
         [0x209A, { baseChar: 'p', baseCp: 0x0070, scriptPos: 'sub' }],
         [0x209B, { baseChar: 's', baseCp: 0x0073, scriptPos: 'sub' }],
-        [0x209C, { baseChar: 't', baseCp: 0x0074, scriptPos: 'sub' }]
+        [0x209C, { baseChar: 't', baseCp: 0x0074, scriptPos: 'sub' }],
+        [0x1D62, { baseChar: 'i', baseCp: 0x0069, scriptPos: 'sub' }],
+        [0x1D63, { baseChar: 'r', baseCp: 0x0072, scriptPos: 'sub' }],
+        [0x1D64, { baseChar: 'u', baseCp: 0x0075, scriptPos: 'sub' }],
+        [0x1D65, { baseChar: 'v', baseCp: 0x0076, scriptPos: 'sub' }],
+        [0x2C7C, { baseChar: 'j', baseCp: 0x006A, scriptPos: 'sub' }],
+        [0x02E3, { baseChar: 'x', baseCp: 0x0078, scriptPos: 'sup' }],
+        [0x02B8, { baseChar: 'y', baseCp: 0x0079, scriptPos: 'sup' }]
       ]);
 
       function resolveScriptGlyph(ch, cp, explicitScriptPos = null) {
@@ -6347,6 +6436,7 @@
             else if (cp === 0x2018 || cp === 0x2019) glyph = p.glyphs[0x0027] || null;
             else if (cp === 0x2013 || cp === 0x2014) glyph = p.glyphs[0x002D] || null;
           }
+          if (p.glyphs && getValidInstances(glyph).length === 0 && CHAR_ALIASES.has(cp)) glyph = p.glyphs[CHAR_ALIASES.get(cp)] || null;
           if (!glyph) continue;
           const valid = getValidInstances(glyph);
           for (const inst of valid) {
@@ -6584,7 +6674,10 @@
         const key = cp + '|' + guides.baseline + '|' + guides.ascender;
         if (rec.glyphs.has(key)) return rec.glyphs.get(key);
         const save = (v) => { rec.glyphs.set(key, v); return v; };
-        if (rec.cps && !rec.cps.has(cp)) return save(null);
+        if (rec.cps && !rec.cps.has(cp)) {
+          const alt = CHAR_ALIASES.get(cp);
+          return save(alt && rec.cps.has(alt) ? ttfGlyphStrokes(p, alt, guides) : null);
+        }
         const F = TTF_TRACE_PX, W = F * 3, H = F * 3, ox = F, oy = Math.round(F * 1.8);
         if (!__ttfTraceCtx) { const c = document.createElement('canvas'); c.width = W; c.height = H; __ttfTraceCtx = c.getContext('2d', { willReadFrequently: true }); }
         const ctx = __ttfTraceCtx;
@@ -9664,9 +9757,10 @@
             if (getValidInstances(g).length > 0) unionDrawnCps.add(Number(cp));
           });
         });
+        const coreDrawn = [...unionDrawnCps].filter(cp => !EXTRA_CPS.has(cp)).length;
         const hasImported = state.projects.some(p => p.fontType === 'ttf');
-        const totalPct = Math.round((unionDrawnCps.size / CHARACTER_SET.length) * 100);
-        const remainingChars = CHARACTER_SET.length - unionDrawnCps.size;
+        const totalPct = Math.round((coreDrawn / CORE_CHAR_COUNT) * 100);
+        const remainingChars = CORE_CHAR_COUNT - coreDrawn;
 
         const nextCats = CATEGORIES.map(cat => {
           const all = CHARACTER_SET.filter(c => c.category === cat.id);
@@ -9707,13 +9801,13 @@
 
         const fontRows = state.projects.slice(0, 3).map(p => {
           const isTtf = p.fontType === 'ttf';
-          const done = Object.values(p.glyphs || {}).filter(g => getValidInstances(g).length > 0).length;
-          const pct = isTtf ? 100 : Math.round((done / CHARACTER_SET.length) * 100);
+          const done = countCoreGlyphs(p.glyphs);
+          const pct = isTtf ? 100 : Math.round((done / CORE_CHAR_COUNT) * 100);
           return `
             <button type="button" data-home-font="${p.id}" class="w-full text-left flex items-center gap-3 rounded-xl hover:bg-[#F5F5F7] -mx-2 px-2 py-1">
               <span class="w-8 h-8 shrink-0 rounded-lg bg-[#F5F5F7] flex items-center justify-center text-xs font-semibold text-[#424245]">${isTtf ? 'TTF' : pct + '%'}</span>
               <span class="flex-1 min-w-0 flex flex-col gap-1.5">
-                <span class="flex justify-between gap-2 text-[13px]"><span class="font-semibold truncate">${escHtml(p.name)}</span><span class="text-[#6E6E73] shrink-0">${isTtf ? '.TTF' : `${done}/${CHARACTER_SET.length}`}</span></span>
+                <span class="flex justify-between gap-2 text-[13px]"><span class="font-semibold truncate">${escHtml(p.name)}</span><span class="text-[#6E6E73] shrink-0">${isTtf ? '.TTF' : `${done}/${CORE_CHAR_COUNT}`}</span></span>
                 <span class="block">${LL_PEN.bar(pct, true)}</span>
               </span>
             </button>`;
@@ -11662,8 +11756,8 @@
 
         const fontCards = state.projects.map(p => {
           const isTtf = p.fontType === 'ttf';
-          const count = Object.values(p.glyphs || {}).filter(g => getValidInstances(g).length > 0).length;
-          const pct = isTtf ? 100 : Math.round((count / CHARACTER_SET.length) * 100);
+          const count = countCoreGlyphs(p.glyphs);
+          const pct = isTtf ? 100 : Math.round((count / CORE_CHAR_COUNT) * 100);
           const isSelected = selectedExportFontIds.has(p.id);
           return `
             <div ${isFontSelectMode ? `data-toggle-select-font="${p.id}"` : ''} class="relative p-5 rounded-2xl bg-white border transition-all ${
@@ -11686,7 +11780,7 @@
                   <p class="text-xs text-[#6E6E73] mt-0.5">
                     ${isTtf
                       ? (state.lang === 'th' ? 'ฟอนต์นำเข้า (.TTF)' : 'Imported .TTF')
-                      : `${count} / ${CHARACTER_SET.length} ${state.lang === 'th' ? 'อักขระ' : 'glyphs'} (${pct}%) · ${state.lang === 'th' ? 'หัวปากกา' : 'Pen'} ${(p.strokeWidth || 3.2).toFixed(1)}px`}
+                      : `${count} / ${CORE_CHAR_COUNT} ${state.lang === 'th' ? 'อักขระ' : 'glyphs'} (${pct}%) · ${state.lang === 'th' ? 'หัวปากกา' : 'Pen'} ${(p.strokeWidth || 3.2).toFixed(1)}px`}
                   </p>
                 </div>
                 ${!isFontSelectMode ? `
@@ -11812,13 +11906,13 @@
                   let previewHtml = '';
                   if (isFont) {
                     const isTtf = item.fontType === 'ttf';
-                    const glyphCount = isTtf ? CHARACTER_SET.length : Object.values(item.glyphs || {}).filter(g => getValidInstances(g).length > 0).length;
+                    const glyphCount = isTtf ? CORE_CHAR_COUNT : countCoreGlyphs(item.glyphs);
                     previewHtml = `
                       <div class="w-full h-full flex flex-col items-center justify-center gap-2 bg-[#F5F5F7] px-3">
                         <div class="w-14 h-14 rounded-2xl bg-white border border-[#E5E5EA] shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-center text-[#1D1D1F]">
                           ${hlIcon('lib-fonts', 32, '#1D1D1F')}
                         </div>
-                        <span class="text-[11px] text-[#6E6E73] font-medium">${isTtf ? '.TTF' : `${glyphCount}/${CHARACTER_SET.length} ${state.lang === 'th' ? 'อักขระ' : 'glyphs'}`}</span>
+                        <span class="text-[11px] text-[#6E6E73] font-medium">${isTtf ? '.TTF' : `${glyphCount}/${CORE_CHAR_COUNT} ${state.lang === 'th' ? 'อักขระ' : 'glyphs'}`}</span>
                       </div>`;
                   } else if (item.thumbDataUrl) {
                     previewHtml = `<img src="${item.thumbDataUrl}" alt="" class="w-full h-full object-cover object-top" />`;
@@ -13024,7 +13118,7 @@
           state.previewHtml = renderRichTtfHtml(state.previewText, state.previewHighlightColor);
         }
         // Remove any previously portaled Studio popovers from document.body to prevent duplicate IDs
-        ['paperStylePopover', 'studioSizeDropdown', 'studioLineHeightPopover', 'textColorPopover', 'hlColorPopover'].forEach(pid => {
+        ['paperStylePopover', 'studioSizeDropdown', 'studioLineHeightPopover', 'textColorPopover', 'hlColorPopover', 'symbolPopover'].forEach(pid => {
           document.querySelectorAll('#' + pid).forEach(orphan => { if (orphan.parentElement === document.body) orphan.remove(); });
         });
         const isGuest = !currentUser;
@@ -13221,6 +13315,8 @@
                   </button>
                   <button id="studioRandomSeedBtn" type="button" aria-label="${state.lang === 'th' ? 'สุ่มลายมือใหม่' : 'Shuffle handwriting'}" title="${state.lang === 'th' ? 'สุ่มลายมือใหม่' : 'Shuffle'}" class="w-8 h-9 flex items-center justify-center rounded-xl text-[#424245] hover:text-[#1D1D1F] transition-colors"><i data-lucide="refresh-cw" class="w-4 h-4"></i></button>
                   <button id="openVarModalBtn" type="button" aria-label="${state.lang === 'th' ? 'ความเป็นธรรมชาติ' : 'Variation'}" title="${state.lang === 'th' ? 'ความเป็นธรรมชาติ' : 'Variation'}" class="inline-flex items-center justify-center gap-1.5 h-9 px-2 rounded-xl text-[#424245] hover:text-[#1D1D1F] text-xs font-medium transition-colors"><i data-lucide="sliders-horizontal" class="w-4 h-4"></i><span class="hidden xl:inline">${state.lang === 'th' ? 'ธรรมชาติ' : 'Variation'}</span></button>
+                  <button id="symbolPopBtn" type="button" aria-haspopup="dialog" aria-label="${state.lang === 'th' ? 'แทรกสัญลักษณ์' : 'Insert symbol'}" title="${state.lang === 'th' ? 'แทรกสัญลักษณ์ เคมี ฟิสิกส์ กรีก' : 'Insert chemistry, physics, Greek symbols'}" class="w-8 h-9 flex items-center justify-center rounded-xl text-[#424245] hover:text-[#1D1D1F] text-base font-medium transition-colors">Ω</button>
+                  <div id="symbolPopover" role="dialog" aria-label="${state.lang === 'th' ? 'แทรกสัญลักษณ์' : 'Insert symbol'}" class="hidden fixed z-[95] p-3 rounded-2xl glass-pop scrollbar-thin" style="width:340px"></div>
                   <span class="hidden sm:block w-px h-5 bg-[#E5E5EA] mx-0.5"></span>
                   <div class="relative" id="studioSizeWrap">
                     <div class="inline-flex items-center rounded-xl text-xs" title="${state.lang === 'th' ? 'ขนาดตัวอักษร (10–100px)' : 'Font Size (10–100px)'}">
@@ -15635,6 +15731,72 @@ ${isGuest ? `
         document.getElementById('fmtBulletBtn').addEventListener('click', () => { pushHistorySnapshot(); editorEl.focus(); document.execCommand('insertUnorderedList'); saveEditorHtml(); pushHistorySnapshot(); });
         document.getElementById('fmtNumberBtn').addEventListener('click', () => { pushHistorySnapshot(); editorEl.focus(); document.execCommand('insertOrderedList'); saveEditorHtml(); pushHistorySnapshot(); });
 
+        // "Ω" menu: puts a symbol at the caret of the text box being typed in, otherwise of the main text
+        const symBtn = document.getElementById('symbolPopBtn'), symPop = document.getElementById('symbolPopover');
+        if (symBtn && symPop) {
+          let symCaret = null;
+          editorEl.addEventListener('blur', () => {
+            const sel = window.getSelection();
+            if (sel && sel.rangeCount && editorEl.contains(sel.anchorNode)) symCaret = sel.getRangeAt(0).cloneRange();
+          });
+          const keepFocus = (e) => { e.preventDefault(); lastTbUiInteractionAt = Date.now(); };
+          const insertSymbol = (ch) => {
+            const tb = (state.textboxes || []).find(t => t.id === activeEditingTextboxId);
+            if (tb && imeInputEl) {
+              imeInputEl.focus({ preventScroll: true });
+              imeInputEl.setRangeText(ch, imeInputEl.selectionStart || 0, imeInputEl.selectionEnd || 0, 'end');
+              imeInputEl.dispatchEvent(new Event('input', { bubbles: true }));
+              scheduleHistoryPush();
+              return;
+            }
+            if (isPaperMode) { showToast(state.lang === 'th' ? 'แตะกล่องข้อความที่จะพิมพ์ก่อน' : 'Tap a text box to type in first'); return; }
+            if (document.activeElement !== editorEl) {
+              editorEl.focus({ preventScroll: true });
+              const r = symCaret && editorEl.contains(symCaret.startContainer) ? symCaret : document.createRange();
+              if (r !== symCaret) { r.selectNodeContents(editorEl); r.collapse(false); }
+              const sel = window.getSelection();
+              sel.removeAllRanges(); sel.addRange(r);
+            }
+            document.execCommand('insertText', false, ch);
+          };
+          const drawSymbols = () => {
+            const src = getPreviewSourceProjects(), th = state.lang === 'th';
+            const written = (cp) => collectVariationInstancesForScript(cp, resolveScriptGlyph('', cp).lookupCp, src).length > 0;
+            symPop.innerHTML = '<div class="scrollbar-thin" style="max-height:min(50vh,380px);overflow-y:auto">' + SYMBOL_MENU.map(g => `
+              <div class="text-[11px] font-medium text-[#6E6E73] px-1 mb-1">${g[state.lang]}</div>
+              <div class="mb-2" style="display:grid;grid-template-columns:repeat(9,minmax(0,1fr))">${Array.from(g.chars).map(ch => {
+                const has = written(ch.codePointAt(0)), hint = GLYPH_HINTS[ch] ? GLYPH_HINTS[ch][state.lang] : ch;
+                return `<button type="button" data-sym="${ch}" title="${hint}${has ? '' : (th ? ' · ยังไม่เขียน' : ' · not written yet')}" class="h-9 rounded-lg text-[17px] hover:bg-[#F2F2F7]" style="color:${has ? '#1D1D1F' : '#A1A1A6'}">${ch}</button>`;
+              }).join('')}</div>`).join('') + '</div>' + `
+              <div class="flex items-center justify-between gap-2 px-1 pt-2 border-t border-[#F2F2F7] text-[11px] text-[#6E6E73]">
+                <span>${th ? 'สีเทา = ยังไม่ได้เขียนด้วยลายมือ' : 'Grey = not handwritten yet'}</span>
+                <button type="button" data-sym-write class="h-8 px-2.5 rounded-lg bg-[#1D1D1F] text-white font-semibold shrink-0">${th ? 'ไปเขียน' : 'Write them'}</button>
+              </div>`;
+          };
+          symBtn.addEventListener('mousedown', keepFocus);
+          symPop.addEventListener('mousedown', keepFocus);
+          symBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            symPop.classList.toggle('hidden');
+            if (!symPop.classList.contains('hidden')) { drawSymbols(); placeFloating(symBtn, symPop); }
+          });
+          symPop.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const b = e.target.closest('[data-sym]');
+            if (b) { insertSymbol(b.getAttribute('data-sym')); return; }
+            if (!e.target.closest('[data-sym-write]')) return;
+            symPop.classList.add('hidden');
+            const p = getActiveProject();
+            if (!p || p.fontType === 'ttf') {
+              const drawn = (state.projects || []).find(x => x.fontType !== 'ttf');
+              if (!drawn) { state.tab = 'my-fonts'; state.librarySubView = 'list'; saveState(true); renderAll(); return; }
+              state.activeProjectId = drawn.id;
+            }
+            autoSaveActiveDocument(true);
+            state.category = 'greek'; state.tab = 'my-fonts'; state.librarySubView = 'studio'; saveState(true); renderAll();
+          });
+        }
+
         // Helper: unwrap an element keeping its children
         const unwrapNode = (el) => {
           const parent = el.parentNode;
@@ -17313,7 +17475,7 @@ ${isGuest ? `
         if (!anchor || !pop) return;
         // Portal onto document.body so no overflow/transform/stacking context on Studio can ever clip or cover it
         if (pop.parentElement !== document.body) document.body.appendChild(pop);
-        ['paperStylePopover', 'studioSizeDropdown', 'studioLineHeightPopover', 'textColorPopover', 'hlColorPopover'].forEach(otherId => {
+        ['paperStylePopover', 'studioSizeDropdown', 'studioLineHeightPopover', 'textColorPopover', 'hlColorPopover', 'symbolPopover'].forEach(otherId => {
           if (pop.id !== otherId) {
             const other = document.getElementById(otherId);
             if (other) other.classList.add('hidden');
@@ -17441,6 +17603,8 @@ ${isGuest ? `
               paperPop.classList.add('hidden');
             }
           }
+          const symPop = document.getElementById('symbolPopover');
+          if (symPop && !symPop.contains(t)) symPop.classList.add('hidden');
           const szDrop = document.getElementById('studioSizeDropdown');
           if (szDrop && !szDrop.classList.contains('hidden')) {
             if (!szDrop.contains(t) && !(t && t.closest && t.closest('#studioSizeWrap'))) {
@@ -17976,7 +18140,7 @@ ${isGuest ? `
 
       // ---- handwriting ----
       const xmSources = () => getPreviewSourceProjects(null);
-      const xmCanWrite = (cp, src) => collectVariationInstances(cp, src).length > 0;
+      const xmCanWrite = (cp, src) => collectVariationInstancesForScript(cp, resolveScriptGlyph('', cp).lookupCp, src).length > 0;
       let xmCharset = null;
       // Characters nobody can write (emoji …) are left out; characters this user has not written yet are reported
       function xmCheckText(raw) {
@@ -17987,7 +18151,8 @@ ${isGuest ? `
           const cp = ch.codePointAt(0);
           if (/\s/.test(ch)) { text += ch; continue; }
           if (xmCanWrite(cp, src)) { text += ch; continue; }
-          if (xmCharset.has(cp)) { text += ch; if (!missing.includes(ch)) missing.push(ch); }
+          const base = resolveScriptGlyph(ch, cp).lookupCp, need = xmCharset.has(base) ? base : CHAR_ALIASES.get(base);
+          if (xmCharset.has(need)) { const c = String.fromCodePoint(need); text += ch; if (!missing.includes(c)) missing.push(c); }
           else if (cp !== 0xFE0F && cp !== 0x200D && !dropped.includes(ch)) dropped.push(ch);
         }
         return { text, missing, dropped };
