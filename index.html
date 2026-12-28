@@ -10039,7 +10039,8 @@
 
       // The share sheet is only for iPad / iPhone / Android. Windows laptops with a touch screen or pen also count as touch
       // devices, but their share window has no "save" and reports success as soon as it opens → they get a normal download.
-      function usesShareSheet() {
+      function usesShareSheet() { return isPhoneOrTablet(); }
+      function isPhoneOrTablet() {
         return isTouchDevice() && !/Windows|CrOS|X11/i.test(navigator.userAgent || '');
       }
 
@@ -13850,8 +13851,8 @@ ${isGuest ? `
         };
         const pasteClipboardIntoTextbox = async (tb) => {
           const th = state.lang === 'th';
-          const useKeys = () => showToast(th ? 'เบราว์เซอร์ไม่ให้อ่านคลิปบอร์ด แตะในกล่องแล้วกด Ctrl+V / ⌘V แทน' : 'The browser blocked the clipboard. Tap inside the box and press Ctrl+V / ⌘V');
-          if (!navigator.clipboard || !navigator.clipboard.readText) { useKeys(); return; }
+          const pasteFailed = () => showToast(th ? 'ยังวางไม่ได้ กด "วาง" อีกครั้ง แล้วแตะอนุญาตเมื่อเบราว์เซอร์ถาม' : 'Not pasted. Press Paste again and allow it when the browser asks');
+          if (!navigator.clipboard || !navigator.clipboard.readText) { pasteFailed(); return; }
           const range = activeEditingTextboxId === tb.id ? getImeCpRange(tb) : null;
           tbPasteBusy = true;
           try {
@@ -13861,7 +13862,7 @@ ${isGuest ? `
             else insertTextIntoTextbox(tb, text, range);
           } catch (e) {
             noteErr(e, 'tb-paste');
-            if (editorEl.isConnected) useKeys();
+            if (editorEl.isConnected) pasteFailed();
           } finally { tbPasteBusy = false; }
         };
         // Right-click: put the real (invisible) input under the pointer, so the browser menu offers Cut / Copy / Paste
@@ -14153,7 +14154,7 @@ ${isGuest ? `
           dock.innerHTML = `
             <div class="ll-dock glass-pop rounded-full px-3 py-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.14)] border border-[#E5E5EA] flex items-center gap-1.5 text-xs">
               ${activeEditingTextboxId === tb.id ? '' : `<button type="button" id="dockTbEdit" class="h-6 px-2 flex items-center justify-center rounded-full bg-[#1D1D1F] text-white font-semibold whitespace-nowrap">${state.lang === 'th' ? 'แก้ข้อความ' : 'Edit text'}</button>`}
-              <button type="button" id="dockTbPaste" class="h-6 px-2 flex items-center justify-center rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#1D1D1F] font-semibold whitespace-nowrap" title="${state.lang === 'th' ? 'วางข้อความที่คัดลอกไว้' : 'Paste copied text'}">${state.lang === 'th' ? 'วาง' : 'Paste'}</button>
+              ${!isPhoneOrTablet() ? '' : `<button type="button" id="dockTbPaste" class="h-6 px-2 flex items-center justify-center rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#1D1D1F] font-semibold whitespace-nowrap" title="${state.lang === 'th' ? 'วางข้อความที่คัดลอกไว้' : 'Paste copied text'}">${state.lang === 'th' ? 'วาง' : 'Paste'}</button>`}
               <div class="inline-flex items-center gap-0.5">
                 <button type="button" id="dockTbDec" class="w-6 h-6 flex items-center justify-center rounded-full hover:bg-[#F2F2F7] text-[#424245]" title="ลดขนาด">−</button>
                 <div class="relative">
@@ -14252,8 +14253,9 @@ ${isGuest ? `
             focusImeForTextbox(tb);
           });
           const pasteBtn = document.getElementById('dockTbPaste');
-          pasteBtn.addEventListener('mousedown', prevent);
-          pasteBtn.addEventListener('click', (e) => { prevent(e); pasteClipboardIntoTextbox(tb); });   // reading the clipboard needs a finished tap
+          // phones and tablets only: a computer has Ctrl+V / Cmd+V and the right-click menu
+          if (pasteBtn) pasteBtn.addEventListener('mousedown', prevent);
+          if (pasteBtn) pasteBtn.addEventListener('click', (e) => { prevent(e); pasteClipboardIntoTextbox(tb); });   // reading the clipboard needs a finished tap
           document.getElementById('dockTbDec').addEventListener('mousedown', (e) => {
             prevent(e);
             applySizeToTextboxById(tb.id, getEffectiveTbSize(tb) - 2);
