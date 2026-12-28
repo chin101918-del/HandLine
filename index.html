@@ -13831,6 +13831,71 @@ ${isGuest ? `
           }
         };
 
+        // --- Paste into a text box. The box is drawn on canvas, so the browser itself has nothing to paste into there. ---
+        let tbPasteBusy = false;   // the "Paste" bubble of iPad / Safari takes the focus; the box must stay open meanwhile
+        const startTextboxEdit = (tb, startCp = null, endCp = null) => {
+          selectedTextboxId = tb.id; activeEditingTextboxId = tb.id;
+          renderTextboxHandlesForPage(tb.page || 1);
+          renderFloatingTextboxDock();
+          focusImeForTextbox(tb, startCp, endCp);
+        };
+        const insertTextIntoTextbox = (tb, rawText, range = null) => {
+          const text = String(rawText || '').replace(/\r\n?/g, '\n');
+          if (!text || !imeInputEl || !(state.textboxes || []).includes(tb)) return;
+          flushHistory();
+          startTextboxEdit(tb, range ? range.start : null, range ? range.end : null);
+          imeInputEl.setRangeText(text, imeInputEl.selectionStart || 0, imeInputEl.selectionEnd || 0, 'end');
+          imeInputEl.dispatchEvent(new Event('input', { bubbles: true }));
+          flushHistory();
+        };
+        const pasteClipboardIntoTextbox = async (tb) => {
+          const th = state.lang === 'th';
+          const useKeys = () => showToast(th ? 'เบราว์เซอร์ไม่ให้อ่านคลิปบอร์ด แตะในกล่องแล้วกด Ctrl+V / ⌘V แทน' : 'The browser blocked the clipboard. Tap inside the box and press Ctrl+V / ⌘V');
+          if (!navigator.clipboard || !navigator.clipboard.readText) { useKeys(); return; }
+          const range = activeEditingTextboxId === tb.id ? getImeCpRange(tb) : null;
+          tbPasteBusy = true;
+          try {
+            const text = await navigator.clipboard.readText();
+            if (!editorEl.isConnected) return;   // the studio was redrawn while the browser was asking
+            if (!text) showToast(th ? 'ไม่มีข้อความให้วาง' : 'No text to paste');
+            else insertTextIntoTextbox(tb, text, range);
+          } catch (e) {
+            noteErr(e, 'tb-paste');
+            if (editorEl.isConnected) useKeys();
+          } finally { tbPasteBusy = false; }
+        };
+        // Right-click: put the real (invisible) input under the pointer, so the browser menu offers Cut / Copy / Paste
+        const isMenuClick = (e) => e.button === 2 || (e.button === 0 && e.ctrlKey && /Mac/.test(navigator.platform));
+        let imeUnderPointer = false;
+        const releaseImeFromPointer = () => {
+          if (!imeUnderPointer) return;
+          imeUnderPointer = false;
+          ['width', 'height', 'pointerEvents', 'zIndex'].forEach(k => { imeInputEl.style[k] = ''; });
+        };
+        const putImeUnderPointer = (tb, x, y) => {
+          imeUnderPointer = true;
+          Object.assign(imeInputEl.style, { left: (x - 12) + 'px', top: (y - 12) + 'px', width: '24px', height: '24px', pointerEvents: 'auto', zIndex: '60' });
+          const { start, end } = getImeCpRange(tb);
+          // the browser may select a word under the pointer; keep the user's own caret / selection
+          imeInputEl.addEventListener('contextmenu', () => setTimeout(() => {
+            setImeCpRange(tb, start, end); refreshActiveTextboxCaretVisual();
+            document.addEventListener('pointermove', releaseImeFromPointer, { once: true, signal: llSignal });   // the menu has closed
+          }, 0), { once: true });
+        };
+        if (imeInputEl) {
+          document.addEventListener('pointerdown', releaseImeFromPointer, { capture: true, signal: llSignal });
+          imeInputEl.addEventListener('input', releaseImeFromPointer);
+          // Ctrl+V / Cmd+V on a box that is selected but not being typed in
+          document.addEventListener('paste', (e) => {
+            if (state.tab !== 'preview' || activeEditingTextboxId || !selectedTextboxId || isEditableTarget(document.activeElement)) return;
+            const tb = (state.textboxes || []).find(t => t.id === selectedTextboxId);
+            const text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+            if (!tb || !text) return;
+            e.preventDefault();
+            insertTextIntoTextbox(tb, text);
+          }, { signal: llSignal });
+        }
+
         if (imeInputEl) {
           imeInputEl.addEventListener('compositionstart', () => { isImeComposing = true; });
           imeInputEl.addEventListener('compositionend', () => {
@@ -13891,7 +13956,8 @@ ${isGuest ? `
           imeInputEl.addEventListener('keyup', () => refreshActiveTextboxCaretVisual());
           imeInputEl.addEventListener('select', () => refreshActiveTextboxCaretVisual());
           imeInputEl.addEventListener('blur', (e) => {
-            if (Date.now() - lastTbUiInteractionAt < 260) return;
+            releaseImeFromPointer();
+            if (tbPasteBusy || Date.now() - lastTbUiInteractionAt < 260) return;
             const dockEl = document.getElementById('tbFloatingDock');
             if (e.relatedTarget && dockEl && dockEl.contains(e.relatedTarget)) return;
             const tb = (state.textboxes || []).find(t => t.id === activeEditingTextboxId);
@@ -14087,6 +14153,7 @@ ${isGuest ? `
           dock.innerHTML = `
             <div class="ll-dock glass-pop rounded-full px-3 py-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.14)] border border-[#E5E5EA] flex items-center gap-1.5 text-xs">
               ${activeEditingTextboxId === tb.id ? '' : `<button type="button" id="dockTbEdit" class="h-6 px-2 flex items-center justify-center rounded-full bg-[#1D1D1F] text-white font-semibold whitespace-nowrap">${state.lang === 'th' ? 'แก้ข้อความ' : 'Edit text'}</button>`}
+              <button type="button" id="dockTbPaste" class="h-6 px-2 flex items-center justify-center rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#1D1D1F] font-semibold whitespace-nowrap" title="${state.lang === 'th' ? 'วางข้อความที่คัดลอกไว้' : 'Paste copied text'}">${state.lang === 'th' ? 'วาง' : 'Paste'}</button>
               <div class="inline-flex items-center gap-0.5">
                 <button type="button" id="dockTbDec" class="w-6 h-6 flex items-center justify-center rounded-full hover:bg-[#F2F2F7] text-[#424245]" title="ลดขนาด">−</button>
                 <div class="relative">
@@ -14184,6 +14251,9 @@ ${isGuest ? `
             renderFloatingTextboxDock();
             focusImeForTextbox(tb);
           });
+          const pasteBtn = document.getElementById('dockTbPaste');
+          pasteBtn.addEventListener('mousedown', prevent);
+          pasteBtn.addEventListener('click', (e) => { prevent(e); pasteClipboardIntoTextbox(tb); });   // reading the clipboard needs a finished tap
           document.getElementById('dockTbDec').addEventListener('mousedown', (e) => {
             prevent(e);
             applySizeToTextboxById(tb.id, getEffectiveTbSize(tb) - 2);
@@ -14423,10 +14493,21 @@ ${isGuest ? `
             if (!tb) return;
             const isEditing = id === activeEditingTextboxId;
 
+            hitEl.addEventListener('mousedown', (e) => {
+              if (!isMenuClick(e)) return;
+              e.preventDefault(); e.stopPropagation();
+              lastTbUiInteractionAt = Date.now();
+              if (activeEditingTextboxId !== id) {
+                const idx = findNearestCaretIndex(tb, hitEl, e.clientX, e.clientY);
+                startTextboxEdit(tb, idx, idx);
+              }
+              putImeUnderPointer(tb, e.clientX, e.clientY);
+            });
+
             if (!isEditing) {
               // IDLE / SELECTED: Click to select, drag anywhere to move with Left + Center-X + Top Snap Guides, dblclick/re-click to Edit!
               hitEl.addEventListener('pointerdown', (e) => {
-                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                if (e.pointerType === 'mouse' && (e.button !== 0 || isMenuClick(e))) return;
                 if (hitEl._tbGestureActive) return;
                 e.preventDefault(); e.stopPropagation();
                 lastTbUiInteractionAt = Date.now();
@@ -14581,7 +14662,7 @@ ${isGuest ? `
             // EDITING MODE: Pure Canvas Caret & Drag-Selection synced directly to Hidden IME Input!
             // Pointer events (not mouse events): finger / Apple Pencil can place the caret and drag-select on iPad
             hitEl.addEventListener('pointerdown', (e) => {
-              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              if (e.pointerType === 'mouse' && (e.button !== 0 || isMenuClick(e))) return;
               e.preventDefault(); e.stopPropagation();
               lastTbUiInteractionAt = Date.now();
               if (!tb._lastLayout) redrawPageCanvas(pageNum);
