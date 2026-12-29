@@ -10042,7 +10042,8 @@
 
       // The share sheet is only for iPad / iPhone / Android. Windows laptops with a touch screen or pen also count as touch
       // devices, but their share window has no "save" and reports success as soon as it opens → they get a normal download.
-      function usesShareSheet() {
+      function usesShareSheet() { return isPhoneOrTablet(); }
+      function isPhoneOrTablet() {
         return isTouchDevice() && !/Windows|CrOS|X11/i.test(navigator.userAgent || '');
       }
 
@@ -13834,6 +13835,71 @@ ${isGuest ? `
           }
         };
 
+        // --- Paste into a text box. The box is drawn on canvas, so the browser itself has nothing to paste into there. ---
+        let tbPasteBusy = false;   // the "Paste" bubble of iPad / Safari takes the focus; the box must stay open meanwhile
+        const startTextboxEdit = (tb, startCp = null, endCp = null) => {
+          selectedTextboxId = tb.id; activeEditingTextboxId = tb.id;
+          renderTextboxHandlesForPage(tb.page || 1);
+          renderFloatingTextboxDock();
+          focusImeForTextbox(tb, startCp, endCp);
+        };
+        const insertTextIntoTextbox = (tb, rawText, range = null) => {
+          const text = String(rawText || '').replace(/\r\n?/g, '\n');
+          if (!text || !imeInputEl || !(state.textboxes || []).includes(tb)) return;
+          flushHistory();
+          startTextboxEdit(tb, range ? range.start : null, range ? range.end : null);
+          imeInputEl.setRangeText(text, imeInputEl.selectionStart || 0, imeInputEl.selectionEnd || 0, 'end');
+          imeInputEl.dispatchEvent(new Event('input', { bubbles: true }));
+          flushHistory();
+        };
+        const pasteClipboardIntoTextbox = async (tb) => {
+          const th = state.lang === 'th';
+          const pasteFailed = () => showToast(th ? 'ยังวางไม่ได้ กด "วาง" อีกครั้ง แล้วแตะอนุญาตเมื่อเบราว์เซอร์ถาม' : 'Not pasted. Press Paste again and allow it when the browser asks');
+          if (!navigator.clipboard || !navigator.clipboard.readText) { pasteFailed(); return; }
+          const range = activeEditingTextboxId === tb.id ? getImeCpRange(tb) : null;
+          tbPasteBusy = true;
+          try {
+            const text = await navigator.clipboard.readText();
+            if (!editorEl.isConnected) return;   // the studio was redrawn while the browser was asking
+            if (!text) showToast(th ? 'ไม่มีข้อความให้วาง' : 'No text to paste');
+            else insertTextIntoTextbox(tb, text, range);
+          } catch (e) {
+            noteErr(e, 'tb-paste');
+            if (editorEl.isConnected) pasteFailed();
+          } finally { tbPasteBusy = false; }
+        };
+        // Right-click: put the real (invisible) input under the pointer, so the browser menu offers Cut / Copy / Paste
+        const isMenuClick = (e) => e.button === 2 || (e.button === 0 && e.ctrlKey && /Mac/.test(navigator.platform));
+        let imeUnderPointer = false;
+        const releaseImeFromPointer = () => {
+          if (!imeUnderPointer) return;
+          imeUnderPointer = false;
+          ['width', 'height', 'pointerEvents', 'zIndex'].forEach(k => { imeInputEl.style[k] = ''; });
+        };
+        const putImeUnderPointer = (tb, x, y) => {
+          imeUnderPointer = true;
+          Object.assign(imeInputEl.style, { left: (x - 12) + 'px', top: (y - 12) + 'px', width: '24px', height: '24px', pointerEvents: 'auto', zIndex: '60' });
+          const { start, end } = getImeCpRange(tb);
+          // the browser may select a word under the pointer; keep the user's own caret / selection
+          imeInputEl.addEventListener('contextmenu', () => setTimeout(() => {
+            setImeCpRange(tb, start, end); refreshActiveTextboxCaretVisual();
+            document.addEventListener('pointermove', releaseImeFromPointer, { once: true, signal: llSignal });   // the menu has closed
+          }, 0), { once: true });
+        };
+        if (imeInputEl) {
+          document.addEventListener('pointerdown', releaseImeFromPointer, { capture: true, signal: llSignal });
+          imeInputEl.addEventListener('input', releaseImeFromPointer);
+          // Ctrl+V / Cmd+V on a box that is selected but not being typed in
+          document.addEventListener('paste', (e) => {
+            if (state.tab !== 'preview' || activeEditingTextboxId || !selectedTextboxId || isEditableTarget(document.activeElement)) return;
+            const tb = (state.textboxes || []).find(t => t.id === selectedTextboxId);
+            const text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+            if (!tb || !text) return;
+            e.preventDefault();
+            insertTextIntoTextbox(tb, text);
+          }, { signal: llSignal });
+        }
+
         if (imeInputEl) {
           imeInputEl.addEventListener('compositionstart', () => { isImeComposing = true; });
           imeInputEl.addEventListener('compositionend', () => {
@@ -13894,7 +13960,8 @@ ${isGuest ? `
           imeInputEl.addEventListener('keyup', () => refreshActiveTextboxCaretVisual());
           imeInputEl.addEventListener('select', () => refreshActiveTextboxCaretVisual());
           imeInputEl.addEventListener('blur', (e) => {
-            if (Date.now() - lastTbUiInteractionAt < 260) return;
+            releaseImeFromPointer();
+            if (tbPasteBusy || Date.now() - lastTbUiInteractionAt < 260) return;
             const dockEl = document.getElementById('tbFloatingDock');
             if (e.relatedTarget && dockEl && dockEl.contains(e.relatedTarget)) return;
             const tb = (state.textboxes || []).find(t => t.id === activeEditingTextboxId);
@@ -14090,6 +14157,7 @@ ${isGuest ? `
           dock.innerHTML = `
             <div class="ll-dock glass-pop rounded-full px-3 py-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.14)] border border-[#E5E5EA] flex items-center gap-1.5 text-xs">
               ${activeEditingTextboxId === tb.id ? '' : `<button type="button" id="dockTbEdit" class="h-6 px-2 flex items-center justify-center rounded-full bg-[#1D1D1F] text-white font-semibold whitespace-nowrap">${state.lang === 'th' ? 'แก้ข้อความ' : 'Edit text'}</button>`}
+              ${!isPhoneOrTablet() ? '' : `<button type="button" id="dockTbPaste" class="h-6 px-2 flex items-center justify-center rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#1D1D1F] font-semibold whitespace-nowrap" title="${state.lang === 'th' ? 'วางข้อความที่คัดลอกไว้' : 'Paste copied text'}">${state.lang === 'th' ? 'วาง' : 'Paste'}</button>`}
               <div class="inline-flex items-center gap-0.5">
                 <button type="button" id="dockTbDec" class="w-6 h-6 flex items-center justify-center rounded-full hover:bg-[#F2F2F7] text-[#424245]" title="ลดขนาด">−</button>
                 <div class="relative">
@@ -14187,6 +14255,10 @@ ${isGuest ? `
             renderFloatingTextboxDock();
             focusImeForTextbox(tb);
           });
+          const pasteBtn = document.getElementById('dockTbPaste');
+          // phones and tablets only: a computer has Ctrl+V / Cmd+V and the right-click menu
+          if (pasteBtn) pasteBtn.addEventListener('mousedown', prevent);
+          if (pasteBtn) pasteBtn.addEventListener('click', (e) => { prevent(e); pasteClipboardIntoTextbox(tb); });   // reading the clipboard needs a finished tap
           document.getElementById('dockTbDec').addEventListener('mousedown', (e) => {
             prevent(e);
             applySizeToTextboxById(tb.id, getEffectiveTbSize(tb) - 2);
@@ -14426,10 +14498,21 @@ ${isGuest ? `
             if (!tb) return;
             const isEditing = id === activeEditingTextboxId;
 
+            hitEl.addEventListener('mousedown', (e) => {
+              if (!isMenuClick(e)) return;
+              e.preventDefault(); e.stopPropagation();
+              lastTbUiInteractionAt = Date.now();
+              if (activeEditingTextboxId !== id) {
+                const idx = findNearestCaretIndex(tb, hitEl, e.clientX, e.clientY);
+                startTextboxEdit(tb, idx, idx);
+              }
+              putImeUnderPointer(tb, e.clientX, e.clientY);
+            });
+
             if (!isEditing) {
               // IDLE / SELECTED: Click to select, drag anywhere to move with Left + Center-X + Top Snap Guides, dblclick/re-click to Edit!
               hitEl.addEventListener('pointerdown', (e) => {
-                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                if (e.pointerType === 'mouse' && (e.button !== 0 || isMenuClick(e))) return;
                 if (hitEl._tbGestureActive) return;
                 e.preventDefault(); e.stopPropagation();
                 lastTbUiInteractionAt = Date.now();
@@ -14584,7 +14667,7 @@ ${isGuest ? `
             // EDITING MODE: Pure Canvas Caret & Drag-Selection synced directly to Hidden IME Input!
             // Pointer events (not mouse events): finger / Apple Pencil can place the caret and drag-select on iPad
             hitEl.addEventListener('pointerdown', (e) => {
-              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              if (e.pointerType === 'mouse' && (e.button !== 0 || isMenuClick(e))) return;
               e.preventDefault(); e.stopPropagation();
               lastTbUiInteractionAt = Date.now();
               if (!tb._lastLayout) redrawPageCanvas(pageNum);
@@ -18927,7 +19010,7 @@ ${isGuest ? `
               <h1 class="xm-lh"><p>${bt('การ์ดปีใหม่', 'New Year cards')}</p><canvas id="xmTitle" role="img" aria-label="${bt('ในลายมือคุณ', 'in your handwriting')}"></canvas></h1>
               <div class="xm-lc"><span class="xm-peek">${xmDeco('goat-w', 'display:block;width:100%')}</span><div class="xm-card"><canvas id="xmCanvas" role="img" aria-label="${bt('ตัวอย่างการ์ด', 'Card preview')}" oncontextmenu="return false"></canvas></div><span class="xm-by">${xmDeco('goat-b', '')}</span></div>
               <div class="xm-lf">
-                <label class="xm-lab" style="position:relative;font-size:14px">${bt('ลองพิมพ์', 'Try typing')}<input id="xmTry" class="xm-inp" style="font-size:20px;min-height:50px" maxlength="60" autocomplete="off" placeholder="${bt('พิมพ์คำอวยพร', 'Type a greeting')}">${XM_ART.under[3]}</label>
+                <div style="position:relative"><label class="xm-lab" style="position:relative;font-size:14px">${bt('ลองพิมพ์', 'Try typing')}<input id="xmTry" class="xm-inp" style="font-size:20px;min-height:50px${isPhoneOrTablet() ? ';padding-right:64px' : ''}" maxlength="60" autocomplete="off" placeholder="${bt('พิมพ์คำอวยพร', 'Type a greeting')}">${XM_ART.under[3]}</label>${isPhoneOrTablet() ? `<button type="button" id="xmPaste" style="position:absolute;right:0;bottom:6px;min-height:44px;min-width:56px;font-size:14px;font-weight:600;color:#1D1D1F">${bt('วาง', 'Paste')}</button>` : ''}</div>
                 <div class="xm-lthumbs">${xmThumbs(d.card)}</div>
                 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px"><button type="button" class="xm-btn" data-xm-login>${bt('ใช้ลายมือของฉัน', 'Use my handwriting')}</button>${xmCdLine()}</div>
               </div>
@@ -18939,7 +19022,17 @@ ${isGuest ? `
         let raf = 0;
         const draw = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; xmPreview(cv, d, true); }); };
         inp.addEventListener('input', () => { typed = inp.value; if (typed.trim()) { xmDraft.msg = typed; xmStore(); } words(); draw(); });
-        inp.addEventListener('paste', (e) => { e.preventDefault(); showToast(bt('ลองพิมพ์ด้วยตัวเองได้เลย', 'Pasting is off here — try typing')); });
+        const pasteBtn = document.getElementById('xmPaste');      // phones and tablets only, like the studio's Paste button
+        if (pasteBtn) pasteBtn.addEventListener('click', async () => {
+          const at = [inp.selectionStart, inp.selectionEnd];
+          try {
+            const text = (await navigator.clipboard.readText()).replace(/\s+/g, ' ').trim();
+            if (!inp.isConnected) return;
+            if (!text) { showToast(bt('ไม่มีข้อความให้วาง', 'No text to paste')); return; }
+            inp.setRangeText(text.slice(0, Math.max(0, inp.maxLength - inp.value.length + at[1] - at[0])), at[0], at[1], 'end');
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+          } catch (e) { noteErr(e, 'xmas-paste'); showToast(bt('ยังวางไม่ได้ กด "วาง" อีกครั้ง แล้วแตะอนุญาตเมื่อเบราว์เซอร์ถาม', 'Not pasted. Press Paste again and allow it when the browser asks')); }
+        });
         main.querySelectorAll('.xm-thumb').forEach(b => b.addEventListener('click', () => { d.card = xmDraft.card = b.getAttribute('data-xm-pick'); xmStore(); words(); xmSetPressed(main, 'data-xm-pick', d.card); draw(); }));
         try { xmDrawTitle(document.getElementById('xmTitle'), bt('ในลายมือคุณ', 'in your hand')); } catch (e) { noteErr(e, 'xmas-title'); }
         draw();
