@@ -19010,7 +19010,7 @@ ${isGuest ? `
               <h1 class="xm-lh"><p>${bt('การ์ดปีใหม่', 'New Year cards')}</p><canvas id="xmTitle" role="img" aria-label="${bt('ในลายมือคุณ', 'in your handwriting')}"></canvas></h1>
               <div class="xm-lc"><span class="xm-peek">${xmDeco('goat-w', 'display:block;width:100%')}</span><div class="xm-card"><canvas id="xmCanvas" role="img" aria-label="${bt('ตัวอย่างการ์ด', 'Card preview')}" oncontextmenu="return false"></canvas></div><span class="xm-by">${xmDeco('goat-b', '')}</span></div>
               <div class="xm-lf">
-                <div style="position:relative"><label class="xm-lab" style="position:relative;font-size:14px">${bt('ลองพิมพ์', 'Try typing')}<input id="xmTry" class="xm-inp" style="font-size:20px;min-height:50px${isPhoneOrTablet() ? ';padding-right:64px' : ''}" maxlength="60" autocomplete="off" placeholder="${bt('พิมพ์คำอวยพร', 'Type a greeting')}">${XM_ART.under[3]}</label>${isPhoneOrTablet() ? `<button type="button" id="xmPaste" style="position:absolute;right:0;bottom:6px;min-height:44px;min-width:56px;font-size:14px;font-weight:600;color:#1D1D1F">${bt('วาง', 'Paste')}</button>` : ''}</div>
+                <label class="xm-lab" style="position:relative;font-size:14px">${bt('ลองพิมพ์', 'Try typing')}<input id="xmTry" class="xm-inp" style="font-size:20px;min-height:50px" maxlength="60" autocomplete="off" placeholder="${bt('พิมพ์คำอวยพร', 'Type a greeting')}">${XM_ART.under[3]}</label>
                 <div class="xm-lthumbs">${xmThumbs(d.card)}</div>
                 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px"><button type="button" class="xm-btn" data-xm-login>${bt('ใช้ลายมือของฉัน', 'Use my handwriting')}</button>${xmCdLine()}</div>
               </div>
@@ -19022,17 +19022,7 @@ ${isGuest ? `
         let raf = 0;
         const draw = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; xmPreview(cv, d, true); }); };
         inp.addEventListener('input', () => { typed = inp.value; if (typed.trim()) { xmDraft.msg = typed; xmStore(); } words(); draw(); });
-        const pasteBtn = document.getElementById('xmPaste');      // phones and tablets only, like the studio's Paste button
-        if (pasteBtn) pasteBtn.addEventListener('click', async () => {
-          const at = [inp.selectionStart, inp.selectionEnd];
-          try {
-            const text = (await navigator.clipboard.readText()).replace(/\s+/g, ' ').trim();
-            if (!inp.isConnected) return;
-            if (!text) { showToast(bt('ไม่มีข้อความให้วาง', 'No text to paste')); return; }
-            inp.setRangeText(text.slice(0, Math.max(0, inp.maxLength - inp.value.length + at[1] - at[0])), at[0], at[1], 'end');
-            inp.dispatchEvent(new Event('input', { bubbles: true }));
-          } catch (e) { noteErr(e, 'xmas-paste'); showToast(bt('ยังวางไม่ได้ กด "วาง" อีกครั้ง แล้วแตะอนุญาตเมื่อเบราว์เซอร์ถาม', 'Not pasted. Press Paste again and allow it when the browser asks')); }
-        });
+        inp.addEventListener('paste', (e) => { e.preventDefault(); showToast(bt('ลองพิมพ์ด้วยตัวเองได้เลย', 'Pasting is off here — try typing')); });
         main.querySelectorAll('.xm-thumb').forEach(b => b.addEventListener('click', () => { d.card = xmDraft.card = b.getAttribute('data-xm-pick'); xmStore(); words(); xmSetPressed(main, 'data-xm-pick', d.card); draw(); }));
         try { xmDrawTitle(document.getElementById('xmTitle'), bt('ในลายมือคุณ', 'in your hand')); } catch (e) { noteErr(e, 'xmas-title'); }
         draw();
