@@ -273,8 +273,12 @@
 
       <div class="card hidden" id="cardStats">
         <div class="card-h">
-          <h2 class="title">การ์ดคริสต์มาส <span class="muted" style="font-weight:400">ทั้งงาน</span></h2>
+          <h2 class="title">การ์ดเทศกาล <span class="muted" style="font-weight:400">ทั้งงาน</span></h2>
           <span class="tag num" id="cardStatsMine"></span>
+          <div class="seg" id="cardEventGroup" data-pen="oval">
+            <button type="button" data-event="newyear-2027" class="on">ปีใหม่</button>
+            <button type="button" data-event="xmas-2026">คริสต์มาส</button>
+          </div>
         </div>
         <div class="hero-stats" id="cardStatsTop" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin:0 0 14px"></div>
         <div class="tbl-wrap">
@@ -562,15 +566,19 @@
       function visitorCount() { return visitorsData && visitorsData.visitors != null ? Number(visitorsData.visitors) : null; }
 
       // ---------- holiday cards ----------
-      const CARD_EVENT = 'xmas-2026', CARD_NAMES = { tree: 'ต้นไม้', lights: 'คืนแสงไฟ', gifts: 'แมวในกล่อง', snowman: 'มนุษย์หิมะ', wreath: 'พวงหรีด', deer: 'กวางจมูกแดง' };
-      let cardData = null;
+      const CARD_EVENTS = {
+        'newyear-2027': { fireworks: 'คืนพลุ', goats: 'แพะคู่', flowers: 'กรอบดอกไม้', letter: 'จดหมาย' },
+        'xmas-2026': { tree: 'ต้นไม้', lights: 'คืนแสงไฟ', gifts: 'แมวในกล่อง', snowman: 'มนุษย์หิมะ', wreath: 'พวงหรีด', deer: 'กวางจมูกแดง' }
+      };
+      let cardEvent = 'newyear-2027', cardData = null;
       async function loadCards() {
-        const { data, error } = await rpc('admin_card_exports', { p_event: CARD_EVENT });
-        if (error || !data) return;
+        const ev = cardEvent, { data, error } = await rpc('admin_card_exports', { p_event: ev });
+        if (ev !== cardEvent) return;                            // switched to the other event meanwhile
+        if (error || !data) { if (!isMissingFn(error)) { $('cardStats').classList.remove('hidden'); showToast('โหลดยอดการ์ดไม่สำเร็จ'); } return; }   // the switch stays usable
         cardData = data; renderCards();
       }
       function renderCards() {
-        const c = cardData; $('cardStats').classList.toggle('hidden', !c);
+        const c = cardData, CARD_NAMES = CARD_EVENTS[cardEvent]; $('cardStats').classList.toggle('hidden', !c);
         if (!c) return;
         const all = Number(c.sheets), pct = n => all ? Math.round(n / all * 100) + '%' : '—', f = c.fmts || {};
         const box = (l, v) => `<div><span class="lbl">${esc(l)}</span><b class="num">${esc(v)}</b></div>`;
@@ -936,6 +944,14 @@
         activeTab = btn.getAttribute('data-tab');
         renderActiveTab();
         if (isLiveMode && tabNeedsUsers()) ensureUsersLoaded(false);
+      }));
+      document.querySelectorAll('#cardEventGroup [data-event]').forEach(btn => btn.addEventListener('click', () => {
+        const ev = btn.getAttribute('data-event');
+        if (ev === cardEvent) return;
+        cardEvent = ev; cardData = null;
+        document.querySelectorAll('#cardEventGroup [data-event]').forEach(b => b.classList.toggle('on', b === btn));
+        $('cardStatsTop').innerHTML = $('cardStatsBody').innerHTML = $('cardStatsMine').textContent = '';   // never show one event's numbers under the other's name
+        loadCards().catch(() => {});
       }));
       document.querySelectorAll('#rangeGroup [data-days]').forEach(btn => btn.addEventListener('click', () => {
         selectedDays = Number(btn.getAttribute('data-days'));
