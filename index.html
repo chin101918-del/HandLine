@@ -3673,7 +3673,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-28.1';
+      const LINELUX_APP_BUILD = '2026-12-29.1';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -13843,30 +13843,61 @@ ${isGuest ? `
           renderFloatingTextboxDock();
           focusImeForTextbox(tb, startCp, endCp);
         };
-        const insertTextIntoTextbox = (tb, rawText, range = null) => {
+        // The box can be gone or be a new object by the time the text arrives (empty box cleaned up, studio redrawn, cloud sync),
+        // so it is looked up by id and put back when missing. The text must never be lost without a word.
+        const insertTextIntoTextbox = (box, rawText, range = null) => {
           const text = String(rawText || '').replace(/\r\n?/g, '\n');
-          if (!text || !imeInputEl || !(state.textboxes || []).includes(tb)) return;
+          if (!text || !imeInputEl) return;
+          let tb = (state.textboxes || []).find(t => t.id === box.id);
+          if (!tb) { tb = box; state.textboxes = [...(state.textboxes || []), tb]; }
           flushHistory();
           startTextboxEdit(tb, range ? range.start : null, range ? range.end : null);
           imeInputEl.setRangeText(text, imeInputEl.selectionStart || 0, imeInputEl.selectionEnd || 0, 'end');
           imeInputEl.dispatchEvent(new Event('input', { bubbles: true }));
           flushHistory();
         };
+        window.__llTbInsert = insertTextIntoTextbox;      // always the studio that is on screen now
+        const putPastedText = (box, docId, text, range) => {
+          if (state.tab !== 'preview' || state.activeDocumentId !== docId || !window.__llTbInsert) {
+            showToast(state.lang === 'th' ? 'เปิดเอกสารเดิมแล้วกด "วาง" อีกครั้ง' : 'Open the same document and press Paste again');
+            return;
+          }
+          window.__llTbInsert(box, text, range);
+        };
+        // When the browser does not hand over the clipboard: a real field, where hold → Paste always works
+        const openPastePanel = (box, docId, range) => {
+          const old = document.getElementById('tbPastePanel'); if (old) old.remove();
+          const th = state.lang === 'th', el = document.createElement('div');
+          el.id = 'tbPastePanel'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', th ? 'วางข้อความ' : 'Paste text');
+          el.style.cssText = 'position:fixed;left:50%;top:calc(76px + env(safe-area-inset-top));transform:translateX(-50%);z-index:9998;width:min(420px,calc(100vw - 24px));box-sizing:border-box;padding:16px;border-radius:20px;background:#fff;border:1px solid #E5E5EA;box-shadow:0 18px 50px rgba(0,0,0,.22);color:#1D1D1F';
+          el.innerHTML = `<label for="tbPasteField" style="display:block;font-size:15px;font-weight:600;margin-bottom:10px">${th ? 'แตะค้างในช่องนี้ แล้วเลือก "วาง"' : 'Hold in this field, then choose Paste'}</label>
+            <textarea id="tbPasteField" rows="3" autocomplete="off" style="display:block;width:100%;box-sizing:border-box;padding:12px;border:1.5px solid #1D1D1F;border-radius:12px;font-size:17px;line-height:1.5;resize:none;-webkit-user-select:text;user-select:text"></textarea>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button type="button" data-x style="min-height:44px;padding:0 16px;font-size:15px;font-weight:600">${th ? 'ยกเลิก' : 'Cancel'}</button><button type="button" data-ok style="min-height:44px;padding:0 18px;border-radius:12px;background:#1D1D1F;color:#fff;font-size:15px;font-weight:600">${th ? 'ใส่ข้อความ' : 'Insert'}</button></div>`;
+          const field = el.querySelector('textarea');
+          const done = (text) => { el.remove(); if (text) putPastedText(box, docId, text, range); };
+          field.addEventListener('paste', (e) => {
+            const text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+            if (text) { e.preventDefault(); done(text); }      // otherwise the browser puts it in the field and "Insert" takes it
+          });
+          el.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') done(''); });
+          el.querySelector('[data-x]').addEventListener('click', () => done(''));
+          el.querySelector('[data-ok]').addEventListener('click', () => { if (field.value) done(field.value); else field.focus(); });
+          document.body.appendChild(el);
+          field.focus({ preventScroll: true });
+        };
         const pasteClipboardIntoTextbox = async (tb) => {
-          const th = state.lang === 'th';
-          const pasteFailed = () => showToast(th ? 'ยังวางไม่ได้ กด "วาง" อีกครั้ง แล้วแตะอนุญาตเมื่อเบราว์เซอร์ถาม' : 'Not pasted. Press Paste again and allow it when the browser asks');
-          if (!navigator.clipboard || !navigator.clipboard.readText) { pasteFailed(); return; }
-          const range = activeEditingTextboxId === tb.id ? getImeCpRange(tb) : null;
+          if (tbPasteBusy) return;
+          const docId = state.activeDocumentId, live = (state.textboxes || []).find(t => t.id === tb.id) || tb;
+          const range = activeEditingTextboxId === live.id ? getImeCpRange(live) : null;
+          let text = '', timer = 0;
           tbPasteBusy = true;
           try {
-            const text = await navigator.clipboard.readText();
-            if (!editorEl.isConnected) return;   // the studio was redrawn while the browser was asking
-            if (!text) showToast(th ? 'ไม่มีข้อความให้วาง' : 'No text to paste');
-            else insertTextIntoTextbox(tb, text, range);
-          } catch (e) {
-            noteErr(e, 'tb-paste');
-            if (editorEl.isConnected) pasteFailed();
-          } finally { tbPasteBusy = false; }
+            if (navigator.clipboard && navigator.clipboard.readText) {
+              text = await Promise.race([navigator.clipboard.readText(), new Promise((_, no) => { timer = setTimeout(() => no(new Error('clipboard: no answer')), 6000); })]);
+            }
+          } catch (e) { noteErr(e, 'tb-paste'); }
+          finally { clearTimeout(timer); tbPasteBusy = false; }
+          if (text) putPastedText(live, docId, text, range); else openPastePanel(live, docId, range);
         };
         // Right-click: put the real (invisible) input under the pointer, so the browser menu offers Cut / Copy / Paste
         const isMenuClick = (e) => e.button === 2 || (e.button === 0 && e.ctrlKey && /Mac/.test(navigator.platform));
