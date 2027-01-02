@@ -3673,7 +3673,7 @@
       'use strict';
 
       // ---- Diagnostics: keep the last errors in memory (never uploaded). "Copy diagnostics" in the account page lets a user send them by email. ----
-      const LINELUX_APP_BUILD = '2026-12-29.1';
+      const LINELUX_APP_BUILD = '2027-01-03.1';
       const DIAG_MAX = 40;
       const diagLog = [];
       function noteErr(err, where) {
@@ -10856,7 +10856,7 @@
       }
 
       // Collect all editable Goodnotes stroke descriptors from a LineLux layout items list
-      function gnCollectStrokesFromLayoutItems(itemsList, baseFontSize, inkColor, dx, dy, gnScale, outStrokes, fallbackDraws) {
+      function gnCollectStrokesFromLayoutItems(itemsList, baseFontSize, inkColor, dx, dy, gnScale, outStrokes, fallbackDraws, fallbackAlpha = 0.72) {
         itemsList.forEach(it => { if (it._drawnWithBase) delete it._drawnWithBase; });
         for (let idx = 0; idx < itemsList.length; idx++) {
           const item = itemsList[idx];
@@ -10958,13 +10958,41 @@
               px: dx + (item.isCombining ? item.baseCenterX : item.x),
               py: dy + item.baselineY,
               shear,
-              fontPx: Math.max(8, Math.round(baseFontSize * item.scaleFactor)),
-              fontFamily: (item.isTtf && item.ttfFamily) ? `"${item.ttfFamily}", "Noto Sans Thai", sans-serif` : '"Noto Sans Thai", "Inter", sans-serif',
               color: item.textColor || inkColor,
-              alpha: 0.72
+              alpha: (item.isTtf || item.isListMarker) ? 1.0 : fallbackAlpha,
+              font: `400 ${Math.round(baseFontSize * item.scaleFactor)}px ${item.isTtf && item.ttfFamily ? `"${item.ttfFamily}", "Noto Sans Thai", sans-serif` : '"Noto Sans Thai", "Inter", sans-serif'}`,
+              align: item.isCombining ? 'center' : 'left'
             });
           }
         }
+      }
+
+      // One floating textbox as Goodnotes ink, placed exactly where the screen and the PDF export put it
+      function gnCollectTextbox(tb, width, height, fontSize, letterSpacing, proj, measureCtx, gnScale, outStrokes, fallbackDraws) {
+        const hasContent = Boolean((tb.text && tb.text.trim()) || (tb.html && tb.html.replace(/<[^>]*>/g, '').trim()));
+        if (!hasContent) return;
+        const { bx, by, tbSize, tbColor, tbLayout } = computeTextboxLayoutForExport(tb, width, height, fontSize, letterSpacing, proj, measureCtx);
+        const dx = bx - 28, dy = by - 28;
+        for (const pl of (tbLayout.pills || [])) {
+          const rgb = parseCssColorToPdfRgb(pl.color || state.previewHighlightColor, '#FEF08A');
+          const yMid = (dy + pl.y - tbSize * 0.30) * gnScale;
+          const x0 = (dx + pl.x + 2) * gnScale;
+          const x1 = Math.max(x0 + 2, (dx + pl.x + pl.width - 2) * gnScale);
+          outStrokes.push({
+            widthGn: Math.max(8, tbSize * 0.78 * gnScale),
+            startPt: { x: x0, y: yMid },
+            quads: [[(x0 + x1) * 0.5, yMid, x1, yMid]],
+            rgba: [rgb.r, rgb.g, rgb.b, 0.50],
+            isHighlighter: true
+          });
+        }
+        gnCollectStrokesFromLayoutItems(tbLayout.items || [], tbSize, tbColor, dx, dy, gnScale, outStrokes, fallbackDraws, 0.85);
+      }
+
+      // A stroke with a NaN / Infinity coordinate must never reach the file: Goodnotes may refuse to draw the page
+      function gnStrokeIsFinite(s) {
+        return Number.isFinite(s.widthGn) && Number.isFinite(s.startPt.x) && Number.isFinite(s.startPt.y)
+          && s.quads.every(q => q.every(Number.isFinite));
       }
 
       // Assemble complete .goodnotes ZIP archive from background PDF + per-page Goodnotes strokes
@@ -11087,6 +11115,7 @@
           let zOrder = 10;
           let seqNum = 10000 + i * 100000;
           for (const s of sp.strokes) {
+            if (!gnStrokeIsFinite(s)) continue;
             const sUuid = gnUuid();
             const tplBytes = gnEncodeStrokeTpl(s.widthGn, s.startPt, s.quads);
             const [hdr, body] = gnBuildStrokeRecords(sUuid, tplBytes, s.rgba, zOrder++, seqNum++, deviceId, Boolean(s.isHighlighter));
@@ -11194,39 +11223,21 @@
 
           // 3. Main document handwriting strokes as editable/erasable Goodnotes ink
           const pageItems = (textLayout && textLayout.items || []).filter(it => (it.page || 1) === pageNum);
-          gnCollectStrokesFromLayoutItems(pageItems, fontSize, '#1D1D1F', 0, 0, gnScale, pageStrokes, fallbackDraws);
+          gnCollectStrokesFromLayoutItems(pageItems, fontSize, '#1D1D1F', 0, 0, gnScale, pageStrokes, fallbackDraws, 0.30);
 
           // 4. Floating textboxes on this page as editable/erasable Goodnotes ink
           const pageTbs = (state.textboxes || []).filter(tb => (tb.page || 1) === pageNum);
-          for (const tb of pageTbs) {
-            const tbX = (tb.xPct / 100) * width;
-            const tbY = (tb.yPct / 100) * height;
-            const tbMaxW = Math.max(80, ((tb.widthPct || 35) / 100) * width);
-            const tbSize = tb.fontSize || fontSize;
-            const tbColor = tb.color || '#1D1D1F';
-            const tbInput = tbToRichLines(tb);
-            const isAutoW = Boolean(tb.autoWidth);
-            const layoutMaxW = isAutoW ? 4000 : tbMaxW;
-            const tbLayout = computePreviewLayout(tbInput, activeProj, state.variation, tbSize, 1.45, letterSpacing, state.guides, layoutMaxW, null, measureCtx, false, 'blank');
-            const dx = tbX - 28;
-            const dy = tbY - 28;
-            for (const pl of (tbLayout.pills || [])) {
-              const rgb = parseCssColorToPdfRgb(pl.color || state.previewHighlightColor, '#FEF08A');
-              const yMid = (dy + pl.y - tbSize * 0.30) * gnScale;
-              const x0 = (dx + pl.x + 2) * gnScale;
-              const x1 = Math.max(x0 + 2, (dx + pl.x + pl.width - 2) * gnScale);
-              pageStrokes.push({
-                widthGn: Math.max(8, tbSize * 0.78 * gnScale),
-                startPt: { x: x0, y: yMid },
-                quads: [[(x0 + x1) * 0.5, yMid, x1, yMid]],
-                rgba: [rgb.r, rgb.g, rgb.b, 0.50],
-              isHighlighter: true
-              });
-            }
-            gnCollectStrokesFromLayoutItems(tbLayout.items || [], tbSize, tbColor, dx, dy, gnScale, pageStrokes, fallbackDraws);
+          for (const tb of pageTbs) gnCollectTextbox(tb, width, height, fontSize, letterSpacing, activeProj, measureCtx, gnScale, pageStrokes, fallbackDraws);
+
+          // 5. Letters with no pen strokes (imported .TTF, not written yet) go on the background page, as in the PDF export
+          let fgRgba = null;
+          const fbLayer = await renderFallbackLayerImage(width, height, fallbackDraws, isTouchDevice() ? 3 : 3.5);
+          if (fbLayer) {
+            fgRgba = await extractPdfRgbaXObject(fbLayer.cv);
+            ops.push(`q ${pdfNum(wPt)} 0 0 ${pdfNum(hPt)} 0 0 cm /Fg0 Do Q`);
           }
 
-          pdfSpecs.push({ wPt, hPt, cssW: width, cssH: height, opsStr: ops.join('\n'), fallbackDraws });
+          pdfSpecs.push({ wPt, hPt, opsStr: ops.join('\n'), fgRgba });
           gnPageSpecs.push({ gnW: width * gnScale, gnH: height * gnScale, strokes: pageStrokes });
         }
 
@@ -11265,7 +11276,11 @@
           if (typeof onPageProgress === 'function') onPageProgress(pageNum);
           const pdfPage = copiedPages[i];
           outDoc.addPage(pdfPage);
-          const { width: wPt, height: hPt } = pdfPage.getSize();
+          // Page size as shown on screen (crop box, turned pages), same as the PDF export
+          const box = pdfPage.getCropBox() || pdfPage.getMediaBox();
+          const rot = (((pdfPage.getRotation && pdfPage.getRotation().angle) || 0) % 360 + 360) % 360;
+          const turned = rot === 90 || rot === 270;
+          const wPt = turned ? box.height : box.width, hPt = turned ? box.width : box.height;
           const stageCv = mainEl ? mainEl.querySelector(`[data-pdf-canvas="${pageNum}"]`) : null;
           const cssW = (stageCv && parseFloat(stageCv.style.width)) || 794;
           const cssH = (stageCv && parseFloat(stageCv.style.height)) || Math.round(cssW * (hPt / Math.max(1, wPt)));
@@ -11276,32 +11291,19 @@
           const pageStrokes = [];
 
           const pageTbs = (state.textboxes || []).filter(tb => (tb.page || 1) === pageNum);
-          for (const tb of pageTbs) {
-            const tbX = (tb.xPct / 100) * cssW;
-            const tbY = (tb.yPct / 100) * cssH;
-            const tbMaxW = Math.max(80, ((tb.widthPct || 35) / 100) * cssW);
-            const tbSize = tb.fontSize || fontSize;
-            const tbColor = tb.color || '#1D1D1F';
-            const tbInput = tbToRichLines(tb);
-            const isAutoW = Boolean(tb.autoWidth);
-            const layoutMaxW = isAutoW ? 4000 : tbMaxW;
-            const tbLayout = computePreviewLayout(tbInput, activeProj, state.variation, tbSize, 1.45, letterSpacing, state.guides, layoutMaxW, null, measureCtx, false, 'blank');
-            const dx = tbX - 28;
-            const dy = tbY - 28;
-            for (const pl of (tbLayout.pills || [])) {
-              const rgb = parseCssColorToPdfRgb(pl.color || state.previewHighlightColor, '#FEF08A');
-              const yMid = (dy + pl.y - tbSize * 0.30) * gnScale;
-              const x0 = (dx + pl.x + 2) * gnScale;
-              const x1 = Math.max(x0 + 2, (dx + pl.x + pl.width - 2) * gnScale);
-              pageStrokes.push({
-                widthGn: Math.max(8, tbSize * 0.78 * gnScale),
-                startPt: { x: x0, y: yMid },
-                quads: [[(x0 + x1) * 0.5, yMid, x1, yMid]],
-                rgba: [rgb.r, rgb.g, rgb.b, 0.50],
-              isHighlighter: true
-              });
-            }
-            gnCollectStrokesFromLayoutItems(tbLayout.items || [], tbSize, tbColor, dx, dy, gnScale, pageStrokes, null);
+          const fallbackDraws = [];
+          for (const tb of pageTbs) gnCollectTextbox(tb, cssW, cssH, fontSize, letterSpacing, activeProj, measureCtx, gnScale, pageStrokes, fallbackDraws);
+
+          // Letters with no pen strokes (imported .TTF, not written yet) go on the page itself, as in the PDF export
+          const fbLayer = await renderFallbackLayerImage(cssW, cssH, fallbackDraws, isTouchDevice() ? 3 : 3.5);
+          if (fbLayer) {
+            const fbBlob = await canvasToBlobSafe(fbLayer.cv, 'image/png');
+            const fbImg = await outDoc.embedPng(new Uint8Array(await fbBlob.arrayBuffer()));
+            pdfPage.drawImage(fbImg, {
+              x: box.x + (rot === 90 || rot === 180 ? box.width : 0),
+              y: box.y + (rot === 180 || rot === 270 ? box.height : 0),
+              width: wPt, height: hPt, rotate: window.PDFLib.degrees(rot)
+            });
           }
           gnPageSpecs.push({ gnW, gnH, strokes: pageStrokes });
         }
